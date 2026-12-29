@@ -50,6 +50,8 @@ import {
   requestRoute,
 } from "./organization.mjs";
 import { accessRows } from "./project-access.mjs";
+import { canSupervise } from "./workspace-navigation.mjs";
+import { Supervisor, WorkspaceActions } from "./dashboard";
 import "./admin.css";
 const sections = {
   Users: "Users",
@@ -284,8 +286,18 @@ export function ConfirmAdmin() {
 }
 export function Admin() {
   const { d, pid, tab, go } = use();
-  if (!d.admin) return <Empty>Admin access is required.</Empty>;
-  const section = Object.hasOwn(sections, pid) ? pid : "Users",
+  const supervise = canSupervise(d);
+  const queues = supervise && (pid === "Supervisor" || (!pid && !d.admin));
+  if (!queues && !d.admin) return <Empty>Admin access is required.</Empty>;
+  const available = {
+    ...(supervise ? { Supervisor: "Supervision" } : {}),
+    ...(d.admin ? sections : {}),
+  };
+  const section = queues
+      ? "Supervisor"
+      : Object.hasOwn(sections, pid)
+        ? pid
+        : "Users",
     key = tab === "Overview" ? "" : tab;
   const Page = {
     Users: key ? UserEdit : Directory,
@@ -304,7 +316,9 @@ export function Admin() {
     <div className="org">
       <Heading
         actions={
-          !key && create ? (
+          queues ? (
+            <WorkspaceActions />
+          ) : !key && create ? (
             <Btn
               className="primary"
               icon={create[1]}
@@ -318,8 +332,9 @@ export function Admin() {
         Admin
       </Heading>
       <div className="tabs orgTabs">
-        {Object.entries(sections).map(([k, v]) => (
+        {Object.entries(available).map(([k, v]) => (
           <button
+            aria-pressed={section === k}
             className={section === k ? "active" : ""}
             key={k}
             onClick={() => go("Admin", k)}
@@ -328,11 +343,15 @@ export function Admin() {
           </button>
         ))}
       </div>
-      <Page
-        key={d.admin.version + "/" + section + "/" + key}
-        org={d.admin}
-        uid={key}
-      />
+      {queues ? (
+        <Supervisor />
+      ) : (
+        <Page
+          key={d.admin.version + "/" + section + "/" + key}
+          org={d.admin}
+          uid={key}
+        />
+      )}
     </div>
   );
 }

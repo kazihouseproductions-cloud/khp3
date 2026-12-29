@@ -1,6 +1,8 @@
 // @ts-check
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
+  ChevronDown,
+  X,
   Layers,
   Columns3,
   FolderOpen,
@@ -27,13 +29,13 @@ import {
   manager,
 } from "./shared";
 import { ProjectLocation } from "./project-navigation";
-import { accessModes } from "./organization.mjs";
 import { useChanges } from "./admin";
 import {
   accessRows,
   canEditProjectAccess,
   memberRows,
   searchAccess,
+  sharingSections,
 } from "./project-access.mjs";
 import "./project-access.css";
 
@@ -160,7 +162,22 @@ export function ProjectAccess() {
         : memberRows(d, p, members),
     [d, p, rules, members],
   );
+  const [browsing, browse] = useState(!!(modal.browsing || modal.query));
+  const search = useRef(null);
   const visible = searchAccess(rows, query, group);
+  const sections = sharingSections(visible, browsing);
+  function reset() {
+    find("");
+    filter("All");
+    browse(false);
+    search.current?.focus();
+  }
+  function add(row) {
+    if (!editable || row.locked || busy) return;
+    if (d.admin) modify(row, "allow");
+    else setMembers([...members, row.key.slice(5)]);
+    reset();
+  }
   const count = rows.filter((x) => !x.team && x.effective.ok).length;
   const changed = d.admin
     ? Object.keys(rules).length
@@ -183,7 +200,7 @@ export function ProjectAccess() {
         "projectAccess",
         p.id,
         { rules },
-        { ...modal, rules, query, group },
+        { ...modal, rules, query, group, browsing },
       );
     warn("");
     if (
@@ -207,92 +224,179 @@ export function ProjectAccess() {
           {count === 1 ? "1 person" : count + " people"} with access
         </small>
       </div>
-      <label className="accessSearch">
+      <div className="accessSearch">
         <Search size={16} aria-hidden="true" />
         <input
           type="search"
+          ref={search}
           value={query}
-          onChange={(e) => find(e.target.value)}
+          onChange={(e) => {
+            find(e.target.value);
+            browse(!!e.target.value.trim());
+            if (!e.target.value.trim()) filter("All");
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && browsing) {
+              event.preventDefault();
+              event.stopPropagation();
+              reset();
+            }
+            if (
+              event.key === "Enter" &&
+              query.trim() &&
+              sections["Add to project"].length === 1 &&
+              visible.length === 1 &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              add(sections["Add to project"][0]);
+            }
+          }}
           aria-label="Search users and teams"
-          placeholder="Search users and teams"
+          placeholder={
+            d.admin
+              ? "Add people or teams"
+              : editable
+                ? "Add people or find teams"
+                : "Search people and teams"
+          }
         />
-      </label>
-      <div role="group" className="accessGroups" aria-label="Filter by type">
-        {["All", "Users", "Teams"].map((label) => (
-          <button
-            type="button"
-            key={label}
-            aria-pressed={group === label}
-            onClick={() => filter(label)}
-          >
-            {label}
-          </button>
-        ))}
+        <Btn
+          icon={browsing ? X : ChevronDown}
+          className="ghost"
+          label={browsing ? "Close directory" : "Browse people and teams"}
+          aria-expanded={browsing}
+          onClick={() => {
+            if (browsing) reset();
+            else {
+              browse(true);
+              search.current?.focus();
+            }
+          }}
+        />
       </div>
-      <div
-        className="accessList"
-        key={group + ":" + query}
-        role="list"
-        aria-label="Project access"
-      >
-        {visible.map((row) => {
-          const { label, key, team, effective, locked } = row;
-          const k = key.slice(5);
-          return (
-            <div
-              className={"accessRow" + (rules[key] ? " edited" : "")}
-              key={key}
-              role="listitem"
+      {browsing && (
+        <div role="group" className="accessGroups" aria-label="Filter by type">
+          {["All", "Users", "Teams"].map((label) => (
+            <button
+              type="button"
+              key={label}
+              aria-pressed={group === label}
+              onClick={() => filter(label)}
             >
-              {team ? (
-                <span className="accessTeam">
-                  <Users size={17} aria-hidden="true" />
-                </span>
-              ) : (
-                <Avatar u={k} s={30} />
-              )}
-              <span className="accessName">
-                <strong>{label}</strong>
-                <small>{accessDescription(row)}</small>
-              </span>
-              {locked ? (
-                d.admin || editable ? (
-                  <small className="accessLock">
-                    <LockKeyhole size={13} aria-hidden="true" />
-                    {d.admin ? "Protected" : "Managed"}
-                  </small>
-                ) : null
-              ) : d.admin ? (
-                <Select
-                  label={"Rule for " + label}
-                  value={row.mode}
-                  options={Object.entries(accessModes)}
-                  onChange={(value) => modify(row, value)}
-                />
-              ) : (
-                <input
-                  type="checkbox"
-                  aria-label={"Access for " + label}
-                  checked={effective.ok}
-                  onChange={(e) =>
-                    setMembers(
-                      e.target.checked
-                        ? [...members, k]
-                        : members.filter((user) => user !== k),
-                    )
-                  }
-                />
-              )}
-            </div>
-          );
-        })}
-        {!visible.length && <Empty>No matching users or teams.</Empty>}
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="accessList" key={group + ":" + query + browsing}>
+        {Object.entries(sections).map(
+          ([section, items]) =>
+            !!items.length && (
+              <section key={section}>
+                <h3>{section}</h3>
+                <div role="list" aria-label={section}>
+                  {items.map((row) => {
+                    const { label, key, team, effective, locked } = row;
+                    const k = key.slice(5);
+                    const adding = section === "Add to project";
+                    const modified = d.admin
+                      ? !!rules[key]
+                      : !locked && effective.ok !== p.members.includes(k);
+                    const direct = row.mode !== "inherit";
+                    return (
+                      <div
+                        className={"accessRow" + (modified ? " edited" : "")}
+                        key={key}
+                        role="listitem"
+                      >
+                        {team ? (
+                          <span className="accessTeam">
+                            <Users size={17} aria-hidden="true" />
+                          </span>
+                        ) : (
+                          <Avatar u={k} s={32} />
+                        )}
+                        <span className="accessName">
+                          <strong>
+                            {label}
+                            {!team && k === d.user && " (you)"}
+                          </strong>
+                          <small>
+                            {adding
+                              ? team
+                                ? "Team · " + plural(effective.total, "member")
+                                : row.email || row.detail || "Member"
+                              : accessDescription(row)}
+                          </small>
+                        </span>
+                        {locked ? (
+                          d.admin || editable ? (
+                            <small className="accessLock">
+                              <LockKeyhole size={13} aria-hidden="true" />
+                              {d.admin ? "Admin" : "Managed"}
+                            </small>
+                          ) : null
+                        ) : adding ? (
+                          <Btn
+                            label={"Add " + label}
+                            icon={Plus}
+                            disabled={busy}
+                            onClick={() => add(row)}
+                          >
+                            Add
+                          </Btn>
+                        ) : d.admin ? (
+                          <Select
+                            label={"Rule for " + label}
+                            value={row.mode}
+                            options={Object.entries({
+                              inherit: direct
+                                ? "Remove direct rule"
+                                : effective.ok
+                                  ? "Inherited"
+                                  : "No direct rule",
+                              allow: "This project",
+                              tree: "Include subprojects",
+                              deny: "Exclude here",
+                              exclude: "Exclude branch",
+                            })}
+                            onChange={(value) => modify(row, value)}
+                          />
+                        ) : (
+                          <Btn
+                            className="ghost"
+                            label={
+                              (effective.ok ? "Remove " : "Restore ") + label
+                            }
+                            disabled={busy}
+                            onClick={() =>
+                              effective.ok
+                                ? setMembers(
+                                    members.filter((user) => user !== k),
+                                  )
+                                : add(row)
+                            }
+                          >
+                            {effective.ok ? "Remove" : "Restore"}
+                          </Btn>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            ),
+        )}
+        {!Object.values(sections).some((items) => items.length) && (
+          <Empty>No matching users or teams.</Empty>
+        )}
       </div>
       {editable && (
         <small className="accessHint">
           {d.admin
-            ? "This branch includes subprojects. Individual rules take priority over team rules."
-            : "You can change direct membership. An admin manages team access and inherited rules."}
+            ? "Individual rules override team access. Removing a rule can restore inherited access."
+            : "You can share with individual members. An admin manages teams and inherited access."}
         </small>
       )}
       {warning}

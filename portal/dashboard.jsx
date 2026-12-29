@@ -16,7 +16,6 @@ import {
   plural,
   dates,
   Btn,
-  Heading,
   Field,
   Tabs,
   Select,
@@ -223,7 +222,7 @@ function Agenda({ person, team = false }) {
             <button
               onClick={() =>
                 team
-                  ? go("Supervisor", "Workload", person)
+                  ? go("Admin", "Supervisor", "Workload", person)
                   : go("My tasks", "Sheet", person)
               }
             >
@@ -232,7 +231,7 @@ function Agenda({ person, team = false }) {
             <button
               onClick={() =>
                 team
-                  ? go("Supervisor", "Performance", person)
+                  ? go("Admin", "Supervisor", "Performance", person)
                   : go("My tasks", "Performance")
               }
             >
@@ -581,7 +580,7 @@ function Delivery({ person, personal = false }) {
                     key={k}
                     className="deskLine"
                     aria-pressed={person === k}
-                    onClick={() => go("Supervisor", "Performance", k)}
+                    onClick={() => go("Admin", "Supervisor", "Performance", k)}
                   >
                     <span>{name(k)}</span>
                     <b>
@@ -809,18 +808,20 @@ export function ScoreForm() {
   );
 }
 
-export function WorkspaceActions({ undo = true }) {
+export function WorkspaceActions({ undo = true, data = true }) {
   const { open } = use();
   return (
     <div className="row workspaceActions">
       {undo && <DeskUndo />}
-      <Btn
-        icon={Database}
-        label="Workspace data"
-        onClick={() => open("Workspace data")}
-      >
-        <span className="qbDataLabel">Workspace data</span>
-      </Btn>
+      {data && (
+        <Btn
+          icon={Database}
+          label="Workspace data"
+          onClick={() => open("Workspace data")}
+        >
+          <span className="qbDataLabel">Workspace data</span>
+        </Btn>
+      )}
       <Btn
         icon={Settings2}
         label="Display settings"
@@ -840,8 +841,8 @@ export function MyPerformance() {
 export function Supervisor() {
   const {
     d,
-    pid,
-    tab,
+    tab: pid,
+    sub: tab,
     go,
     desk: { local },
   } = use();
@@ -863,16 +864,13 @@ export function Supervisor() {
     const route =
       value === "Team week" ? "Week" : value === "To plan" ? "Plan" : value;
     if (value === "Team week" || value === "Performance")
-      go("Supervisor", route, member || person);
-    else if (member) go("Supervisor", route, member);
-    else if (value === "Review") go("Supervisor");
-    else go("Supervisor", route);
+      go("Admin", "Supervisor", route, member || person);
+    else if (member) go("Admin", "Supervisor", route, member);
+    else if (value === "Review") go("Admin", "Supervisor");
+    else go("Admin", "Supervisor", route);
   };
   return (
     <>
-      <Heading sub={local.company} actions={<WorkspaceActions />}>
-        Supervisor
-      </Heading>
       <div className="deskBar workspaceTabs">
         <Tabs values={views} active={section} set={change} />
         {team && (
@@ -880,7 +878,7 @@ export function Supervisor() {
             label="View team member"
             value={person}
             options={people.map((k) => [k, name(k)])}
-            onChange={(k) => go("Supervisor", pid, k)}
+            onChange={(k) => go("Admin", "Supervisor", pid, k)}
           />
         )}
       </div>

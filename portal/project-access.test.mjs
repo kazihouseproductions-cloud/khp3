@@ -8,6 +8,7 @@ import {
   accessRows,
   memberRows,
   searchAccess,
+  sharingSections,
 } from "./project-access.mjs";
 
 test("Old library bookmarks reach the Library tab within Resources", () => {
@@ -62,4 +63,28 @@ test("A read-only viewer only sees projected members and visible teams", () => {
       .filter((x) => !x.team)
       .every((x) => p.participants.includes(x.key.slice(5))),
   );
+});
+
+test("sharing separates effective grants and exceptions from the directory", () => {
+  const d = view(seed(), "th");
+  const list = (draft) => accessRows(d, "project", "stage", draft);
+  const initial = sharingSections(list({}), false);
+  assert.ok(initial["People with access"].some((row) => row.locked));
+  assert.ok(
+    !Object.values(initial)
+      .flat()
+      .some((row) => row.key === "team:Paint"),
+  );
+  const directory = sharingSections(list({}), true);
+  assert.ok(
+    directory["Add to project"].some((row) => row.key === "team:Paint"),
+  );
+  const staged = sharingSections(
+    list({ "team:Paint": "allow", "user:lk": "deny" }),
+    false,
+  );
+  assert.ok(
+    staged["People with access"].some((row) => row.key === "team:Paint"),
+  );
+  assert.ok(staged["Exceptions"].some((row) => row.key === "user:lk"));
 });

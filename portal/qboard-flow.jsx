@@ -258,6 +258,9 @@ export function ProductionSummary({ task }) {
             {members.length > 0 && (
               <span>Contributors · {members.map(name).join(", ")}</span>
             )}
+            {plan.supervisor && (
+              <small>Supervisor · {name(plan.supervisor)}</small>
+            )}
             {delegate && <small>Final reviewer · {name(delegate)}</small>}
             {plan.handoff && (
               <Btn onClick={() => open("Production plan", { task: task.id })}>

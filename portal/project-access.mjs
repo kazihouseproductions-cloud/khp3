@@ -89,6 +89,7 @@ export function accessRows(d, kind, target, draft) {
           ]
             .filter(Boolean)
             .join(" · "),
+      email: team ? "" : org.people[who.slice(5)]?.email,
       label: projectMode ? nameOf(who) : p.name,
     };
   });
@@ -116,6 +117,7 @@ export function memberRows(d, p, list) {
         label: user.name,
         detail: [user.role, user.team].filter(Boolean).join(" · "),
         locked,
+        removed: !ok && p.members.includes(key),
         effective: { ok, why: reason || (ok ? "Member" : "No access") },
       };
     });
@@ -142,6 +144,36 @@ export function searchAccess(rows, query, group = "All") {
   return rows.filter(
     (row) =>
       (group === "All" || group === (row.team ? "Teams" : "Users")) &&
-      [row.label, row.detail].join(" ").toLowerCase().includes(value),
+      [row.label, row.detail, row.email]
+        .join(" ")
+        .toLowerCase()
+        .includes(value),
   );
+}
+
+// Keep an individual exclusion visible even when a team supplies a grant.
+// A projected team's participant count is not a team permission.
+export function sharingSections(rows, browsing) {
+  const sections = {
+    "Add to project": [],
+    "People with access": [],
+    Exceptions: [],
+    "Pending removal": [],
+    "Visible teams": [],
+  };
+  for (const row of rows) {
+    if (row.effective.ok) sections["People with access"].push(row);
+    else if (row.team && row.locked) {
+      if (browsing || row.effective.count) sections["Visible teams"].push(row);
+    } else if (
+      ["exclude", "deny"].includes(row.mode) ||
+      row.effective.excluded ||
+      row.effective.why?.startsWith("Excluded")
+    )
+      sections.Exceptions.push(row);
+    else if ((row.base && row.base !== row.mode) || row.removed)
+      sections["Pending removal"].push(row);
+    else if (browsing && !row.locked) sections["Add to project"].push(row);
+  }
+  return sections;
 }

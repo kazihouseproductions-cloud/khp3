@@ -36,15 +36,16 @@ export function ProjectLocation({ project, short = false }) {
     </span>
   );
 }
-export function OpenBoard({ project }) {
+export function OpenBoard({ project, iconOnly = false }) {
   const { go } = use();
   return (
     <Btn
       icon={Columns3}
-      className="primary openBoard"
+      className={iconOnly ? "ghost" : "primary openBoard"}
+      label={iconOnly ? "Open board" : undefined}
       onClick={() => go("Taskboard", project)}
     >
-      Open board
+      {!iconOnly && "Open board"}
     </Btn>
   );
 }

@@ -57,6 +57,37 @@ test("Production plans follow project access while personal boards and bookmarks
     /allowed|owner/i,
   );
 });
+test("Supervisor preferences follow project eligibility on write, reload and transfer", () => {
+  const db = apply({}, a, "plans", "t", {
+    supervisor: "lead",
+    stage: "Layout",
+  });
+  assert.equal(q.workspaceView(db, a).plans.t.supervisor, "lead");
+  assert.throws(
+    () => apply({}, a, "plans", "t", { supervisor: "b" }),
+    /supervisor/i,
+  );
+  assert.throws(
+    () => apply({}, a, "plans", "t", { supervisor: "a" }),
+    /supervisor/i,
+  );
+  const reassigned = { ...a, projects: [{ ...project, managers: ["b"] }] };
+  assert.equal(q.workspaceView(db, reassigned).plans.t.supervisor, undefined);
+  assert.equal(q.workspaceView(db, reassigned).plans.t.stage, "Layout");
+  const plan = q.projectPackage(boss, q.workspaceView(db, boss), "p").tasks[0]
+    .plan;
+  assert.equal(plan.supervisor, "lead");
+  const draft = { id: "abc", project: "p", plan };
+  const assigned = { ...tasks[0], requestKey: draft.id };
+  assert.equal(
+    q.assignmentChanges(
+      { ...boss, projects: reassigned.projects },
+      draft,
+      assigned,
+    )[1][2].supervisor,
+    undefined,
+  );
+});
 test("Different records merge and concurrent changes to the same record are refused", () => {
   const db = apply({}, a, "plans", "t", { level: "L1" });
   const next = apply(db, b, "reactions", "m", "Like", {});
@@ -837,6 +868,7 @@ test("Previous dashboard routes split work by person without exposing another ac
     "Week",
   ]);
   assert.deepEqual(deskRedirect("Dashboard", "Week", "b", "a"), [
+    "Admin",
     "Supervisor",
     "Week",
     "b",
@@ -846,14 +878,20 @@ test("Previous dashboard routes split work by person without exposing another ac
     "Performance",
   ]);
   assert.deepEqual(deskRedirect("Dashboard", "Delivery", "b", "a"), [
+    "Admin",
     "Supervisor",
     "Performance",
     "b",
   ]);
-  assert.deepEqual(deskRedirect("My tasks", "Review", "Overview", "a"), [
+  assert.equal(deskRedirect("My tasks", "Review", "Overview", "a"), null);
+  assert.deepEqual(deskRedirect("Supervisor", "Performance", "b", "a"), [
+    "Admin",
     "Supervisor",
+    "Performance",
+    "b",
   ]);
   assert.deepEqual(deskRedirect("Dashboard", "Supervisor", "Overview", "a"), [
+    "Admin",
     "Supervisor",
   ]);
   assert.equal(deskRedirect("Projects", "p", "Task", "a"), null);

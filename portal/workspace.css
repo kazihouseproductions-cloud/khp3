@@ -355,7 +355,6 @@ button.deskLine:hover,
   white-space: nowrap;
   font-size: 13px;
 }
-
 .deskSplit h3 {
   margin: 20px 0 8px;
 }
@@ -1389,21 +1388,6 @@ button.deskLine:hover,
     padding-bottom: 6px;
   }
 }
-@media (max-width: 600px) {
-  .app .threadHeading:has(.openBoard) {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .app .threadHeading:has(.openBoard) > .row {
-    max-width: 100%;
-  }
-  .app .threadHeading .row .btn.openBoard {
-    width: auto;
-    min-height: 32px;
-    padding: 6px 12px;
-  }
-}
-
 @media (max-width: 540px) {
   .app .workspaceTabs {
     display: grid;
@@ -1487,5 +1471,128 @@ button.deskLine:hover,
   }
   .resourceRow .btn > svg {
     display: none;
+  }
+}
+
+.personalMenu {
+  position: relative;
+}
+.personalOptions,
+.taskPicker .pickerList {
+  position: absolute;
+  inset: calc(100% + 5px) 0 auto auto;
+  z-index: 12;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px #14153918;
+  padding: 5px;
+}
+.personalOptions {
+  display: grid;
+  width: 192px;
+}
+.app .personalOptions .btn {
+  justify-content: flex-start;
+  font-weight: 520;
+  color: var(--ink);
+}
+.personalInsights {
+  margin-top: 28px;
+  padding: 12px 18px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.personalInsights > .tabs {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.taskPicker {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.field .taskPicker input {
+  padding-right: 32px;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+.taskPicker > svg {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.taskPicker .pickerList {
+  left: 0;
+  max-height: min(220px, 33dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.pickerList > span {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.pickerList small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.pickerList > span > svg:last-child {
+  flex: none;
+  color: var(--action);
+  margin-left: auto;
+}
+.pickerList > span:hover, .pickerList > .highlight {
+  background: var(--portal-selected);
+}
+@media (max-width: 620px) {
+  .personalInsights {
+    padding: 6px 10px 10px;
+    margin-top: 20px;
+  }
+  .app .personalTabs.workspaceTabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.22fr .85fr auto;
+    gap: 4px;
+  }
+  .app .personalTabs.workspaceTabs > .tabs {
+    display: contents;
+  }
+  .app .personalTabs .tabs button {
+    text-align: center;
+    font-size: 13px;
+  }
+  .app .personalTabs .workspaceActions:has(> :nth-child(2)) {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+  .app .personalOptions .btn {
+    min-height: 41px;
+  }
+  .personalOptions {
+    right: -36px;
+  }
+}
+
+.fields:has(.taskPicker) {
+  align-items: start;
+}
+@media (max-width: 500px) {
+  .fields > .field:has(.taskPicker) {
+    grid-column: 1 / -1;
   }
 }

@@ -101,9 +101,62 @@ try {
   const nav = page.locator("aside .navscroll");
   assert.equal(await nav.getByText("Dashboard", { exact: true }).count(), 0);
   const items = await nav.locator(".navitem > span").allTextContents();
-  assert.equal(items[items.indexOf("Reports") - 1], "Supervisor");
+  assert.deepEqual(items.slice(0, 3), ["My tasks", "Projects", "Taskboard"]);
+  assert.equal(items.includes("Supervisor"), false);
+  assert.equal(await page.locator(".brand svg").count(), 0);
+  assert.deepEqual(
+    await page.locator(".personalTabs .tabs button").allTextContents(),
+    ["Active", "Review", "Complete", "Sheet"],
+  );
+  assert.equal(
+    await page
+      .locator(".personalRows")
+      .getByText("Review the hero pose")
+      .count(),
+    0,
+  );
+  await click("Review");
+  await page
+    .locator(".personalRows")
+    .getByText("Review the hero pose")
+    .waitFor();
+  await click("My week");
+  await page.locator(".personalInsights .deskWeek").waitFor();
+  assert.equal(
+    await page.locator(".personalTabs .active").innerText(),
+    "Review",
+  );
+  await click("My performance");
+  await text("Delivery history");
+  assert.equal(
+    await page.locator(".personalTabs .active").innerText(),
+    "Review",
+  );
+  await click("Complete");
+  await page
+    .locator(".personalTabs button.active")
+    .getByText("Complete")
+    .waitFor();
+  await click("Active");
+  await page.waitForURL("**#/My%20tasks");
+  for (const label of ["Import or export", "Quick capture", "Workspace data"])
+    assert.equal(await button(label).count(), 0);
+  await click("More task actions");
+  await page.keyboard.press("Escape");
+  assert.equal(
+    await page.evaluate(() => document.activeElement.title),
+    "More task actions",
+  );
+  await page
+    .locator(".personalInsights .tabs .active")
+    .getByText("My performance")
+    .waitFor();
   await click("My week");
   await page.waitForURL("**#/My%20tasks/Week");
+  await page
+    .locator(".personalInsights .tabs .active")
+    .getByText("My week")
+    .waitFor();
   await checkPanels(3);
   await page.locator(".deskSplit .deskLine .taskSymbol").first().waitFor();
   await click("My performance");
@@ -114,7 +167,12 @@ try {
     0,
   );
   assert.equal(await field("View team member").count(), 0);
-  await nav.getByText("Supervisor", { exact: true }).click();
+  await page
+    .locator("aside .asidefoot")
+    .getByText("Admin", { exact: true })
+    .first()
+    .click();
+  await click("Supervision");
   await text("Team workload");
   await checkPanels(2);
   await text("Extension requests");
@@ -122,14 +180,14 @@ try {
   await click("Workload");
   await page.getByRole("heading", { name: "Workload", exact: true }).waitFor();
   await field("Filter by person").selectOption("lk");
-  await page.waitForURL("**#/Supervisor/Workload/lk");
+  await page.waitForURL("**#/Admin/Supervisor/Workload/lk");
   await page
     .locator('select[aria-label="Filter by person"] option[value="lk"]:checked')
     .waitFor({ state: "attached" });
   await click("To plan");
-  await page.waitForURL("**#/Supervisor/Plan/lk");
+  await page.waitForURL("**#/Admin/Supervisor/Plan/lk");
   await page.goBack();
-  await page.waitForURL("**#/Supervisor/Workload/lk");
+  await page.waitForURL("**#/Admin/Supervisor/Workload/lk");
   await page.getByRole("heading", { name: "Workload", exact: true }).waitFor();
   assert.equal(await field("Filter by person").inputValue(), "lk");
   await click("Performance");
@@ -288,6 +346,7 @@ try {
     .click();
   await click("Columns");
   assert.ok(await page.getByRole("columnheader", { name: "Hours" }).count());
+  await click("More task actions");
   await click("Quick capture");
   await field("Task titles · one per line").fill("QA inbox");
   await click("Save unassigned");
@@ -305,6 +364,7 @@ try {
   );
   await visit("My%20tasks/Sheet");
   assert.equal(await button("Assign QA inbox").count(), 0);
+  await click("More task actions");
   await click("Quick capture");
   await field("Task titles · one per line").fill("QA scene A\nQA scene B");
   await field("Group under the first task").check();
@@ -538,6 +598,7 @@ try {
     .waitFor({ timeout: 3500 });
   await boardCopy.close();
   await visit("My%20tasks/Week");
+  await click("More task actions");
   await click("Workspace data");
   const backupDownload = page.waitForEvent("download");
   await click("Download personal backup");
@@ -551,6 +612,7 @@ try {
   const restore = await copyContext.newPage();
   restore.setDefaultTimeout(4500);
   await restore.goto(base + "/?as=th#/My%20tasks/Week");
+  await restore.getByRole("button", { name: "More task actions" }).click();
   await restore.getByRole("button", { name: "Workspace data" }).click();
   await restore.locator("dialog input[type=file]").setInputFiles({
     name: "personal.json",
@@ -608,12 +670,13 @@ try {
   await click("Export equations");
   assert.ok((await sheet).suggestedFilename().endsWith(".xml"));
   await visit("Dashboard/Supervisor");
-  await page.waitForURL("**#/Supervisor");
+  await page.waitForURL("**#/Admin/Supervisor");
   await click("Workload");
   console.log(
     "Calendar, personal board persistence, resource views and score preview passed",
   );
   await visit("My%20tasks");
+  await click("More task actions");
   await click("Import or export");
   const doc = new Y.Doc();
   doc
@@ -646,6 +709,7 @@ try {
   const imported = await fresh.newPage();
   imported.setDefaultTimeout(5000);
   await imported.goto(base + "/?as=th#/My%20tasks");
+  await imported.getByRole("button", { name: "More task actions" }).click();
   await imported.getByRole("button", { name: "Import or export" }).click();
   await imported.locator("dialog input[type=file]").setInputFiles({
     name: "renamed.cutroom",
@@ -707,6 +771,10 @@ try {
   console.log("Cutroom import, updated copy and labor undo passed");
   await visit("Messages/head");
   await click("Conversation tools");
+  assert.equal(await field("Sort by").inputValue(), "Newer messages");
+  assert.equal(await button("Open board").innerText(), "");
+  assert.equal(await button("Open board").locator("svg").count(), 1);
+  await field("Sort by").selectOption("Group by type");
   await click("Star conversation");
   await click("Save message");
   await field("Show messages").selectOption("Saved");
@@ -769,6 +837,17 @@ try {
   await close();
   await visit("Resources/Personal%20boards", "lk");
   assert.ok(!(await body()).includes("QA board"));
+  await visit("Admin/Supervisor", "aa");
+  await text("Review queue");
+  assert.deepEqual(await page.locator(".orgTabs button").allTextContents(), [
+    "Supervision",
+  ]);
+  await visit("Admin/Users", "aa");
+  await page
+    .locator("main .empty")
+    .filter({ hasText: "This record is unavailable." })
+    .waitFor();
+  assert.equal(await button("Add user").count(), 0);
   await visit("Supervisor", "lk");
   assert.equal(await nav.getByText("Supervisor", { exact: true }).count(), 0);
   assert.equal(
@@ -1017,9 +1096,13 @@ try {
     await click("Teams");
     const teamAccess = field("Rule for Paint");
     assert.equal(await dialog.getByRole("listitem").count(), 1);
+    await click("Add Paint");
+    assert.equal(await teamAccess.inputValue(), "allow");
+    assert.equal(await accessSearch.inputValue(), "");
+    await teamAccess.selectOption("tree");
     await teamAccess.selectOption("allow");
-    await click("Users");
     await accessSearch.fill("LINA");
+    await click("Users");
     assert.equal(await dialog.getByRole("listitem").count(), 1);
     await field("Rule for Lina Karim").selectOption("deny");
     await click("Review changes");
@@ -1049,14 +1132,13 @@ try {
     await click("Project options");
     await click("Edit access");
     await accessSearch.fill("lina");
-    const direct = field("Access for Lina Karim");
-    await direct.check();
+    await click("Add Lina Karim");
     await click("Save access");
     await dialog.waitFor({ state: "hidden" });
     assert.ok((await getProject("head")).members.includes("lk"));
     await click("Project options");
     await click("Edit access");
-    await direct.uncheck();
+    await click("Remove Lina Karim");
     await click("Save access");
     await dialog.waitFor({ state: "hidden" });
     assert.ok(!(await getProject("head")).members.includes("lk"));
@@ -1289,6 +1371,83 @@ try {
     await list.getByText("Team channels", { exact: true }).waitFor();
     console.log(
       "Opt-in team copies and chronological conversation sorting passed",
+    );
+  }
+  {
+    await visit("");
+    await page.locator(".personalTabs").waitFor();
+    await click("New task");
+    const combo = (label) =>
+      dialog.getByRole("combobox", { name: label, exact: true });
+    await combo("Project").fill("Missing project");
+    await text("No matches found.");
+    await page.keyboard.press("Escape");
+    assert.ok(await dialog.isVisible());
+    await combo("Project").fill("dream");
+    await page.keyboard.press("Enter");
+    assert.equal(await combo("Project").inputValue(), "Dream Stage");
+    await combo("Supervisor").fill("Arif");
+    await page.keyboard.press("Enter");
+    await combo("Project").fill("Alif / Prop / Head");
+    await page.keyboard.press("Enter");
+    assert.ok(!(await combo("Supervisor").inputValue()).includes("Arif Ahmed"));
+    await combo("Project").fill("dream");
+    await page.keyboard.press("Enter");
+    await combo("Assignee").fill("sami");
+    await dialog.getByRole("option", { name: /Samiul/ }).click();
+    await combo("Supervisor").fill("arif");
+    await page.keyboard.press("Enter");
+    await field("Task title").fill("QA search assigned");
+    await click("Create task");
+    await page.waitForURL("**/Projects/stage/Task/**");
+    await text("Supervisor · Arif Ahmed");
+    await page.reload();
+    await text("Supervisor · Arif Ahmed");
+    await click("Edit task");
+    assert.equal(await combo("Assignee").inputValue(), "Samiul Islam");
+    assert.equal(await combo("Supervisor").inputValue(), "Arif Ahmed");
+    await close();
+    console.log(
+      "Searchable task inputs, project switch, keyboard selection and supervisor persistence passed",
+    );
+  }
+  {
+    await visit("Messages/head");
+    const total = page.locator("aside .unreadCount");
+    const current = page.locator('.channel[aria-current="page"] .unreadCount');
+    const bell = page.locator(".bell .unreadCount");
+    const before = Number(await total.innerText());
+    const count = Number(await current.innerText());
+    const notices = Number(await bell.innerText());
+    assert.ok(count > 0 && before >= count && notices > 0);
+    for (const badge of [current, total, bell])
+      assert.equal(
+        await badge.evaluate((el) => getComputedStyle(el).backgroundColor),
+        "rgb(201, 35, 62)",
+      );
+    await page.reload();
+    assert.equal(Number(await current.innerText()), count);
+    await click("Mark conversation as read");
+    await current.waitFor({ state: "detached" });
+    assert.equal(Number(await total.innerText()), before - count);
+    await click("Notifications");
+    const pending = await dialog.locator(".isUnread").count();
+    await close();
+    await click("Notifications");
+    assert.equal(await dialog.locator(".isUnread").count(), pending);
+    await dialog
+      .getByRole("button", { name: /^Mark (all|Portal updates) read$/ })
+      .click();
+    await dialog.locator(".isUnread").first().waitFor({ state: "detached" });
+    const outstanding = await dialog.locator(".qbQueue .deskLine").count();
+    await close();
+    assert.equal(await bell.count(), outstanding ? 1 : 0);
+    if (outstanding) assert.equal(Number(await bell.innerText()), outstanding);
+    await page.reload();
+    await page.locator(".channelList").waitFor();
+    assert.equal(await current.count(), 0);
+    console.log(
+      "Unread badges persist until read and retain independent workspace alerts",
     );
   }
   for (const width of [375, 768, 1320]) {

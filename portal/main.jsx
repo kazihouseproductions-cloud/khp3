@@ -161,14 +161,13 @@ import { Wallet } from "lucide-react";
 import { Accounts, EditProfile, JournalForm, StaffProfile } from "./staff";
 import { MessageTools, ThreadOptions, messageMatches, useModuleThreads } from "./message-tools";
 import {
-  Gauge,
+  Database,
   LibraryBig,
   FileInput,
   ListPlus,
   MessageSquarePlus,
 } from "lucide-react";
 import {
-  Supervisor,
   MyWeek,
   MyPerformance,
   WorkspaceActions,
@@ -180,6 +179,8 @@ import {
   deskRedirect,
   projectTrail,
 } from "./workspace-navigation.mjs";
+import { TaskPicker } from "./task-picker";
+import { taskView, supervisorKeys } from "./task-views.mjs";
 import { ReviewRequest } from "./qboard-flow";
 import { WorkspaceData } from "./qboard-workspace";
 import { responsible, alertsFor } from "./qboard-model.mjs";
@@ -216,7 +217,6 @@ import "./type/install";
 import "./workspace.css";
 import "./appearance.css";
 const sections = {
-  Supervisor: Gauge,
   Resources: LibraryBig,
   Accounts: Wallet,
   Admin: ShieldCheck,
@@ -238,15 +238,15 @@ const sections = {
 const groups = [
   [
     "Workspace",
-    "Projects",
     "My tasks",
+    "Projects",
     "Taskboard",
     "Messages",
     "Calendar",
     "Resources",
   ],
   ["Modules"],
-  ["Studio", "Divisions", "Attendance", "Supervisor", "Reports"],
+  ["Studio", "Divisions", "Attendance", "Reports"],
 ];
 function closeBoard(fallback) {
   if (history.state?.boardOrigin) history.back();
@@ -335,7 +335,7 @@ function App() {
     }
   }, [canonical, route]);
   const [
-    requested = "Projects",
+    requested = "My tasks",
     routeId = "",
     tab = "Overview",
     sub = "",
@@ -368,9 +368,12 @@ function App() {
       setRoute(location.hash);
       show(null);
       setMobile(false);
+      const switchingPanel =
+        document.activeElement?.closest(".personalInsights > .tabs") &&
+        decodePath(location.hash).startsWith("#/My tasks");
       const top = history.state?.top || 0;
       requestAnimationFrame(() => {
-        document.querySelector("main")?.scrollTo(0, top);
+        if (!switchingPanel) document.querySelector("main")?.scrollTo(0, top);
         const lanes = history.state?.lanePositions;
         if (lanes)
           document
@@ -466,7 +469,7 @@ function App() {
           pid === project);
       const boardOrigin = switching
         ? history.state?.boardOrigin
-        : location.hash || "#/Projects";
+        : location.hash || "#/My%20tasks";
       if (!switching)
         history.replaceState(
           {
@@ -579,13 +582,9 @@ function App() {
     );
   installDirectory(d);
   const supervisor = canSupervise(d);
-  const p = [
-      "Divisions",
-      "My tasks",
-      "Supervisor",
-      "Modules",
-      "Module",
-    ].includes(page)
+  const p = ["Divisions", "My tasks", "Admin", "Modules", "Module"].includes(
+      page,
+    )
       ? undefined
       : pick(d.projects, pid),
     unread = d.posts.filter(
@@ -593,10 +592,12 @@ function App() {
     );
   const mods = {
     Modules,
-    Supervisor: supervisor ? Supervisor : Missing,
     Resources,
     Accounts: d.finance ? Accounts : Missing,
-    Admin: d.admin ? Admin : Missing,
+    Admin:
+      d.admin || (supervisor && (!pid || pid === "Supervisor"))
+        ? Admin
+        : Missing,
     Projects: pid ? Project : Directory,
     Taskboard: Boards,
     "My tasks": Personal,
@@ -622,7 +623,6 @@ function App() {
         ? RecordPage
         : mods[page] || Directory;
   const nav = (label) => {
-    if (label === "Supervisor" && !supervisor) return null;
     let Icon = sections[label] || Menu;
     const hasAlert =
       label === "Projects"
@@ -633,15 +633,14 @@ function App() {
         : label === "More"
           ? feed.some((x) => x.request && !d.read.includes(x.id))
           : label === "My tasks"
-            ? feed.some((x) => x.task && x.action)
+            ? feed.some((x) => x.task && x.action && !d.read.includes(x.id))
             : false;
     const total =
       label === "Messages"
-        ? unread.filter((m) => !m.taskId && feed.some((x) => x.id === m.id))
-            .length
+        ? unread.length
         : label === "Reports"
           ? d.reports.filter((r) => nextActor(r) === id).length
-          : label === "Supervisor" && manager
+          : label === "Admin" && manager
             ? d.tasks.filter(
                 (t) =>
                   t.review === "Submitted" ||
@@ -664,7 +663,9 @@ function App() {
         <Icon size={18} />
         <span>{label}</span>
         {total > 0 ? (
-          <b>{total}</b>
+          <b className={label === "Messages" ? "unreadCount" : undefined}>
+            {total}
+          </b>
         ) : hasAlert ? (
           <i className="navPing" title="Needs attention" />
         ) : null}
@@ -689,7 +690,10 @@ function App() {
         ));
   const session = status(d, id),
     syncBehind = d.delayed || !!(d.syncDue && now >= d.syncDue),
-    feed = signals(d);
+    feed = signals(d),
+    attention =
+      feed.filter((x) => !d.read.includes(x.id)).length +
+      alertsFor(d, desk.local, now).length;
   return (
     <ctx.Provider
       value={{
@@ -745,29 +749,9 @@ function App() {
             <aside ref={menuRef} aria-label="Portal navigation">
               <button
                 className="brand"
-                aria-label="KHP PORTAL v0.1alpha · Projects"
-                onClick={() => go("Projects")}
+                aria-label="KHP Portal · My tasks"
+                onClick={() => go("My tasks")}
               >
-                <svg
-                  className="portalBrand"
-                  viewBox="0 0 30 30"
-                  width="29"
-                  height="29"
-                  aria-hidden="true"
-                >
-                  <rect
-                    x="0"
-                    y="0"
-                    width="30"
-                    height="30"
-                    rx="8"
-                    fill="currentColor"
-                  />
-                  <path
-                    fill="white"
-                    d="M7 6.8h4.5v16.4H7zm5.9 8.3 6.3-8.3h5.1L18 15.1l6.3 8.1H19z"
-                  />
-                </svg>
                 <strong>KHP Portal</strong>
                 {d.browserDemo ? (
                   <span title="Sample data. Changes stay in this browser.">
@@ -796,7 +780,7 @@ function App() {
               </div>
               <div className="asidefoot">
                 {d.finance && nav("Accounts")}
-                {d.admin && nav("Admin")}
+                {(d.admin || supervisor) && nav("Admin")}
                 {nav("Settings")}
                 <button
                   className="identity"
@@ -903,11 +887,22 @@ function App() {
                 <button
                   className="bell"
                   aria-label="Notifications"
+                  title={
+                    attention
+                      ? attention + " unread notifications"
+                      : "Notifications"
+                  }
+                  aria-description={
+                    attention ? attention + " unread" : "All read"
+                  }
                   onClick={() => open("Notifications")}
                 >
                   <Bell size={19} />
-                  {(feed.some((x) => !d.read.includes(x.id)) ||
-                    alertsFor(d, desk.local, now).length > 0) && <i />}
+                  {attention > 0 && (
+                    <b className="unreadCount" aria-hidden="true">
+                      {attention > 99 ? "99+" : attention}
+                    </b>
+                  )}
                 </button>
               </header>
               {lookup.results}
@@ -939,17 +934,19 @@ function App() {
                     key={
                       Screen === Modules
                         ? "Modules" + pid
-                        : Screen === Messages
-                          ? "Messages"
-                          : Screen === Notifications
-                            ? "Notifications" + inboxVisit
-                            : page + pid + tab + sub + anchor
+                        : Screen === Personal
+                          ? "Personal"
+                          : Screen === Messages
+                            ? "Messages"
+                            : Screen === Notifications
+                              ? "Notifications" + inboxVisit
+                              : page + pid + tab + sub + anchor
                     }
                   />
                 </div>
               </main>
               <nav>
-                {["Projects", "Taskboard", "Messages", "Calendar", "More"].map(
+                {["My tasks", "Projects", "Taskboard", "Messages", "More"].map(
                   nav,
                 )}
               </nav>
@@ -1910,54 +1907,117 @@ function Boards() {
     </>
   );
 }
+function MoreTaskActions() {
+  const { d, open } = use();
+  const [expanded, toggle] = useState(false);
+  const menu = useRef(null);
+  const trigger = useRef(null);
+  useEffect(() => {
+    if (!expanded) return;
+    const close = (e) => {
+      if (!menu.current?.contains(e.target)) toggle(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [expanded]);
+  function dismiss() {
+    trigger.current?.focus();
+    toggle(false);
+  }
+  return (
+    <div
+      className="personalMenu"
+      ref={menu}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) toggle(false);
+      }}
+      onKeyDown={(e) => {
+        if (expanded && e.key === "Escape") {
+          e.preventDefault();
+          dismiss();
+        }
+      }}
+    >
+      <Btn
+        ref={trigger}
+        icon={MoreHorizontal}
+        label="More task actions"
+        aria-expanded={expanded}
+        onClick={() => toggle(!expanded)}
+      />
+      {expanded && (
+        <div className="personalOptions" role="group" aria-label="Task actions">
+          {[
+            ...(d.projects.length
+              ? [["Import or export", FileInput, "Cutroom task file"]]
+              : []),
+            ["Quick capture", ListPlus],
+            ["Workspace data", Database],
+          ].map(([label, icon, modal]) => (
+            <Btn
+              key={label}
+              icon={icon}
+              className="ghost"
+              onClick={() => {
+                dismiss();
+                open(modal || label);
+              }}
+            >
+              {label}
+            </Btn>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Personal() {
   const {
     d,
     pid,
-    open,
+    tab: person,
+    sub,
     go,
+    open,
     desk: { local },
   } = use();
-  const destinations = {
-    Active: "",
-    "My week": "Week",
-    "My performance": "Performance",
-    Completed: "Completed",
-    Sheet: "Sheet",
-  };
+  const views = ["Active", "Review", "Complete", "Sheet"];
   const tab =
-    Object.keys(destinations).find((k) => destinations[k] === pid) || "Active";
+    pid === "Completed" ? "Complete" : views.includes(pid) ? pid : "Active";
+  const panel = pid === "Week" || sub === "Week" ? "My week" : "My performance";
+  const selectPanel = (value) => {
+    const section = value === "My week" ? "Week" : "Performance";
+    if (tab === "Active") go("My tasks", section);
+    else go("My tasks", tab, person, section);
+  };
   const tasks = d.tasks.filter(
     (t) =>
       responsible(t, local.plans?.[t.id], id) &&
-      (tab === "Completed") === (pick(d.projects, t.project).done === t.phase),
+      taskView(t, pick(d.projects, t.project)) === tab,
   );
-  const groups = {
-    "Changes requested": (t) => t.review === "Changes requested",
-    Overdue: (t) => !t.review && t.due && t.due < day(),
-    Today: (t) => !t.review && t.due === day(),
-    Upcoming: (t) => !t.review && t.due > day(),
-    "To plan": (t) => !t.review && !t.due,
-    "Awaiting review": (t) => t.review === "Submitted",
-    Approved: (t) => t.review === "Approved",
-  };
+  const groups =
+    tab === "Review"
+      ? {
+          "Awaiting review": (t) =>
+            (t.review || t.phase).toLowerCase() !== "approved",
+          Approved: (t) => (t.review || t.phase).toLowerCase() === "approved",
+        }
+      : tab === "Complete"
+        ? { Completed: () => true }
+        : {
+            "Changes requested": (t) => t.review === "Changes requested",
+            Overdue: (t) => !t.review && t.due && t.due < day(),
+            Today: (t) => !t.review && t.due === day(),
+            Upcoming: (t) => !t.review && t.due > day(),
+            "To plan": (t) => !t.review && !t.due,
+          };
   return (
     <>
       <Heading
         actions={
           <>
-            {!!d.projects.length && (
-              <Btn
-                icon={FileInput}
-                label="Import or export"
-                onClick={() => open("Cutroom task file")}
-              >
-                <span className="qbDataLabel">Import or export</span>
-              </Btn>
-            )}
-            <Btn icon={ListPlus} onClick={() => open("Quick capture")}>
-              Quick capture
-            </Btn>
+            <MoreTaskActions />
             {!!d.projects.length && (
               <Btn
                 className="primary"
@@ -1972,29 +2032,27 @@ function Personal() {
       >
         My tasks
       </Heading>
-
-      <div className="deskBar workspaceTabs">
+      <div className="deskBar workspaceTabs personalTabs">
         <Tabs
           active={tab}
-          set={(v) =>
-            destinations[v] ? go("My tasks", destinations[v]) : go("My tasks")
-          }
-          values={Object.keys(destinations)}
+          set={(v) => {
+            if (panel === "My week")
+              go(
+                "My tasks",
+                ...(v === "Active" ? ["Week"] : [v, "Overview", "Week"]),
+              );
+            else go("My tasks", ...(v === "Active" ? [] : [v]));
+          }}
+          values={views}
         />
-        <WorkspaceActions undo={tab !== "Sheet"} />
+        <WorkspaceActions undo={tab !== "Sheet"} data={false} />
       </div>
       {(tab === "Active" || tab === "Sheet") && <UnassignedDrafts />}
-      {tab === "My week" ? (
-        <MyWeek />
-      ) : tab === "My performance" ? (
-        <MyPerformance />
-      ) : tab === "Sheet" ? (
-        <TaskSheet />
+      {tab === "Sheet" ? (
+        <TaskSheet key={person} />
       ) : (
         <div className="personalRows">
-          {Object.entries(
-            tab === "Active" ? groups : { [tab]: () => true },
-          ).map(([k, fn]) => {
+          {Object.entries(groups).map(([k, fn]) => {
             const items = tasks
               .filter(fn)
               .sort((a, b) => (a.due || "").localeCompare(b.due || ""));
@@ -2009,9 +2067,23 @@ function Personal() {
               )
             );
           })}
-          {!tasks.length && <Empty>No tasks in this view.</Empty>}
+          {!tasks.length && (
+            <Empty>
+              {tab === "Review"
+                ? "No tasks awaiting review."
+                : "No tasks in this view."}
+            </Empty>
+          )}
         </div>
       )}
+      <section className="personalInsights" aria-label="Personal summary">
+        <Tabs
+          values={["My performance", "My week"]}
+          active={panel}
+          set={selectPanel}
+        />
+        {panel === "My week" ? <MyWeek /> : <MyPerformance />}
+      </section>
     </>
   );
 }
@@ -2099,7 +2171,7 @@ function Thread({ ids, target, parent = undefined, full = false, inbox = undefin
           <div className="row">
             <strong>{name(m.author)}</strong>
             <small title={dates(m.at) + " " + time(m.at)}>{since(m.at)}</small>
-            {unread.includes(m) && <i className="dot" />}
+            {unread.includes(m) && <i className="dot" title="Unread" />}
             <MessageTools message={m} />
           </div>
           {ids.length > 1 && !nested && (
@@ -2179,7 +2251,7 @@ function Thread({ ids, target, parent = undefined, full = false, inbox = undefin
           )}
           {full && project && (
             <>
-              <OpenBoard project={target} />
+              <OpenBoard project={target} iconOnly />
               <Btn
                 icon={FolderOpen}
                 className="ghost"
@@ -2298,7 +2370,7 @@ function Messages({ inbox = undefined }) {
     } catch {
       // Storage may be unavailable in a private window.
     }
-    return sortOptions[0];
+    return "Newer messages";
   });
   const { entries, groups } = conversationList(
     d,
@@ -2409,7 +2481,7 @@ function Messages({ inbox = undefined }) {
                         </small>
                       )}
                     </span>
-                    {count > 0 && <b>{count}</b>}
+                    {count > 0 && <b className="unreadCount">{count}</b>}
                   </button>
                 );
               })}
@@ -3763,6 +3835,11 @@ function Phases() {
 function TaskForm() {
   const { d, modal: m, send, show, open, go, desk, busy } = use(),
     t = pick(d.tasks, m.task);
+  const previousPlan =
+    (t && desk.local.plans?.[t.id]) || desk.local.drafts?.[m.draftId]?.plan;
+  const [supervisor, assignSupervisor] = useState(
+    previousPlan?.supervisor || "",
+  );
   const division = pick(d.teams, m.division);
   const eligible = (p) =>
     p.participants.filter(
@@ -3812,6 +3889,14 @@ function TaskForm() {
   );
   const phase = a.phase || p?.phases[0];
   if (!p || (m.task && !t)) return <Missing />;
+  const projectLead = d.spaces["p:" + p.id]?.settings.supervisor;
+  const supervisors = supervisorKeys(p, a.owner, projectLead);
+  const chosen = supervisors.includes(supervisor) ? supervisor : "";
+  const personOption = (k) => [
+    k,
+    name(k),
+    [d.people[k]?.role, d.people[k]?.team].filter(Boolean).join(" · "),
+  ];
   return (
     <form
       className="stack"
@@ -3836,14 +3921,20 @@ function TaskForm() {
           show(null);
           const created =
             !t && result.tasks.find((x) => x.requestKey === request.current);
-          if (created && m.draftId) await desk.consumeDraft(m.draftId, created);
-          if (created && m.parentTask)
-            desk.put(
+          const patch = {};
+          if (chosen !== (previousPlan?.supervisor || ""))
+            patch.supervisor = chosen;
+          if (created && m.parentTask) patch.parent = m.parentTask;
+          if (created && m.draftId)
+            await desk.consumeDraft(m.draftId, created, patch);
+          else if ((created || t) && Object.keys(patch).length) {
+            await desk.put(
               "plans",
-              created.id,
-              { parent: m.parentTask },
-              "parent link",
+              (created || t).id,
+              { ...previousPlan, ...patch },
+              "task plan",
             );
+          }
           if (created) go(...taskRoute(created));
         }
       }}
@@ -3858,10 +3949,14 @@ function TaskForm() {
               <ProjectLocation project={p.id} />
             </strong>
           ) : (
-            <Select
+            <TaskPicker
+              label="Project"
+              placeholder="Search projects"
               options={projectChoices.map((x) => [x.id, x.path])}
               value={p.id}
-              onChange={(project) =>
+              onChange={(project) => {
+                if (project === p.id) return;
+                assignSupervisor("");
                 put({
                   project,
                   phase: "",
@@ -3871,8 +3966,8 @@ function TaskForm() {
                   file: "",
                   version: null,
                   references: [],
-                })
-              }
+                });
+              }}
             />
           )}
         </Field>
@@ -3933,16 +4028,11 @@ function TaskForm() {
           </div>
         )}
         <div className="fields">
-          <Field label="Phase">
-            <Select
-              first={!phase ? "No workflow" : null}
-              value={phase}
-              options={p.phases}
-              onChange={(phase) => put({ phase })}
-            />
-          </Field>
           <Field label="Assignee">
-            <Select
+            <TaskPicker
+              people
+              label="Assignee"
+              placeholder="Search members"
               options={(division ? eligible(p) : users(p))
                 .filter(
                   (k) =>
@@ -3953,10 +4043,32 @@ function TaskForm() {
                         a.group,
                       )?.members.includes(k)),
                 )
-                .map((k) => [k, name(k)])}
+                .map(personOption)}
               value={a.owner}
-              onChange={(owner) => put({ owner })}
+              onChange={(owner) => {
+                if (owner === supervisor) assignSupervisor("");
+                put({ owner });
+              }}
             />
+          </Field>
+          <Field label="Supervisor">
+            <TaskPicker
+              people
+              label="Supervisor"
+              placeholder="Search supervisors"
+              options={[
+                [
+                  "",
+                  supervisors.includes(projectLead)
+                    ? "Project default · " + name(projectLead)
+                    : "Project default",
+                ],
+                ...supervisors.map(personOption),
+              ]}
+              value={chosen}
+              onChange={assignSupervisor}
+            />
+            <small>Saved in this browser for review requests.</small>
           </Field>
           <Field label="Start date">{input("start", "date")}</Field>
           <Field label="Due date">
@@ -3969,6 +4081,14 @@ function TaskForm() {
               onChange={(e) => put({ due: e.target.value })}
             />
           </Field>
+          <Field label="Phase">
+            <Select
+              first={!phase ? "No workflow" : null}
+              value={phase}
+              options={p.phases}
+              onChange={(phase) => put({ phase })}
+            />
+          </Field>
           <Field label="Priority">
             <Select
               value={a.priority}
@@ -3976,8 +4096,8 @@ function TaskForm() {
               onChange={(priority) => put({ priority })}
             />
           </Field>
-          <Field label="Blocked by (optional)">{input("blocked")}</Field>
         </div>
+        <Field label="Blocked by (optional)">{input("blocked")}</Field>
         {t?.due && (
           <small>
             Use the deadline action on the task to request or record an

@@ -52,10 +52,11 @@ The preceding metadata goes in X-Portal-Action as URL-encoded JSON. A new Quick 
 
 | Operation | Required client behavior |
 | --- | --- |
-| task | Use taskAction for an edit. Include task ID in task, existing project, editable assignment fields, checks and pinned file/version. Pass only intended changes as the patch. Preserve server-owned history |
+| task | Use taskAction for an edit. Include task ID in task, existing project, editable assignment fields, checks and pinned file/version. Pass only intended changes as the patch. Preserve server-owned history. The supervisor selection is separate local metadata |
 | move | Send project, task and phase. Respect locked, completed and review states |
 | extension | Send task, status of Requested or Extended, to and reason. A pending request blocks another deadline change. A later date must be today or later. An extension does not change the start |
 | post | Send the conversation in project, text and applicable taskId, reply or record references. QBoard decisions use local ReviewTicket records and do not post messages |
+| read | Send `{ "op": "read", "ids": ["…"] }` with the targeted message or update IDs. Recompute unread totals from the returned projection and the local alert list |
 | upload | Put op, project and name alongside request and rev in the header. Send file bytes. Link the resulting version from the message |
 | ledger labor | POST to the Studio ledger with op of labor, scope, revision, token, date, item as a project member name, kind of Hours or Days and positive qty. Rates and per-entry prices stay in browser storage |
 | ledger undo | Use the same token, matching project and returned revision. Only the last change by the same actor can be reversed |
@@ -72,6 +73,7 @@ The projection filters stored rows against current task, member, project and pos
 | --- | --- |
 | drafts | ID to UnassignedDraft with title, description, optional project and dates. Assignment opens the standard form. Creator controls private drafts. Project leads can triage. A confirmed write consumes the draft, applies any imported plan in the same project and clears its undo history |
 | plans | Task ID to LocalPlan. A parent must be a visible task in the same project and cannot create a cycle. helpers excludes the primary owner. Stage changes retain the former stage, next stage, timestamp, actor, people and seconds. A handoff records the proposed recipient, requester, time and outcome. Accepted handoffs can set stageOwner. An approved description appears as the production brief |
+| plans.supervisor | Optional participant ID on LocalPlan. The empty string restores the project default. Options come from settings.supervisor, managers and approvers within project participants, excluding the owner. A task edit preserves the other plan fields. Draft consumption merges the choice into the imported plan. The sheet and review picker use this preference. Reads, transfers and writes recheck eligibility. It does not create a delegation or change project settings |
 | plans numeric fields | Nonnegative hours, cost in BDT, seconds and progress from 0 to 100. Accept footage as decimal seconds or minutes and seconds. Empty uses computed totals, explicit zero overrides. Task progress comes from completion, child average or checked items. Hours, footage and cost sum independently |
 | scores and ratings | Task ID to Adjustment with optional final due date, excluded attempt IDs, override and reason. Person ID to a list of dated ratings between 0 and 100 with a reason. An adjustment log stores actor, time, reason and final score. The preview leaves service summaries untouched |
 | favorites, saved, reactions, votes | Personal favorites and post bookmarks. Count one reaction per member and post and one vote per member and file version. The view derives reactionCounts and voteCounts |
@@ -103,9 +105,13 @@ The frontend validates these shapes in module-model.mjs and module-store.jsx usi
 
 ### Conversation data
 
-The browser saves `Group by type` or `Newer messages` under `khp/messages/sort/v1/{actor}`. The list takes the maximum numeric post time for each visible channel. Equal times retain source order. Conversations without a post follow dated ones.
+Newer messages is the default when the stored choice is absent or invalid. The browser saves `Group by type` or `Newer messages` under `khp/messages/sort/v1/{actor}`. The list takes the maximum numeric post time for each visible channel. Equal times retain source order. Conversations without a post follow dated ones.
 
 A project card post contains a verified board link and a relative `#/Moodboard/{project}/{board}/{card}` suffix. New editor roots can append `?discussion={threadId}` for matching replies. A reply references its existing parent. The parser requires a matching project or an eligible team copy with the same folder and board. Preview text omits the suffix. An incoming team selection uses the actor, editor document and item key in local storage. Team posts and live task projections stay outside the saved board.
+
+### Project access drafts
+
+The project dialog derives rows from the current projection. Admin drafts are keyed by `user:{id}` or `team:{id}`. Values use the existing organization rules. `allow` applies to this project and `tree` includes subprojects. `deny` and `exclude` block the project and branch respectively. `inherit` removes the direct rule. Effective access can remain through another source. The directory filters by name, available email and team or role detail. A non-admin sharer can only change the permitted direct member IDs. Locked accounts remain visible.
 
 ### Project module example
 

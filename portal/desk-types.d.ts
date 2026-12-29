@@ -30,6 +30,7 @@ export interface Assignment extends TaskDates {
   extensions?: { id: string; status: string; by: string; to: string }[];
 }
 export interface LocalPlan {
+  supervisor?: string;
   description?: string;
   stageOwner?: string;
   requestedBy?: string;

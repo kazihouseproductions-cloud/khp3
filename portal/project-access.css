@@ -98,7 +98,7 @@ dialog:has(.projectAccess) {
   position: relative;
   display: block;
 }
-.accessSearch svg {
+.accessSearch > svg {
   position: absolute;
   inset: 50% auto auto 12px;
   transform: translateY(-50%);
@@ -108,7 +108,26 @@ dialog:has(.projectAccess) {
 .accessSearch input[type="search"] {
   width: 100%;
   min-height: 39px;
-  padding-left: 37px;
+  padding-inline: 37px 44px;
+}
+.accessSearch input::-webkit-search-cancel-button {
+  display: none;
+}
+.accessSearch .btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.accessList h3 {
+  margin: 18px 0 3px;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 670;
+  color: var(--ink);
+}
+.accessList section + section {
+  border-top: 1px solid var(--line);
 }
 .accessGroups {
   margin-top: 6px;
@@ -136,19 +155,22 @@ dialog:has(.projectAccess) {
   overflow-y: auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
-  height: clamp(168px, calc(87dvh - 312px), 378px);
+  max-height: clamp(180px, calc(88dvh - 316px), 384px);
+  padding-bottom: 7px;
   scroll-padding: 8px;
 }
 .accessRow {
   display: flex;
   align-items: center;
   gap: 11px;
-  min-height: 63px;
-  padding: 11px 4px;
-  border-bottom: 1px solid var(--line);
+  min-height: 58px;
+  padding: 9px 4px;
 }
-.accessRow:last-child {
-  border-bottom: 0;
+.accessRow.edited .accessName strong {
+  color: var(--portal-deep);
+}
+.accessRow button {
+  flex: none;
 }
 .accessTeam {
   display: grid;
@@ -184,24 +206,26 @@ dialog:has(.projectAccess) {
 .accessLock {
   gap: 5px;
 }
-.accessRow select {
+dialog .accessRow select {
   max-width: 42%;
-  width: 174px;
+  width: 163px;
+  border-color: transparent;
+  text-align: right;
   min-width: 0;
   font-size: 13px;
   min-height: 34px;
   padding-block: 5px;
 }
+.modal .projectAccess .accessRow select:not(:hover, :focus-visible) {
+  border-color: transparent;
+}
+.accessRow select:hover, .accessRow select:focus {
+  border-color: var(--line);
+}
 .accessRow.edited select {
   background: var(--accent-soft);
   color: var(--portal-deep);
   font-weight: 600;
-}
-.accessRow input[type="checkbox"] {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin-right: 5px;
 }
 .accessHint {
   display: block;
@@ -237,7 +261,7 @@ dialog:has(.projectAccess) {
   .accessName {
     flex: 1 1 120px;
   }
-  .accessRow select {
+  dialog .accessRow select {
     font-size: 12px;
     width: 144px;
     max-width: 100%;
@@ -255,7 +279,7 @@ dialog:has(.projectAccess) {
   }
 }
 @media (max-width: 365px) {
-  .accessRow select {
+  dialog .accessRow select {
     margin-left: 38px;
     flex: 1 1 80%;
     max-width: calc(100% - 38px);

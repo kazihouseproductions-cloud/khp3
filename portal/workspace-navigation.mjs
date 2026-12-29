@@ -14,12 +14,13 @@ export function deskRedirect(page, section, person, me) {
     ];
   if (page === "Library" || page === "Asset Browser")
     return ["Resources", "Library"];
-  if (page === "My tasks" && section === "Review") return ["Supervisor"];
+  if (page === "Supervisor")
+    return ["Admin", "Supervisor", section, person].filter(Boolean);
   if (page !== "Dashboard") return null;
-  if (section === "Supervisor") return ["Supervisor"];
+  if (section === "Supervisor") return ["Admin", "Supervisor"];
   const tab = section === "Delivery" ? "Performance" : "Week";
   return person && person !== "Overview" && person !== me
-    ? ["Supervisor", tab, person]
+    ? ["Admin", "Supervisor", tab, person]
     : ["My tasks", tab];
 }
 export function canSupervise(d) {

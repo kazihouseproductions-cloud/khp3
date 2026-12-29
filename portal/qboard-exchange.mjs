@@ -1,4 +1,5 @@
 // @ts-check
+import { validSupervisor } from "./task-views.mjs";
 import { validDay } from "./task-work.mjs";
 import { parentAllowed } from "./desk-data.mjs";
 // Only copy fields the receiving view understands. No credentials, payroll or authority.
@@ -32,7 +33,7 @@ function projectFor(d, project) {
     throw Error("A manager or project lead must transfer project plans.");
   return p;
 }
-function cleanPlan(plan, p, owner) {
+function cleanPlan(d, plan, p, owner) {
   const allowed = (people) => [
     ...new Set(
       (Array.isArray(people) ? people : []).filter((k) =>
@@ -42,6 +43,9 @@ function cleanPlan(plan, p, owner) {
   ];
   const result = {
     ...(plan.description ? { description: label(plan.description, 2000) } : {}),
+    ...(validSupervisor(d, p, owner, plan.supervisor)
+      ? { supervisor: plan.supervisor }
+      : {}),
     parent: label(plan.parent, 400),
     type: label(plan.type, 50),
     stage: label(plan.stage, 50),
@@ -91,7 +95,7 @@ export function projectPackage(d, local, project) {
     .map((t) => ({
       id: t.id,
       title: t.title,
-      plan: cleanPlan(local.plans[t.id], p, t.owner),
+      plan: cleanPlan(d, local.plans[t.id], p, t.owner),
     }));
   return { format: "qboard-plans-1", project, tasks };
 }
@@ -333,7 +337,7 @@ export function reviewPackage(d, local, file, project) {
         skipped.push(title + " · previously assigned");
         continue;
       }
-      const next = cleanPlan(plan, p, "");
+      const next = cleanPlan(d, plan, p, "");
       if (next.parent) {
         const parent =
           byId.get(next.parent)?.id ||
@@ -364,7 +368,7 @@ export function reviewPackage(d, local, file, project) {
       skipped.push(title + " · existing plan kept");
       continue;
     }
-    const next = cleanPlan(plan, p, t.owner);
+    const next = cleanPlan(d, plan, p, t.owner);
     if (next.parent) {
       const parent =
         byId.get(next.parent)?.id ||
@@ -393,7 +397,7 @@ export function assignmentChanges(d, draft, task) {
   if (draft.project !== task.project || task.requestKey !== draft.id)
     throw Error("Check the assigned project before using this plan.");
   const p = projectFor(d, task.project);
-  const plan = cleanPlan(draft.plan, p, task.owner);
+  const plan = cleanPlan(d, draft.plan, p, task.owner);
   if (
     plan.parent &&
     !d.tasks.some((t) => t.project === p.id && t.id === plan.parent)

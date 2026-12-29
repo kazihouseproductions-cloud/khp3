@@ -1,4 +1,5 @@
 // @ts-check
+import { validSupervisor } from "./task-views.mjs";
 import { parentAllowed, routedPosts } from "./desk-data.mjs";
 
 const personal = new Set([
@@ -144,6 +145,20 @@ export function workspaceView(db, d) {
   for (const row of Object.values(db.rows || {})) {
     if (!allowed(d, row, false, undefined, db)) continue;
     const { kind, key, value, actor } = row;
+    if (kind === "plans" && value.supervisor) {
+      const task = find(d.tasks, key);
+      if (
+        !validSupervisor(
+          d,
+          find(d.projects, task.project),
+          task.owner,
+          value.supervisor,
+        )
+      ) {
+        (visible.plans ??= {})[key] = { ...value, supervisor: undefined };
+        continue;
+      }
+    }
     if (kind === "reactions") {
       const bucket = ((visible.reactionCounts ??= {})[key] ??= {});
       bucket[value] = (bucket[value] || 0) + 1;
@@ -169,6 +184,8 @@ function checkValue(kind, key, value, d, db, old) {
   if (kind === "plans") {
     const t = find(d.tasks, key),
       p = find(d.projects, t.project);
+    if (value.supervisor && !validSupervisor(d, p, t.owner, value.supervisor))
+      throw Error("Choose an eligible supervisor for this project.");
     if (
       !parentAllowed(
         d.tasks,

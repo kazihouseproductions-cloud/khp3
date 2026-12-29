@@ -484,16 +484,6 @@ kbd {
   padding: 6px;
   color: #44444e;
 }
-.bell i {
-  width: 9px;
-  height: 9px;
-  background: var(--portal-rose);
-  border: 1.6px solid white;
-  border-radius: 50%;
-  position: absolute;
-  top: 4px;
-  right: 4px;
-}
 nav {
   display: none;
 }

@@ -217,15 +217,17 @@ export function useDesk(say, d) {
     ready: database !== null,
     problem,
     pending,
-    consumeDraft: (key, task) => {
+    consumeDraft: (key, task, patch = {}) => {
       const draft = local.drafts?.[key];
       if (!draft) return;
       try {
-        return batch(
-          assignmentChanges(latest.current, draft, task),
-          "assigned",
-          true,
-        );
+        const changes = assignmentChanges(latest.current, draft, task);
+        if (Object.keys(patch).length) {
+          const plan = changes.find(([kind]) => kind === "plans");
+          if (plan) Object.assign(plan[2], patch);
+          else changes.push(["plans", task.id, patch]);
+        }
+        return batch(changes, "assigned", true);
       } catch (err) {
         say(err.message);
       }

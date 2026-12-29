@@ -69,9 +69,6 @@ h3 {
   gap: 10px;
   padding: 0 10px;
 }
-.app .portalBrand {
-  color: var(--action);
-}
 .app .brand strong {
   font: 780 18px var(--portal-display);
   letter-spacing: -0.7px;
@@ -328,9 +325,8 @@ dialog .modhead h2 {
   }
 }
 @media (min-width: 851px) {
-  .app.narrow .brand {
-    justify-content: center;
-    padding: 0;
+  .app.narrow aside .brand {
+    display: none;
   }
   .app.narrow aside .navitem {
     padding-inline: 0;
@@ -394,5 +390,64 @@ dialog .modhead h2 {
   .app * {
     transition-duration: 0s !important;
     scroll-behavior: auto !important;
+  }
+}
+/* A shared unread indicator for the navigation, inbox and conversations. */
+:root {
+  --unread: #c9233e;
+}
+.app .navitem b.unreadCount,
+.app .channel b.unreadCount,
+.bell .unreadCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  border-radius: 12px;
+  background: var(--unread);
+  color: white;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  padding: 0 5px;
+  flex: none;
+}
+.bell .unreadCount {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.app .channel:has(.unreadCount) > span,
+.app .post:has(> div > .row > .dot) > div > .row > strong {
+  font-weight: 700;
+}
+.app .post .dot,
+dialog .post .dot,
+.app .taskJumps .dot,
+.app .tasktitle .freshTask,
+.app .navitem .navPing,
+.app .alert.isUnread .dot,
+dialog .alert.isUnread .dot {
+  background: var(--unread);
+  width: 8px;
+  height: 8px;
+  flex: none;
+}
+.app .alert.isUnread .noticeText button,
+dialog .alert.isUnread .noticeText button {
+  font-weight: 650;
+}
+@media (min-width: 851px) {
+  .app.narrow aside .navitem b.unreadCount {
+    left: calc(50% + 2px);
+    top: -1px;
+    height: 16px;
+    min-width: 16px;
+    width: auto;
+    font-size: 10px;
+    padding: 0 4px;
   }
 }

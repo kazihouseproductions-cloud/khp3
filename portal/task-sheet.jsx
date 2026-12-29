@@ -655,7 +655,13 @@ export function ChangeRequest() {
   const delegate = desk.local.delegations?.[t.id]?.to;
   const [kind, type] = useState("Review"),
     [reason, write] = useState(""),
-    [recipient, choose] = useState(modal.recipient || delegate || "");
+    [recipient, choose] = useState(
+      modal.recipient ||
+        desk.local.plans?.[t.id]?.supervisor ||
+        delegate ||
+        d.spaces["p:" + p.id]?.settings.supervisor ||
+        "",
+    );
   const plan = desk.local.plans?.[t.id] || {};
   const [teammate, select] = useState("");
   const structured = planRequests.includes(kind);
@@ -870,7 +876,8 @@ export function TaskSheet() {
     const plan = plans[t.id] || {},
       sum = totals.get(t.id);
     const submitted = deliveries(t).at(-1)?.at;
-    const supervisor = d.spaces["p:" + t.project]?.settings.supervisor;
+    const supervisor =
+      plan.supervisor || d.spaces["p:" + t.project]?.settings.supervisor;
     const participants = pick(d.projects, t.project).participants;
     return {
       Task: t.title,
