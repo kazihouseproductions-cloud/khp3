@@ -1,0 +1,139 @@
+.sf-upload-dialog:has(.sf-upload-review) {
+  width: min(820px, calc(100vw - 42px));
+  max-width: 820px;
+}
+.sf-upload-review {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #dbe6e9;
+}
+.sf-upload-review-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sf-upload-review-heading h3 {
+  margin: 0;
+  color: #385662;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sf-upload-review-heading > span {
+  color: #8095a0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.sf-upload-review > p {
+  margin: 7px 0 12px;
+  color: #8297a0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.sf-upload-review-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 13px;
+}
+.sf-upload-review-list {
+  max-height: 285px;
+  overflow-y: auto;
+  border: 1px solid #e0e7eb;
+  border-radius: 7px;
+}
+.sf-upload-review-row {
+  padding: 10px;
+  border-bottom: 1px solid #e7edef;
+}
+.sf-upload-review-row:last-child {
+  border-bottom: 0;
+}
+.sf-upload-review-row.is-current {
+  background: #edf5f3;
+}
+.sf-upload-review-row > label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+.sf-upload-review-row input {
+  margin-top: 4px;
+  accent-color: #297d6e;
+}
+.sf-upload-review-row label > span {
+  color: #385460;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.sf-upload-review-row small {
+  display: block;
+  margin-top: 3px;
+  color: #92a2aa;
+  font-size: 10px;
+}
+.sf-upload-review-row > button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 5px 0 0 auto;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #598297;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.sf-upload-review-row > button:hover {
+  background: #dae8ec;
+}
+.sf-upload-review-preview {
+  min-width: 0;
+}
+.sf-upload-review-preview > :is(video, img),
+.sf-upload-preview-placeholder {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #17242b;
+}
+.sf-upload-preview-placeholder {
+  display: grid;
+  place-items: center;
+  color: #9aabb4;
+  font-size: 11px;
+}
+.sf-upload-review-preview > small {
+  display: block;
+  margin-top: 6px;
+  color: #8ca0aa;
+  font-size: 10px;
+}
+.sf-upload-review-preview > p {
+  margin: 6px 0;
+  max-height: 70px;
+  overflow: auto;
+  color: #465f6b;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.sf-upload-review-preview audio {
+  width: 100%;
+  height: 32px;
+  margin-top: 5px;
+}
+@media (max-width: 650px) {
+  .sf-upload-review-body {
+    grid-template-columns: 1fr;
+  }
+  .sf-upload-review-list {
+    max-height: 180px;
+  }
+}

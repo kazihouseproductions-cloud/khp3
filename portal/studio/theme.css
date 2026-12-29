@@ -1,0 +1,101 @@
+@font-face {
+  font-family: Inter;
+  src: url("/inter.woff2") format("woff2");
+  font-weight: 100 900;
+}
+#editor {
+  height: 100%;
+}
+:root {
+  --font-sans: Inter, system-ui, sans-serif;
+}
+body,
+button,
+input,
+textarea,
+select {
+  font-family: Inter, system-ui, sans-serif;
+}
+body {
+  margin: 0;
+}
+/* Preserve room for drawing when both Portal and SceneFlow controls are visible. */
+@media screen and (max-height: 850px) {
+  .st-studio > nav.st-bar,
+  .st-studio > .st-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 4px 8px;
+    gap: 4px;
+    scrollbar-width: thin;
+  }
+  .st-studio .st-bar :is(button, select, .st-upload) {
+    font-size: 12px;
+    padding: 4px 6px;
+  }
+  .st-studio .st-bar > * {
+    flex-shrink: 0;
+  }
+  .st-studio .st-sequence .st-bar {
+    min-height: 30px;
+    padding-block: 2px;
+  }
+  .st-studio .st-art .canvas41[data-dock="Vertical"] .toolbox41 {
+    max-height: calc(100% - 10px);
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    scrollbar-width: thin;
+  }
+}
+.sf-studio
+  .sf-sequence-bar
+  :is(.sound39 > button, button[title="Open storyboard sequence in Edit"]) {
+  width: auto;
+  white-space: nowrap;
+  padding-inline: 7px;
+  color: #405163;
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+}
+.sf-studio .sf-sequence-bar .sound39 {
+  width: auto;
+  flex-shrink: 0;
+}
+@media screen and (max-height: 850px) and (min-width: 861px) {
+  .sf-studio .sf-studio-center .sf-player-transport {
+    padding: 3px 8px;
+    min-height: 34px;
+    gap: 6px;
+  }
+  .sf-studio
+    .sf-program-monitor
+    .sf-player-transport
+    .sf-frame-keys:has(.moment49) {
+    flex: 0 0 auto;
+  }
+  .sf-studio .sf-player-transport .sf-player-scrub {
+    min-width: 60px;
+  }
+  .sf-studio .sf-studio-center .sf-viewer-control-dock {
+    padding-block: 2px;
+    min-height: 32px;
+  }
+  .st-studio .st-sequence .rail40 {
+    min-height: 90px;
+  }
+}
+.st-studio ::-webkit-scrollbar,
+.sf-studio ::-webkit-scrollbar {
+  height: 5px;
+  width: 5px;
+}
+.st-studio ::-webkit-scrollbar-thumb,
+.sf-studio ::-webkit-scrollbar-thumb {
+  background: #cbced5;
+  border-radius: 5px;
+}
+.st-studio *,
+.sf-studio * {
+  scrollbar-color: #bbbfca transparent;
+}

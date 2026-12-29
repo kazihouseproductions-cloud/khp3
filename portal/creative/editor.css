@@ -1,0 +1,174 @@
+@import "../theme.css";
+.portalSaveError,
+.portalSharing section {
+  background: white;
+  padding: 20px;
+  border-radius: 14px;
+  box-shadow: 0 10px 55px #22153129;
+  max-width: min(460px, 95vw);
+  font-size: 14px;
+  color: #342a45;
+}
+.portalSharing {
+  display: grid;
+  place-items: center;
+  position: fixed;
+  inset: 0;
+  background: #2e224742;
+  z-index: 20000;
+}
+.portalSharing h3 {
+  font-weight: 700;
+  font-size: 18px;
+}
+.portalSharing p {
+  margin: 12px 0;
+}
+.portalSaveError {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20001;
+  color: #982956;
+}
+.portalSharing button,
+.sf-portal-link {
+  padding: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--portal-action);
+  cursor: pointer;
+}
+.brand-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.2;
+  gap: 3px;
+  font-size: 11px;
+  letter-spacing: -0.4px;
+  color: var(--portal-deep);
+}
+.brand-footer span {
+  font-size: 10px;
+  color: var(--portal-action);
+}
+.tool-panel .navigation-tools {
+  flex-shrink: 0;
+  min-height: max-content;
+}
+.tool-panel .brand-footer {
+  height: 36px;
+}
+@media (min-width: 701px) and (max-height: 830px) {
+  .tool-panel .tool-button {
+    height: 30px;
+  }
+  .tool-panel .navigation-tools,
+  .tool-panel .creation-tools {
+    gap: 2px;
+  }
+  .tool-panel .brand-heading {
+    height: 45px;
+    margin-bottom: 4px;
+  }
+  .tool-panel .brand-footer {
+    height: 28px;
+  }
+}
+.board-card .open-project-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 12px 12px;
+  width: 100%;
+  font-weight: 550;
+  color: var(--portal-deep);
+  cursor: pointer;
+  text-align: left;
+  line-height: 1.35;
+  font-size: 14px;
+}
+.open-project-card span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.open-project-card svg {
+  flex-shrink: 0;
+}
+.rv-inspector .rv-card-actions {
+  flex-wrap: wrap;
+  gap: 8px 5px;
+  padding-right: 8px;
+}
+.rv-inspector .rv-card-actions .rv-reply-toggle {
+  gap: 4px;
+}
+.rv-inspector .rv-card-actions .portal-note-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--portal-action);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+@media (max-width: 1160px) {
+  .sf-header-right button[aria-label="Shot list"] span,
+  .sf-header-right button[aria-label="Project links"] span {
+    display: none;
+  }
+}
+:root {
+  --sf-teal: var(--portal-action);
+  --sf-text: #242038;
+  --color-brand: var(--portal-action);
+  --font-sans: var(--portal-type);
+}
+@media (max-width: 700px) {
+  .brand-footer {
+    display: none;
+  }
+}
+.card-image .boardAreas {
+  position: absolute;
+  bottom: 9px;
+  left: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #ffffffed;
+  color: var(--portal-action);
+  border: 1px solid #dedbe8;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.card-image .boardAreas:hover {
+  background: #f4f2f7;
+}
+.selection-actions .pictureTool {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  font-size: 12px;
+  color: var(--portal-action);
+  background: #f4f2f7;
+  border-radius: 5px;
+}
+@media (max-width: 400px) {
+  .selection-actions .pictureTool span {
+    display: none;
+  }
+}

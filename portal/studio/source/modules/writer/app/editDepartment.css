@@ -1,0 +1,24 @@
+.production-department-tab .production-tab-name{display:inline-flex;align-items:center;gap:.38rem}
+.edit-department{box-sizing:border-box;width:min(368px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:16px;margin:auto;color:#26342a;border:1px solid #bbc8be;border-radius:10px;background:white;box-shadow:0 10px 45px #152b1e33;font:400 .875rem/1.45 var(--sans,system-ui)}
+.edit-department::backdrop{background:#16231c42}
+.edit-department header,.edit-department footer,.department-edit-symbol{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.edit-department header{margin-bottom:14px;font-size:1rem}
+.edit-department button{font:inherit;color:inherit;background:transparent;cursor:pointer;border:0;border-radius:5px}
+.edit-department header button{display:grid;place-items:center;width:28px;height:28px}
+.edit-department form{display:grid;gap:13px}
+.edit-department label{display:grid;gap:4px}.edit-department input:not([type=color]){box-sizing:border-box;width:100%;padding:7px 9px;border:1px solid #aebdb0;border-radius:5px;background:#fff;font:inherit;color:inherit}
+.department-edit-color>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px}
+.department-edit-color button{box-sizing:border-box;width:21px;height:21px;border-radius:50%}
+.department-edit-color button[aria-pressed=true]{outline:2px solid #46574b;outline-offset:2px}
+.department-edit-color input{width:32px;height:24px;padding:0;border:1px solid #b7c5b8;background:transparent;cursor:pointer}
+.department-edit-symbol{justify-content:flex-start}.edit-department .item-symbol-button{display:inline-flex;width:auto;height:auto;max-width:none;gap:6px;align-items:center;padding:4px 7px;background:#f0f3ef}
+.edit-department footer{margin-top:2px;padding-top:10px;border-top:1px solid #e0e6df}
+.edit-department .department-remove{display:inline-flex;align-items:center;gap:5px;padding:4px 0;color:#854b48}
+.edit-department footer button[type=submit]{background:#324c3b;color:white;padding:6px 13px}
+.edit-department [role=alert]{color:#8d3232}
+.department-position,.sheet-department-editor{display:inline-flex;align-items:center;gap:6px}
+.department-position>span:first-child{margin-right:auto}
+.department-position button{display:grid;place-items:center;width:26px;height:26px;background:#f0f3ef}
+.department-position button:disabled{opacity:.35}
+.production-department-tab[data-drop-edge=before]{box-shadow:inset 3px 0 var(--production-color)}
+.production-department-tab[data-drop-edge=after]{box-shadow:inset -3px 0 var(--production-color)}

@@ -1,0 +1,562 @@
+.reviewMoment {
+  display: grid;
+  gap: 8px;
+  width: min(220px, 100%);
+  grid-template-columns: minmax(0, 1fr);
+}
+.reviewMoment select {
+  max-width: 100%;
+  font-size: 12px;
+}
+.otherSources summary {
+  cursor: pointer;
+  color: var(--action);
+  padding: 6px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.otherSources .sourceButton {
+  margin: 5px 0;
+}
+dialog.prodDialog {
+  width: min(700px, 96vw);
+  scrollbar-width: thin;
+}
+.prodDialog .workHub,
+.prodPane,
+.prodLibrary,
+.prodProject,
+.savedMoment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+.workHub > .tabs {
+  max-width: 100%;
+  width: fit-content;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  scrollbar-width: thin;
+}
+.workHub > .tabs button {
+  white-space: nowrap;
+}
+.prodPane input[type="search"],
+.prodPane select,
+.prodLibrary select {
+  min-width: 0;
+  max-width: 100%;
+}
+.prodPane .between > input[type="search"] {
+  width: min(205px, 100%);
+}
+.prodPane .between > select,
+.prodLibrary .between > select {
+  width: auto;
+  max-width: min(100%, 340px);
+}
+.prodPane input[type="range"] {
+  padding: 0;
+  min-width: 0;
+  box-shadow: none;
+}
+.prodFlex,
+.prodContext,
+.prodPending,
+.prodPickFrame {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.prodGrow {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.prodGrow small,
+.prodGrow strong,
+.prodGrow .inlineAction {
+  display: block;
+  margin: 4px 0;
+}
+.prodGrow .inlineAction {
+  display: flex;
+}
+.prodContext,
+.prodPickFrame {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--soft);
+  gap: 18px;
+}
+.prodContext .cueVideo,
+.prodContext .imageRef,
+.prodPickFrame video {
+  width: 36%;
+  max-height: 166px;
+  object-fit: contain;
+  border-radius: 7px;
+}
+.prodProject {
+  padding: 18px 20px;
+}
+.prodProject h3 small {
+  font-weight: 500;
+  margin-left: 6px;
+}
+.prodHint,
+.prodPending,
+.prodLibrary label {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.prodPending {
+  gap: 7px;
+}
+.prodHint strong {
+  color: var(--portal-deep);
+}
+.prodProject .workRow {
+  border-top: 1px solid var(--line);
+  padding: 12px 0 0;
+}
+.prodLibrary {
+  align-items: start;
+  justify-items: start;
+  gap: 18px;
+}
+.prodLibrary.inline {
+  margin-top: 14px;
+}
+.prodLibrary > :not(button) {
+  width: 100%;
+}
+.prodLibrary input[type="checkbox"] {
+  width: auto;
+}
+.prodFilters {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 2fr 1fr 1fr;
+}
+.prodFilters > * {
+  min-width: 0;
+  width: 100%;
+}
+.prodShelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr));
+  gap: 14px;
+}
+.prodDialog .prodShelf {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 185px), 1fr));
+  gap: 10px;
+}
+.prodShelf article {
+  display: flex;
+  flex-direction: column;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  gap: 6px;
+  min-width: 0;
+}
+.prodShelf article:hover {
+  border-color: var(--portal-ring);
+}
+.prodShelf article > :last-child {
+  margin-top: auto;
+}
+.prodShelf article > button:last-child {
+  justify-content: center;
+}
+.prodAsset {
+  text-align: left;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.prodShelf strong,
+.prodShelf small,
+.prodStrip small,
+.prodStrip strong {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  max-width: 100%;
+}
+.prodThumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 46px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--soft);
+  color: var(--action);
+}
+.prodThumb.wide {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/10;
+  margin-bottom: 5px;
+}
+.prodThumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+.prodThumb img + svg {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  background: #262031a6;
+  border-radius: 50%;
+  color: white;
+}
+.creativeArt .boardSamples,
+.creativeArt > .prodThumb {
+  width: 100%;
+  height: 132px;
+  aspect-ratio: auto;
+  margin: 0;
+}
+.boardSamples {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 3px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.boardSamples.count1 {
+  grid-template-columns: 1fr;
+}
+.boardSamples.count3 {
+  grid-template-rows: 1fr 1fr;
+}
+.boardSamples.count3 .prodThumb:first-child {
+  grid-row: span 2;
+}
+.boardSamples .prodThumb {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 0;
+}
+.prodShot {
+  border: 1px solid var(--line);
+  padding: 14px;
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.prodShot.currentShot {
+  border-color: var(--portal-ring);
+}
+.prodShot > .inlineAction {
+  justify-self: start;
+}
+.shotNote {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-size: 13px;
+}
+.shotNote > span:first-child {
+  font-size: 12px;
+  color: var(--muted);
+}
+.shotNote strong {
+  flex: 1;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.shotTask {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.shotTask .shotNote {
+  flex: 1;
+  border: 0;
+  min-width: 0;
+  padding-top: 0;
+}
+.shotTask small {
+  display: block;
+  margin-top: 4px;
+}
+.takePreview {
+  width: 100%;
+  max-height: 28vh;
+  object-fit: contain;
+  background: #292731;
+  border-radius: 8px;
+}
+.takeSummary,
+.takeSummary span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--action);
+  font-weight: 550;
+}
+.takeSummary {
+  width: 100%;
+  justify-content: space-between;
+  padding: 6px 14px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.prodProject select {
+  width: auto;
+  max-width: 100%;
+}
+.takeSummary small {
+  background: #fff4dc;
+  color: #79521c;
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-weight: 550;
+}
+.shotNote:hover,
+.prodShot button.prodGrow:hover {
+  color: var(--action);
+}
+.prodFrames,
+.prodCompare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.prodCompare > .row,
+.prodCompare > small {
+  grid-column: 1/-1;
+}
+.prodCompare section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.prodCompare strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.prodFrames button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 9px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.prodFrames span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.prodFrames span svg {
+  flex: none;
+}
+.prodFrames button:hover {
+  color: var(--action);
+}
+.prodFrames img,
+.prodFrames video,
+.prodCompare video {
+  width: 100%;
+  aspect-ratio: 3/2;
+  object-fit: contain;
+  background: #292731;
+  border-radius: 9px;
+  display: block;
+}
+.prodFrames img {
+  background: var(--soft);
+}
+.panelScene {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--soft);
+}
+.panelScene span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--portal-deep);
+  font-weight: 600;
+}
+.panelScene small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.5;
+}
+.panelScene:hover {
+  background: var(--portal-selected);
+}
+.workHub .prodFlex p.cueNote {
+  margin: 0;
+}
+.prodStrip button small {
+  line-height: 1.45;
+}
+.prodProject .prodStrip button small {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.prodStrip {
+  display: flex;
+  overflow-x: auto;
+  gap: 10px;
+  padding: 1px 0 5px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.prodStrip button {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: left;
+  padding: 5px;
+  border-radius: 10px;
+  flex: none;
+  width: 128px;
+  border: 1px solid transparent;
+}
+.prodProject .prodStrip button {
+  width: 202px;
+}
+.prodStrip button:hover,
+.prodStrip button[aria-pressed="true"] {
+  border-color: var(--portal-ring);
+  background: var(--soft);
+}
+.prodStrip .prodThumb {
+  height: auto;
+  aspect-ratio: 16/9;
+  width: 100%;
+  margin-bottom: 3px;
+}
+.scriptBar {
+  margin-bottom: 16px;
+}
+.sceneBreak {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.breakGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 275px), 1fr));
+  gap: 14px;
+}
+.breakGrid > div {
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+  align-content: start;
+}
+.savedMoment {
+  max-width: 760px;
+  margin: auto;
+}
+.savedMoment .cueVideo {
+  width: 100%;
+  max-height: none;
+}
+@media (max-width: 650px) {
+  .prodFilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .prodFilters input {
+    grid-column: 1/-1;
+  }
+  .prodFlex,
+  .shotNote {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .prodShot .prodGrow {
+    flex-basis: 100%;
+  }
+  .prodDialog .modal {
+    padding-inline: 14px;
+  }
+  .prodDialog .prodShelf {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 152px), 1fr));
+  }
+  .prodPane > .between > input[type="search"] {
+    width: 100%;
+  }
+  .prodProject {
+    padding: 13px;
+  }
+  .prodContext,
+  .prodPickFrame {
+    gap: 10px;
+  }
+  .prodFrames,
+  .prodCompare {
+    gap: 7px;
+  }
+  .prodFrames span {
+    font-size: 12px;
+  }
+  .prodShot {
+    padding: 10px;
+  }
+  .workHub > .tabs {
+    width: 100%;
+    gap: 0;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .workHub > .tabs button {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  .shotTask {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .shotTask .shotNote {
+    flex-basis: 100%;
+  }
+  .prodStrip {
+    scrollbar-width: none;
+  }
+  .prodCompare > .row {
+    gap: 5px;
+  }
+}

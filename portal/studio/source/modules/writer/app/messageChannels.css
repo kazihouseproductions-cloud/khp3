@@ -1,0 +1,30 @@
+.message-channels .channel-space h4{margin:6px 7px 2px;color:#65746b;font:650 11px/1.45 var(--sans,system-ui)}
+.group-dialog{box-sizing:border-box;width:min(550px,calc(100vw - 28px));max-height:calc(100dvh - 32px);margin:auto;padding:17px;border:1px solid #bdc9bb;border-radius:9px;color:#29362b;background:#fff;box-shadow:0 12px 45px #263b2c30;font:14px/1.45 var(--sans,system-ui)}
+.group-dialog::backdrop{background:#1a2c2240}
+.group-dialog>header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.group-dialog h3{margin:0;font:600 18px/1.4 var(--sans,system-ui)}
+.message-channels .group-dialog>header>button{width:auto;padding:3px;background:none;border:0}
+.group-dialog .group-visibility{display:flex;align-items:center;gap:9px;font:500 13px/1.4 var(--sans,system-ui)}
+.group-dialog .group-visibility select{width:auto;font:inherit}
+.channel-create.group-editor,.message-group-settings .channel-create.group-editor{display:grid;align-items:start;gap:12px;max-width:610px;margin:0;padding:8px 0 1px}
+.message-group-settings:has(.group-editor){max-height:55dvh;overflow-y:auto;flex-shrink:0}
+.group-editor .group-identity{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.channel-create.group-editor label{display:grid;width:auto;min-width:0;gap:3px;color:#4a5c4e;font:550 12px/1.4 var(--sans,system-ui)}
+.channel-create.group-editor :is(input,select){box-sizing:border-box;min-width:0;width:100%;padding:5px 7px;margin:0;border:1px solid #c3cdc1;border-radius:4px;color:#243328;background:#fff;font:400 13px/1.5 var(--sans,system-ui)}
+.group-editor fieldset{display:grid;min-width:0;gap:6px;padding:7px 0 0;margin:0;border:0;border-top:1px solid #dce3da}
+.group-editor legend{padding:0 7px 0 0;color:#283c2d;font:600 13px/1.4 var(--sans,system-ui)}
+.group-rule{display:grid;grid-template-columns:minmax(105px,1.25fr) minmax(75px,.8fr) minmax(82px,1fr) auto;gap:6px;align-items:end}
+.group-editor .group-rule+.group-rule{border-top:1px solid #e4e9e3;padding-top:7px}
+.group-editor button,.group-dialog header button{width:auto;cursor:pointer;border:0;border-radius:4px;color:#355741;font:500 13px/1.4 var(--sans,system-ui)}
+.group-editor .group-add-rule,.group-editor .group-remove-rule,.group-editor .group-roster-error button{display:inline-flex;align-items:center;gap:4px;justify-self:start;background:none;padding:4px}
+.group-editor .group-remove-rule{align-self:end;min-height:30px}
+.group-editor .group-member-list{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.group-editor .group-member-list:empty{display:none}
+.group-editor .group-member-list>span,.group-editor .group-member-list>button{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:12px;color:#435b49;background:#edf2eb;font:500 12px/1.45 var(--sans,system-ui)}
+.group-editor .channel-create-actions{display:flex;justify-content:flex-end;gap:5px}
+.group-editor .channel-create-actions button{width:auto;padding:5px 9px}
+.group-editor .channel-create-actions button[type=submit]{background:#365a40;color:white}
+.group-editor .channel-create-actions button:disabled{opacity:.5}
+.group-editor [role=alert],.group-roster-error{font:400 12px/1.45 var(--sans,system-ui);color:#884b39}
+@media(max-width:470px){.group-editor .group-rule{grid-template-columns:repeat(2,minmax(0,1fr)) auto}.group-rule>label:first-child{grid-column:1 / -1}}
+@container(max-width:520px){.message-group-settings .group-rule{grid-template-columns:repeat(2,minmax(0,1fr)) auto}.message-group-settings .group-rule>label:first-child{grid-column:1 / -1}}

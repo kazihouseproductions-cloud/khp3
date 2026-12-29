@@ -1,0 +1,10 @@
+.item-custom-fields{display:grid;gap:5px;margin-block:5px}
+.item-custom-fields .item-field-row{display:grid;grid-template-columns:minmax(65px,32%) minmax(0,1fr);align-items:baseline;gap:7px;font:400 13px/1.4 var(--sans,system-ui)}
+.item-custom-fields .item-field-row>span:first-child{color:#647267;overflow-wrap:anywhere}
+.item-custom-fields :is(input,select){box-sizing:border-box;width:100%;min-width:0;padding:3px 4px;border:1px solid #cad4c7;background:white;border-radius:3px;color:inherit;font:inherit}
+.item-custom-fields .item-field-row>input{background:transparent;border-color:transparent}
+.item-custom-fields .item-field-row>input:is(:hover,:focus-visible){border-color:#c3d0be}
+.item-custom-fields button.item-add-field,.item-custom-fields form button{display:inline-flex;align-items:center;justify-self:start;gap:4px;padding:3px 5px;background:transparent;border:0;color:#49624e;font:500 12px/1.4 var(--sans,system-ui);cursor:pointer}
+.item-custom-fields form{display:grid;gap:5px;padding:6px 0;border-top:1px solid #e1e7df}
+.item-custom-fields form label{display:grid;grid-template-columns:45px minmax(0,1fr);align-items:center;font:500 12px/1.4 var(--sans,system-ui)}
+.item-custom-fields form small{color:#844836}

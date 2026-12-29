@@ -1,0 +1,591 @@
+.picShortcut.btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 29px;
+  height: 29px;
+  padding: 0 8px;
+  box-shadow: none;
+  font-size: 12px;
+  gap: 5px;
+  color: var(--muted);
+  border-color: transparent;
+  background: transparent;
+}
+.picShortcutLabel,
+.dirbar .projectControls:empty {
+  display: none;
+}
+@media (min-width: 821px) {
+  .fileRows .picShortcutLabel {
+    display: inline;
+  }
+  .fileRows:has(.picShortcut) .fileActionWrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 108px;
+  }
+  .fileRows .picShortcut {
+    justify-self: end;
+  }
+  .picList.editing:not(:has(.picBlank)) {
+    max-height: clamp(92px, 16vh, 162px);
+    min-height: 70px;
+  }
+  .picList.editing button {
+    padding-block: 6px;
+  }
+}
+.picShortcut.hasAreas,
+.picShortcut:hover {
+  background: var(--soft);
+  color: var(--action);
+  border-color: var(--line);
+}
+.picWindow {
+  width: min(1170px, 95vw);
+  max-height: 93dvh;
+  overflow: hidden;
+  border-radius: 15px;
+  background: white;
+  --accent: var(--action);
+}
+.picWindow[open],
+.picWindow.embedded {
+  display: flex;
+  flex-direction: column;
+}
+.picWindow.embedded {
+  width: 100%;
+  margin-top: 12px;
+}
+.picHeader {
+  padding: 16px 21px;
+  border-bottom: 1px solid var(--line);
+  gap: 12px;
+}
+.picHeader h2 {
+  font-size: 17px;
+}
+.picHeader > div:first-child,
+.picHeader > div:first-child > div {
+  min-width: 0;
+}
+.picHeader > div:first-child > svg {
+  color: var(--action);
+}
+.picHeader small {
+  display: block;
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picHeader .btn {
+  min-height: 32px;
+}
+.picLong {
+  margin-left: -4px;
+}
+.picBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(346px, 33%);
+  height: min(665px, 78dvh);
+  min-height: 0;
+}
+.picLeft,
+.picSide {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.picSide {
+  border-left: 1px solid var(--line);
+  overflow: auto;
+  position: relative;
+}
+.picToolbar {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  height: 51px;
+  flex-shrink: 0;
+  font-size: 13px;
+}
+.picToolbar .row {
+  gap: 3px;
+}
+.picToolbar .btn {
+  min-height: 30px;
+  padding: 0 8px;
+  font-size: 12px;
+  gap: 5px;
+}
+.picToolbar [aria-pressed="true"] {
+  background: var(--portal-selected);
+  color: var(--portal-deep);
+}
+.picStage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: 24px;
+  background: #f4f3f6;
+  background-image: radial-gradient(#dedce3 0.7px, transparent 0.8px);
+  background-size: 13px 13px;
+}
+.picSurface {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 1px 10px #322a4417;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.picSurface > img,
+.picThumb img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.picSurface > img {
+  max-height: min(calc(78dvh - 146px), 519px);
+}
+.picSurface.drawing {
+  touch-action: none;
+}
+.picSurface.cross {
+  cursor: crosshair;
+}
+.picMark {
+  position: absolute;
+  border: 2px solid #ffffffea;
+  border-radius: 4px;
+  background: #fdfbff14;
+  box-shadow:
+    0 0 0 1px #493e62a8,
+    inset 0 0 0 1px #493e6260;
+  cursor: pointer;
+  color: #fff;
+}
+.picMark.picked {
+  z-index: 1;
+  background: #8464a424;
+  border-color: #695081;
+  box-shadow: 0 0 0 1px #ffffffdd;
+}
+.picMark.outline {
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+.picMark.outline svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: #fdfbff14;
+  stroke: white;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 1px #342052);
+  pointer-events: none;
+}
+.picMark.outline.picked svg {
+  fill: #8464a424;
+  stroke: #695081;
+  filter: drop-shadow(0 0 1px white);
+}
+.drawing .picMark {
+  cursor: move;
+}
+.picIndex {
+  display: inline-grid;
+  place-items: center;
+  background: var(--soft);
+  border-radius: 50%;
+  font-weight: 650;
+  color: var(--action);
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.picMark .picIndex {
+  position: absolute;
+  left: -11px;
+  top: -11px;
+  border: 1px solid #9686a5;
+  box-shadow: 0 1px 3px #251d3433;
+  pointer-events: none;
+}
+.picMark.picked .picIndex,
+.picList [aria-pressed="true"] .picIndex {
+  color: white;
+  background: var(--action);
+  border-color: white;
+}
+.picHandle {
+  position: absolute;
+  bottom: -7px;
+  right: -7px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid white;
+  border-radius: 4px;
+  background: var(--action);
+  cursor: nwse-resize;
+  box-shadow: 0 0 0 1px #695081;
+}
+.picHint {
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 43px;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 7px 12px;
+  text-align: center;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.picHint .inlineAction {
+  font-size: 12px;
+}
+.picList {
+  min-height: 95px;
+  max-height: 43%;
+  overflow-y: auto;
+  flex-shrink: 1;
+  scrollbar-gutter: stable;
+  padding: 7px 4px 7px 11px;
+}
+.picList.review {
+  max-height: none;
+  flex: 1;
+}
+.picList button,
+.picWork,
+.picRef {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 10px;
+  width: 100%;
+  font-size: 13px;
+  border-radius: 9px;
+}
+.picList button > span:nth-child(2),
+.picWork > span,
+.picRef > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.picList button:hover,
+.picRef:hover,
+.picWork:hover {
+  background: var(--soft);
+}
+.picList button[aria-pressed="true"] {
+  background: #f1eef5;
+  color: var(--portal-deep);
+}
+.picList small,
+.picList strong,
+.picRef small,
+.picWork small,
+.picRef strong {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.picList small,
+.picWork small,
+.picRef small {
+  margin-top: 3px;
+  font-size: 11.5px;
+}
+.picDetail {
+  border-top: 1px solid var(--line);
+  padding: 16px 19px;
+  overflow-y: auto;
+  min-height: 130px;
+  flex: 1;
+}
+.picSummary h3 {
+  margin: 5px 0 8px;
+}
+.picSummary p {
+  font-size: 13px;
+  white-space: pre-wrap;
+  line-height: 1.55;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.picWork {
+  margin-top: 15px;
+  border: 1px solid var(--line);
+  color: var(--action);
+}
+.picBlank {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+  margin: 18px;
+  color: var(--muted);
+}
+.picList:has(.picBlank) {
+  flex: 1;
+  max-height: none;
+}
+.areaForm,
+.picGroup {
+  display: grid;
+  gap: 11px;
+}
+.areaForm .areaName {
+  font-weight: 600;
+  flex: 1;
+}
+.picGroup {
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 9px;
+}
+.picFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+.picFields .field:nth-child(3):last-child {
+  grid-column: 1/-1;
+}
+.areaForm input,
+.areaForm select,
+.areaForm textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 35px;
+  padding: 7px 9px;
+  font-size: 12.5px;
+}
+.areaForm textarea {
+  resize: vertical;
+}
+.areaForm .field {
+  min-width: 0;
+  margin: 0;
+  gap: 5px;
+}
+.picProduction summary {
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 4px 0;
+}
+.picProduction[open] summary {
+  margin-bottom: 8px;
+}
+.picWarn {
+  font-size: 12px;
+  color: #875923;
+  padding: 8px;
+  line-height: 1.45;
+}
+.picFooter {
+  margin-top: auto;
+  padding: 12px 15px;
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+.picFooter > strong {
+  display: block;
+  margin-bottom: 9px;
+  font-size: 13px;
+}
+.picThumb {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  width: 104px;
+  align-self: center;
+}
+.picThumb img {
+  width: 100%;
+  max-height: none;
+  border-radius: 6px;
+}
+.picThumb .picMark {
+  cursor: inherit;
+  border-width: 1.5px;
+}
+.picRef {
+  padding: 10px 0;
+  text-align: left;
+}
+.picRef > span:last-of-type > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.picRef strong {
+  margin: 4px 0;
+}
+.taskPictures > .row {
+  margin-bottom: 4px;
+  color: var(--portal-deep);
+}
+.taskPictures .picRef:last-child {
+  padding-bottom: 0;
+}
+.fileActionWrap {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding-right: 7px;
+}
+.fileActionWrap:hover {
+  background: var(--soft);
+}
+.fileActionWrap .projectFile {
+  flex: 1;
+  background: transparent;
+  border: none;
+}
+.fileRows .fileActionWrap {
+  border: none;
+  border-radius: 0;
+}
+.fileRows .fileActionWrap + .fileActionWrap {
+  border-top: 1px solid #f0f0f2;
+}
+.fileActionWrap .projectFile > div {
+  width: auto;
+  flex: 1;
+}
+.fileActionWrap strong {
+  min-width: 0;
+}
+.fileActionWrap small {
+  flex-shrink: 0;
+}
+.fileTiles .fileActionWrap {
+  padding-right: 6px;
+}
+.fileTiles .fileActionWrap .projectFile {
+  padding-right: 0;
+}
+@media (max-width: 820px) {
+  .picWindow {
+    width: 96vw;
+    max-height: 96dvh;
+  }
+  .picHeader {
+    padding: 11px 13px;
+  }
+  .picHeader .picExport,
+  .picLong {
+    display: none;
+  }
+  .picBody {
+    grid-template-columns: 100%;
+    grid-template-rows: 36% minmax(0, 1fr);
+    height: 83dvh;
+  }
+  .picToolbar {
+    height: 39px;
+    padding: 4px 9px;
+  }
+  .picToolbar .btn {
+    font-size: 11px;
+    gap: 3px;
+    padding: 0 5px;
+  }
+  .picStage {
+    padding: 13px;
+  }
+  .picHint {
+    min-height: 26px;
+    padding: 3px 6px;
+    font-size: 11px;
+    max-height: 30px;
+    overflow: auto;
+  }
+  .picSurface > img {
+    max-height: calc(29.88dvh - 99px);
+  }
+  .picSide {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .picList:not(.review):not(:has(.picBlank)) {
+    display: flex;
+    gap: 5px;
+    min-height: 59px;
+    max-height: 70px;
+    padding: 6px 9px;
+    overflow: auto;
+    flex-shrink: 0;
+  }
+  .picList:not(.review) button {
+    padding: 7px 9px;
+    width: auto;
+    min-width: 133px;
+    max-width: 210px;
+    flex-shrink: 0;
+  }
+  .picList:not(.review) button > svg {
+    display: none;
+  }
+  .picDetail {
+    padding: 12px;
+  }
+  .picFooter {
+    padding: 8px 12px;
+    position: sticky;
+    bottom: 0;
+  }
+  .picWork {
+    margin-top: 8px;
+  }
+  .picRef .picThumb {
+    width: 84px;
+  }
+  .fileActionWrap .projectFile > div {
+    display: block;
+  }
+}
+@media (max-height: 560px) {
+  .picWindow {
+    overflow: auto;
+  }
+  .picBody {
+    height: 600px;
+    min-height: 600px;
+  }
+  .picSurface > img {
+    max-height: 300px;
+  }
+}
+@media (max-height: 560px) and (max-width: 820px) {
+  .picSurface > img {
+    max-height: 115px;
+  }
+}

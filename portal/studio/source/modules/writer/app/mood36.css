@@ -1,0 +1,58 @@
+.project-mood-board .pm-toolbar .pm-board-controls{order:-1;margin:0;padding-top:0}
+.project-mood-board .pm-toolbar .pm-tool-group button{height:28px;min-height:28px}
+.project-mood-board .pm-toolbar .pm-tool-group button[aria-pressed=true]{color:#245541;background:#d9eee2}
+.pm-canvas[data-select-tool=true]{cursor:crosshair!important}
+.project-mood-board>.pm-path{min-height:34px;background:#fefefd;gap:6px;border-bottom:1px solid #ccd8cf;color:#526859}
+.pm-path>svg{flex:none}
+.pm-path .pm-search{order:10;margin-left:auto;background:#eaf1ec;font-weight:500}
+.pm-path button[data-mood-folder-drop],.pm-path .pm-directory{font-size:13px;font-weight:600;color:#2e493b}
+.pm-path button[aria-current=page]{background:#eaf1ec}
+.pm-canvas article.pm-card>.pm-card-actions{display:flex;max-width:calc(100% - 4px);flex-wrap:wrap;justify-content:flex-end;gap:2px;border-radius:7px;padding:2px;box-shadow:0 1px 5px #112c201a;background:#fffffff5;transition:opacity .12s}
+.pm-canvas article.pm-card>.pm-card-actions button{border:0;border-radius:5px;background:transparent;padding:3px;min-height:21px;min-width:21px}
+.pm-canvas article.pm-card>.pm-card-actions button:hover{background:#e3efe6}
+.pm-canvas article.pm-card:not([data-kind=reference],[data-kind=asset])>.pm-card-actions{inset:auto 0 100% auto}
+.pm-canvas article.pm-card[data-kind=folder]>.pm-card-actions{bottom:calc(100% + 7px)}
+.pm-canvas article.pm-card:not([data-kind=reference],[data-kind=asset])>.pm-card-actions:after{content:'';position:absolute;inset:100% 0 -8px}
+.pm-canvas article.pm-card>.art-caption-editor,.pm-canvas article.pm-card>.art-caption-value{display:block;margin:2px 7px 7px;width:calc(100% - 14px);max-width:calc(100% - 14px);box-sizing:border-box}
+.pm-card .art-caption-line,.pm-card .pm-inline-edit,.pm-card .pm-text-edit,.concept-photo-card .art-caption-line{min-width:0;max-width:100%;box-sizing:border-box}
+.art-caption-editor .art-caption-line>:first-child{min-width:0;flex:1 1 0}
+.art-caption-editor .art-caption-line textarea{width:100%;max-width:100%;min-height:32px}
+.pm-card .pm-note .pm-text-edit{field-sizing:content;min-height:3em;max-height:45vh}
+.pm-card .pm-note-tools{display:flex;flex-wrap:wrap;gap:2px;margin:5px 0}
+.pm-card .pm-note-tools :is(button,select,input){box-sizing:border-box;border-radius:4px;height:23px;background:#ffffff96;border:1px solid #25393724;padding:2px;color:#354438;font-size:11px;min-width:0}
+.pm-card .pm-note-tools :is(button,input){width:22px;display:grid;place-items:center}
+.pm-card .pm-note-tools button[aria-pressed=true]{background:#c9ead9}
+.pm-card:is([data-desk=Task],[data-desk="Task list"]){background:#f4efff;border-color:#d8c9f0;min-height:95px}
+.pm-card[data-desk="Task list"]{height:320px;min-height:168px}
+.pm-card[data-desk=Task]>.deskNote{box-sizing:border-box;max-height:100%;overflow:auto}
+.pm-card[data-desk=Task] .deskNote>small{display:flex;align-items:center;gap:4px;font-size:11px;color:#644395}
+.pm-card[data-desk=Task] .deskNote>button{background:transparent;border:0;color:#36254e;font-size:16px;font-weight:650;padding:0;white-space:normal;line-height:1.32;overflow-wrap:anywhere}
+.pm-card[data-desk=Task] .deskNote>progress{accent-color:#8160bf}
+.pm-job-picker{box-sizing:border-box;position:absolute;z-index:22;top:8px;left:calc(var(--tool-rail) + 6px);width:min(300px,calc(100% - var(--tool-rail) - 16px));max-height:calc(100% - 16px);padding:12px;background:white;border-radius:10px;border:1px solid #d4dfda;box-shadow:0 6px 30px #14261922;display:flex;flex-direction:column;gap:9px;font:13px/1.4 var(--sans,system-ui);color:#37443a}
+.pm-job-picker :is(header,label,button){display:flex;align-items:center;gap:6px}
+.pm-job-picker header{font-weight:650}
+.pm-job-picker header button,.pm-job-picker .pm-job-results button svg:last-child{margin-left:auto}
+.pm-job-picker svg{flex:none}
+.pm-job-picker input:not([type=checkbox]){border:1px solid #d3dbd5;background:#f9fbfa;flex:1;min-width:0;border-radius:6px;font:inherit;padding:6px}
+.pm-job-picker button,.pm-card .pm-job-list .pm-compact{border:0;background:transparent;border-radius:6px;padding:4px;color:#55436d;font:inherit;text-align:left}
+.pm-job-picker button:hover{background:#f1edf9}
+.pm-job-picker .pm-job-results button{width:100%;padding:6px}
+.pm-job-results{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y}
+.pm-job-results>small{display:block;margin:7px 4px;color:#6a766b;font-size:11px}
+.pm-card .deskNote.pm-job-list{display:flex;flex-direction:column;gap:7px;height:100%;box-sizing:border-box;padding:9px;min-width:0}
+.pm-card .deskNote.pm-job-list>strong{color:#49316c}
+.pm-job-list .pm-job-results{flex:1 1 auto;background:#fffeff;border-radius:5px}
+.pm-job-list .pm-job-results[data-simple=true] .dsJob :is(progress,small){display:none}
+.pm-card .pm-job-list .pm-compact{font-size:11px;padding:1px}
+.pm-views{display:flex;gap:2px;flex-wrap:wrap;align-items:center}
+.pm-job-picker .pm-views button,.pm-card .pm-job-list .pm-views button{padding:4px 5px;border:none;background:transparent;color:#635571;font:11px/1.2 var(--sans,system-ui)}
+.pm-job-picker .pm-views button[aria-pressed=true],.pm-card .pm-job-list .pm-views button[aria-pressed=true]{background:#e1d6f8;color:#442068}
+.pm-job-list .pm-job-results .dsJob{white-space:normal;min-width:0}
+.pm-job-list .pm-job-results .dsJob>span{min-width:0}
+.concept-photo-card .concept-photo-actions{flex-wrap:wrap}
+.pm-canvas article.pm-card[data-edge=true]:not([data-kind=reference],[data-kind=asset])>.pm-card-actions{inset:auto -1px auto auto;top:100%;z-index:9}
+.pm-canvas article.pm-card[data-edge=true]:not([data-kind=reference],[data-kind=asset])>.pm-card-actions:after{display:none}
+.pm-canvas article.pm-card[data-edge=true]:not([data-kind=reference],[data-kind=asset]) .pm-side-actions{top:calc(100% + 28px)!important}
+.pm-canvas article.pm-card:hover:not([data-kind=frame],[data-moving=true]){z-index:5}
+.pm-canvas article.pm-card[data-desk=Task] .deskNote{max-height:100%;overflow:auto;overscroll-behavior:contain}
+body .pm-card[data-desk=Task]{border-color:#ddc76a}body .pm-card .deskNote>button{width:fit-content!important;align-self:flex-start;max-width:100%}

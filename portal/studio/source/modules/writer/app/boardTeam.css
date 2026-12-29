@@ -1,0 +1,33 @@
+.prod-sheet[data-team-sheet]>.sheet-controls{display:none}
+.prod-sheet[data-team-sheet]>.production-scroll-content{display:flex;flex-direction:column;min-height:0;flex:1}
+.boardTabTools{margin-left:auto}
+.live-board-modes{position:relative}
+.boardTabTools>button{display:inline-flex;align-items:center;gap:3px}
+.boardTabTools>section{position:absolute;top:calc(100% - 2px);right:4px;z-index:35;display:grid;gap:6px;width:min(280px,95%);max-height:55vh;overflow:auto;padding:12px;border:1px solid #d5ded9;border-radius:12px;background:white;box-shadow:0 5px 20px #17292220}
+.boardTabTools>section>*,.crewPanel .crewActions,.crewPanel strong{display:flex;align-items:center;gap:6px}
+.boardTabTools>section>*{justify-content:space-between}
+.boardTabTools input:not([type=checkbox]){width:0;flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid #dfe6de;background:#fafbf8;font:inherit;font-size:13px}
+.crewPanel{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px;font:13px/1.4 var(--sans,system-ui);color:#28382e;background:#f7f9f6;overscroll-behavior:contain}
+.workspace-dock .crewPanel{height:100%;box-sizing:border-box}
+.crewPanel>*{flex-shrink:0}
+.crewPanel header strong{font-size:15px}
+.crewPanel small,.crewCard small{display:block;line-height:1.4;font-size:12px;color:#627369;overflow-wrap:anywhere}
+.crewPanel :is(input,select){min-width:0;width:100%;font:inherit;box-sizing:border-box;background:white;border:1px solid #dae1d8;color:inherit;border-radius:7px;padding:7px}
+.crewPanel button,.crewCard button{font:inherit;background:#e8efe8;border:0;border-radius:7px;color:#385741;cursor:pointer;display:flex;align-items:center;gap:4px;padding:6px}
+.crewPanel .crewActions{flex-wrap:wrap;gap:4px}
+.crewActions select{flex:1;min-width:78px}
+.crewPanel .crewActions button{font-size:12px;padding:6px 8px}
+.crewPanel .crewActions button[aria-pressed=true],.crewPanel button[type=submit],.boardTabTools button[type=submit]{background:#315d48;color:white}
+.crewPanel form,.crewDirectory{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:10px;border:1px solid #d7e1d8;border-radius:10px;background:#fff;max-width:470px}
+.crewDirectory{max-height:34vh;overflow:auto;overscroll-behavior:contain}
+.crewDirectory button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;text-align:left;background:#f7faf8;overflow-wrap:anywhere}
+.crewGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:8px}
+.crewGrid article,.crewCard{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;border:1px solid #dce6dd;background:white;border-radius:9px;padding:10px;gap:8px;cursor:grab;overflow-wrap:anywhere}
+.crewGrid article button{background:none}
+.crewPanel [draggable=true]:hover{background:#eaf3eb}
+.crewPic{width:34px;height:34px;display:grid;place-items:center;object-fit:cover;background:#deece8;color:#286158;font-weight:600;border-radius:50%}
+.crewCard{grid-template-columns:auto minmax(0,1fr);border:0;background:transparent;align-items:start}
+.crewCard button{font-size:12px;padding:3px 0;background:transparent}
+.pm-card:has(.crewCard){background:#e6f4f0!important;border-color:#98c1b2!important}
+.crewPanel .crewJob{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;border-radius:6px;background:white;color:#606e67;cursor:grab}
+.crewPanel .crewJob .dsJob{color:#233c30;cursor:grab;background:transparent;overflow-wrap:anywhere}

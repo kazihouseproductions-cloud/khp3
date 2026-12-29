@@ -1,0 +1,324 @@
+.cutroomPending .scriptReference,
+.cutroomPending .scriptLinkList {
+  width: min(100%, 550px);
+  margin-top: 10px;
+  display: grid;
+  gap: 14px;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cutroomPending .scriptLinkList {
+  padding: 8px;
+  gap: 2px;
+}
+.cutroomPending .scriptLinkList .sourceButton {
+  background: transparent;
+  color: var(--action);
+}
+.cutroomPending .scriptLinkList .sourceButton:hover {
+  background: var(--soft);
+}
+.cutroomPending .scriptLinkList .sourceButton span {
+  color: var(--ink);
+}
+.cutroomPending .panel button {
+  margin-top: 0;
+}
+.cutroomPending > p {
+  max-width: 44ch;
+  line-height: 1.55;
+}
+.projectCreative,
+.sceneList,
+.refPicker,
+.linkedSources {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.projectCreative {
+  gap: 16px;
+}
+.workGroup {
+  padding: 12px 20px 5px;
+}
+.workGroup .between {
+  padding: 0 0 10px;
+  flex-wrap: wrap;
+}
+.workGroup h3,
+.sceneList h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.workGroup h3 span,
+.sceneList h3 span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 480;
+}
+.toolIcon {
+  flex: none;
+}
+.iconMoodboard {
+  color: #896982;
+}
+.iconCutroom {
+  color: #63786e;
+}
+.iconSceneFlow {
+  color: #607497;
+}
+.scriptArt {
+  background: linear-gradient(135deg, #eeefeb, #e3eae7);
+  color: #576d61;
+}
+.workRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.workName {
+  padding: 8px 4px;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.workName:hover,
+.sourceButton:hover,
+.sceneList button:hover {
+  color: var(--action);
+}
+.workName small,
+.sourceButton small,
+.chosenRef small {
+  display: block;
+  font-size: 12px;
+  font-weight: 440;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.noneHere {
+  color: var(--muted);
+  padding: 12px 0 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.refPicker:empty {
+  display: none;
+}
+.refPicker .inlineAction {
+  justify-self: start;
+}
+.chosenRef,
+.sourceButton {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  width: 100%;
+  padding: 9px 12px;
+  background: var(--soft);
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: left;
+  color: var(--ink);
+  line-height: 1.4;
+  font-weight: 540;
+  min-width: 0;
+}
+.chosenRef > div,
+.sourceButton > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.sourceButton:hover {
+  background: var(--portal-selected);
+}
+.sourceButton > svg:last-child {
+  color: var(--muted);
+}
+.referencePreview {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.referencePreview .linkedSources {
+  flex: 1 1 230px;
+  gap: 6px;
+}
+.cueNote {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #504a5b;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin: 0 0 4px;
+}
+.cueVideo,
+.imageRef {
+  width: min(100%, 220px);
+  display: block;
+  max-height: 255px;
+  border-radius: 9px;
+  overflow: hidden;
+  object-fit: contain;
+  background: #282633;
+}
+.cueVideo video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3/2;
+  object-fit: contain;
+}
+.cueVideo button,
+.cueVideo small {
+  display: flex;
+  color: white;
+  font-size: 12px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px;
+}
+.cueVideo button:hover {
+  background: var(--portal-deep);
+}
+.relatedWork {
+  display: grid;
+  gap: 6px;
+}
+.relatedWork h3 {
+  margin: 3px 0 6px;
+}
+.scriptLayout {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 18px;
+}
+.sceneList {
+  gap: 3px;
+  padding: 12px;
+  align-items: start;
+}
+.sceneList h3 {
+  padding: 7px 10px 10px;
+}
+.sceneList button {
+  padding: 12px;
+  text-align: left;
+  color: var(--muted);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.sceneList button[aria-current="true"] {
+  color: var(--portal-deep);
+  background: var(--portal-selected);
+  font-weight: 600;
+}
+.scriptPage {
+  padding: clamp(18px, 3vw, 38px);
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+.scriptPage h2 {
+  font-size: 23px;
+  letter-spacing: -0.6px;
+  margin-bottom: 0;
+}
+.scriptPage .scriptText {
+  font-size: 16px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  max-width: 72ch;
+  margin: 0 0 12px;
+  color: #383641;
+}
+.scriptPage .workActions {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.attachExisting select,
+.refPicker select {
+  min-width: 0;
+  flex: 1;
+}
+.projectTalk .workPost {
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+.projectTalk .workPost button {
+  justify-self: start;
+}
+.projectTalk .workPost p {
+  overflow-wrap: anywhere;
+}
+.editorHost .toast {
+  position: fixed;
+}
+@media (max-width: 760px) {
+  .scriptLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .sceneList {
+    display: flex;
+    align-items: center;
+    overflow-x: auto;
+  }
+  .sceneList button {
+    white-space: nowrap;
+    flex: none;
+  }
+  .sceneList h3 {
+    display: none;
+  }
+  .workGroup {
+    padding: 10px 12px 3px;
+  }
+  .workGroup h3 {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .workRow {
+    gap: 2px;
+  }
+  .workGroup .btn,
+  .workActions .btn {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  .projectTabs {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .projectTabs button {
+    white-space: nowrap;
+  }
+  .cueVideo {
+    width: 100%;
+    max-height: none;
+  }
+  .cueVideo video {
+    max-height: 225px;
+  }
+}

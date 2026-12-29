@@ -1,0 +1,37 @@
+{
+  "name": "khp-portal-developer",
+  "version": "0.1.0-alpha.2",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "setup": "npm ci --include=optional --no-audit --no-fund && npm ci --prefix portal --include=optional --no-audit --no-fund",
+    "start": "node portal/server.mjs",
+    "portal": "node portal/server.mjs",
+    "build": "node portal/build.mjs",
+    "preview": "node portal/preview.mjs",
+    "build:preview": "node scripts/portal-prebuild.mjs",
+    "test": "node --test portal/*.test.mjs",
+    "test:portal": "node --test portal/*.test.mjs",
+    "test:service": "node scripts/portal-service-smoke.mjs",
+    "test:collector": "python -B deploy/collector/test_collector.py",
+    "test:http": "node scripts/portal-smoke.mjs",
+    "test:preview": "node scripts/portal-smoke.mjs --preview",
+    "lint": "eslint \"portal/*.{mjs,jsx}\" \"portal/studio/*.{mjs,jsx}\" \"portal/prebuilt/studio.js\" \"portal/creative/*.{mjs,js,jsx}\" \"scripts/portal-*.mjs\"",
+    "check": "npm run lint && npm test && npm run test:http && npm run test:preview && npm run test:service",
+    "sample": "node scripts/portal-sample.mjs",
+    "verify": "node scripts/verify-handoff.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "lucide-react": "1.31.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "globals": "17.15.1"
+  }
+}

@@ -1,0 +1,51 @@
+.pic59{position:fixed;inset:0;z-index:2147483600;background:#192227;color:white;display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr) min(45%,680px);font:14px/1.4 system-ui}
+.pic59 header,.pic59 .row61{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.pic59 header{grid-column:1/-1;padding:10px;background:#222f34}
+.pic59 b{margin-right:auto;white-space:nowrap}
+.pic59 header div{display:flex;gap:1px}
+.pic59 :is(button,select,input,textarea){font:inherit;min-width:0;max-width:100%;padding:6px 8px;border-radius:6px;background:white;color:#23403e;border:1px solid #cedbd8;box-sizing:border-box}
+.pic59 header :is(button,select){background:#344247;color:white;border-color:#42565b;font-size:13px}
+.pic59 button,.pic59 summary{cursor:pointer}
+.pic59 button:hover{border-color:#31b597}
+.pic59 button:disabled{opacity:.55;cursor:default}
+.pic59 button[aria-pressed=true],.pic59 .primary59{background:#146e60;color:white;border-color:#2e9d88}
+.pic59 .primary59{font-weight:600;padding:10px}
+.pic59 form{padding:14px;background:#f4f7f6;color:#32413c;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.pic59 form>*{flex-shrink:0}
+.pic59 form small,.pic59 label,.pic59 summary{font-size:12px;color:#526963}
+.pic59 form small:empty{display:none}
+.pic59 small[role=status]{font-weight:600;color:#166254}
+.pic59 .defaults61{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}
+.pic59 .defaults61 :is(select,input){display:block;width:100%;font-size:13px;margin-top:3px}
+.pic59 fieldset{border:1px solid #cad9d5;border-radius:8px;padding:8px;min-width:0}
+.pic59 .sheet61{flex:1 0 145px;border:1px solid #cfdad7;border-radius:8px;overflow:auto;background:white}
+.sheet61 table{border-collapse:separate;border-spacing:0;min-width:100%;text-align:left;font:13px system-ui}
+.sheet61 :is(td,th){border-right:1px solid #dfe7e4;border-bottom:1px solid #dfe7e4;padding:2px;background:white}
+.sheet61 :is(td,th):first-child{position:sticky;left:0;z-index:1;min-width:168px}
+.sheet61 th{position:sticky;top:0;z-index:2;padding:8px;background:#e5ecea;white-space:nowrap;font-weight:600}
+.sheet61 th:first-child{z-index:3}
+.sheet61 tr[data-active=true] td{background:#fff0c8}
+.sheet61 td div{display:flex;align-items:center}
+.sheet61 td div span{cursor:grab;text-align:center;min-width:27px;color:#49766d;padding:6px 0;user-select:none}
+.sheet61 td :is(input,select,button){border:0;background:transparent;padding:6px 4px}
+.sheet61 td select{width:135px;max-width:none}
+.sheet61 td input[type=number]{width:75px}
+.sheet61 td input[type=date]{min-width:130px}
+.sheet61 td input[data-row]{flex:1;width:125px}
+.sheet61 td button{color:#637772}
+.ghost61{position:fixed;top:-100px;padding:4px 9px;border-radius:5px;background:#164d46;color:white;font:14px system-ui}
+.stage61{display:grid;place-items:center;min-width:0;min-height:0;container-type:size;padding:12px}
+.image61{position:relative;max-width:100%;user-select:none}
+.pic59 .image61 img{display:block;max-width:100%;max-height:100cqh}
+.pic59 svg{touch-action:none;position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.pic59 [data-id]{cursor:move}
+.pic59 [data-size]{cursor:nwse-resize}
+.label61{position:absolute;color:white;padding:2px 5px;background:#102922e6;border-radius:4px;cursor:pointer;font-size:12px;overflow:hidden;max-width:30%;text-overflow:ellipsis;white-space:nowrap}
+.label61[data-active=true]{background:#ffba38;color:#251c13;z-index:2;font-weight:600}
+.label61 input{width:125px}
+@media(max-width:780px){.pic59{grid-template-columns:100%;grid-template-rows:auto minmax(0,40%) minmax(0,1fr)}.pic59 header{padding:5px;gap:4px}.pic59 header :is(button,select){font-size:12px;padding:6px}.pic59 form{padding:8px}}
+@media print{.stage61{container-type:normal}.pic59 .label61{font-size:9pt}.pic59 .label61[data-active=true]{background:#102922;color:white}}
+.stage61:has([data-leader=true]){padding-inline:13%}
+.pic59 .image61[data-leader=true] .label61{max-width:18%;font-size:clamp(9px,2cqw,13px)}
+.pic59 .image61[data-leader=true] .label61:has(input){max-width:none;z-index:5}
+@media print{.pic59 .image61[data-leader=true] img{max-width:70vw!important}}

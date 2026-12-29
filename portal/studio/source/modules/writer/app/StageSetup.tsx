@@ -1,0 +1,7 @@
+import type * as Y from 'yjs'
+import {sheetChoices,stagesEnabled,editSheetChoice,addSheetChoice} from './sheetData'
+import {optionColor,setOptionColor} from './choiceNames'
+export function StageSetup({doc,department,readOnly}:{doc:Y.Doc;department:string;readOnly:boolean}){
+ const field='Stage/'+department,enabled=stagesEnabled(doc,field),codes=doc.getMap<string>('stageCodes')
+ return <details className="stage-setup"><summary title="Edit stages">⌄</summary><div><label><input type="checkbox" checked={enabled} disabled={readOnly} onChange={e=>doc.getMap('departmentStageEnabled').set(field,e.target.checked)}/> Use stages</label>{enabled&&<>{sheetChoices(doc,field).map(s=>{const key=JSON.stringify([field,s]);return <label key={s}><input type="color" aria-label={s+' color'} disabled={readOnly} value={optionColor(doc,field,s)} onChange={e=>setOptionColor(doc,field,s,e.target.value)}/><input key={s} defaultValue={s} aria-label={s+' stage name'} readOnly={readOnly} onBlur={e=>{if(!e.target.value.trim()||editSheetChoice(doc,field,s,e.target.value))e.target.value=s}}/><input placeholder="Code" aria-label={s+' code'} readOnly={readOnly} value={codes.get(key)||''} onChange={e=>codes.set(key,e.target.value)}/></label>})}{!readOnly&&<input placeholder="+ Stage" aria-label="Add department stage" onKeyDown={e=>{if(e.key==='Enter'&&addSheetChoice(doc,field,e.currentTarget.value))e.currentTarget.value=''}}/>}</>}</div></details>
+}

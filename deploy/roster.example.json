@@ -1,0 +1,5 @@
+[
+  {"name":"Replace with the administrator", "email":"admin@example.invalid", "title":"Studio administrator"},
+  {"name":"Replace with the reviewer", "email":"reviewer@example.invalid", "title":"Supervisor"},
+  {"name":"Replace with Towsif", "email":"owner@example.invalid", "title":"Accounts", "finance":true}
+]

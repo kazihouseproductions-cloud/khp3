@@ -1,0 +1,47 @@
+.inspector-lists{min-width:0;color:#314735;font:400 13px/1.4 var(--sans,system-ui)}
+.inspector-list-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:3px 0 6px;min-height:24px}
+.inspector-list-toolbar .inspector-organize,.inspector-list-settings button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:24px;min-height:24px;background:none;color:#506851;border:0;border-radius:4px;padding:2px 4px;font:400 12px/1.35 var(--sans,system-ui);cursor:pointer}
+.inspector-list-toolbar .inspector-organize{margin-inline-start:0}
+.inspector-list-toolbar .category-picker:has(form){width:100%;order:1}
+.inspector-list-toolbar .category-picker>.new-category{font:400 12px/1.35 var(--sans,system-ui);padding:3px 6px}
+.inspector-list-settings{display:grid;gap:2px;padding:5px 6px;margin:0 0 6px;border:1px solid #cbd6c7;border-radius:4px;background:#f4f7f1}
+.inspector-list-settings>div{display:flex;gap:2px;align-items:center;min-height:24px}
+.inspector-list-settings label{flex:1;min-width:0;display:flex;align-items:center;gap:5px;font-weight:400;overflow-wrap:anywhere}
+.inspector-list-settings input{width:13px;height:13px;margin:0;accent-color:#4c7553}
+.inspector-grip{display:inline-flex;align-items:center;padding:3px 0;cursor:grab;color:#788774}
+.inspector-list-settings button:disabled{opacity:.3;cursor:default}
+.inspector-list-settings button:not(:disabled):hover,.inspector-organize:hover{background:#e8eee5}
+.inspector-list{border-top:1px solid #d8e0d5;min-width:0}
+.inspector-list-settings [data-over=true],.inspector-list[data-over=true]{box-shadow:inset 0 2px #5f8062}
+.inspector-list-heading{display:flex;align-items:center;gap:2px;flex-wrap:wrap}.inspector-list-toggle{box-sizing:border-box;max-width:100%;display:flex;align-items:center;gap:7px;min-height:31px;border:0;background:none;padding:5px 1px;color:#324b36;text-align:start;cursor:pointer;font:550 13px/1.4 var(--sans,system-ui)}
+.inspector-list-toggle>svg{flex:none;color:#71826f}.inspector-list-toggle[aria-expanded=true]>.inspector-chevron{transform:rotate(90deg)}
+.inspector-list-toggle>small{color:#657362;font:400 11px/1.3 var(--sans,system-ui);font-variant-numeric:tabular-nums}
+.inspector-list-content{padding:0 1px 6px 6px;min-width:0}.inspector-list-content:empty{display:none}
+.inspector-lists :is(.inspector-list-toggle,.inspector-organize,.inspector-list-settings button):focus-visible{outline:2px solid #55775a;outline-offset:-2px}
+.inspector-list{position:relative}
+.inspector-sheet-link,.inspector-add-entry{display:grid;place-items:center;width:24px;height:24px;padding:0;background:transparent;color:#677e68;border:0;border-radius:3px;cursor:pointer}
+:is(.inspector-sheet-link,.inspector-add-entry):is(:hover,:focus-visible){color:#2e5136;background:#e8eee5}
+
+.inspector-dept-color{flex:none;width:3px;height:13px;border-radius:2px}
+
+.inspector-list-settings footer{padding:5px 0 1px;border-top:1px solid #d6dfd3;margin-top:3px}
+.inspector-list-toggle>span{overflow-wrap:anywhere}
+.inspector-list-heading button:focus-visible{outline:2px solid #647e63;outline-offset:-2px}
+.inspector-list-heading .inspector-list-toggle:hover{color:#163a24;background:#748b6e12;border-radius:4px}
+
+.inspector-lists .inspector-list-heading{flex-wrap:nowrap;min-width:0}
+.inspector-lists .inspector-list-toggle{min-width:0;flex:1;text-align:start}
+.inspector-lists .inspector-list-toggle>span{min-width:0}
+.inspector-lists .inspector-list-heading>:is(.inspector-add-entry,.inspector-sheet-link){flex:none}
+.inspector-list-settings footer label{display:flex;align-items:center;gap:5px;min-height:23px}
+.inspector-lists[data-fit-content] :is(.asset-fixed-preview,.location-check-list,.category-content>ul,.location-art-scroll){max-height:none;height:auto;overflow:visible}
+.inspector-lists [data-list=locations] .asset-line-actions{justify-content:flex-end;height:0;position:relative;z-index:1}
+.inspector-lists [data-list=locations] .prop-location-edit{position:absolute;right:0;bottom:100%;height:24px;font-size:12px;background:var(--paper,#f6f8f4)}
+@media (hover:hover) and (pointer:fine){
+  .inspector-list:not(:hover):not(:focus-within) :is(.prop-location-edit,.inspector-add-entry,.inspector-sheet-link){opacity:0}
+}
+
+.inspector-section-grip{display:inline-flex;align-items:center;align-self:stretch;color:#7c897d;opacity:.38;cursor:grab;flex:0 0 12px}
+.inspector-list-heading:is(:hover,:focus-within) .inspector-section-grip{opacity:1}
+.inspector-section-grip:active{cursor:grabbing}
+.inspector-list-toolbar button[aria-label="Item tracking fields"],.inspector-list-toolbar .inspector-organize{min-width:24px;min-height:24px;padding:3px}

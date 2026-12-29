@@ -1,0 +1,10 @@
+.page-assembly{position:relative}.inline-ink{position:absolute;inset:0;z-index:3;pointer-events:none}.inline-ink:has(.inline-ink-surface){z-index:18}.inline-ink-surface{position:absolute;inset:0;width:100%;height:100%;overflow:visible;cursor:crosshair;touch-action:none;pointer-events:all}.inline-ink-card{position:absolute;pointer-events:none}.inline-ink-card img{width:100%;height:100%;display:block;object-fit:contain;pointer-events:none}.inline-ink-card .ink-examine{position:absolute;right:-7px;top:-7px;pointer-events:auto;opacity:0;border:1px solid #a3b2a7;background:white;color:#304c3b;border-radius:4px;padding:3px;line-height:0}.inline-ink-card:is(:hover,:has(:focus-visible)) .ink-examine{opacity:1}.inline-ink-tools{display:flex;align-items:center;gap:5px}.inline-ink-tools input{width:23px;height:23px;padding:0;border:0}.inline-ink-tools select{font:500 13px var(--sans)}.script-quick-top [aria-pressed=true][aria-label=Doodle]{color:#163d61;background:#dcebf6}.inline-ink-tools button{display:inline-flex;align-items:center;gap:3px;font:600 13px var(--sans)}
+@media print{.inline-ink{display:none}}
+
+.inline-ink-card .ink-move{pointer-events:auto;position:absolute;inset:0;display:block;width:100%;height:100%;padding:0;background:none;border:0;cursor:grab;touch-action:none}.inline-ink-card .ink-move:active{cursor:grabbing}.ink-move:focus-visible{outline:1px dashed #648a70}
+.inline-ink>.ink-done{position:absolute;z-index:2;pointer-events:auto;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border:1px solid #a7b9a8;border-radius:5px;background:#fff;color:#304e3d;box-shadow:0 2px 6px #253b2e1c;cursor:pointer;font:600 12px/1.4 var(--sans,system-ui)}
+
+.inline-ink-tools.ink53{position:fixed;z-index:9000;bottom:22px;left:50%;transform:translateX(-50%);background:white;padding:7px;border:1px solid #cfdbd6;border-radius:11px;box-shadow:0 4px 24px #182b2326;width:min(420px,94vw)}
+.ink53 textarea{font:14px/1.5 system-ui;resize:vertical;min-width:0;flex:1;padding:6px;border:none}
+.ink53 button{border:0;background:#edf3f0;padding:8px;border-radius:7px;color:#325448}
+.ink53 button:first-of-type{background:#18665e;color:white}

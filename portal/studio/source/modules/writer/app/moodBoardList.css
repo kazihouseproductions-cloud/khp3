@@ -1,0 +1,21 @@
+.pm-list{position:relative}
+.pm-list .pm-list-entry{padding-inline:39px 44px}
+.pm-list-tools{position:absolute;bottom:0;left:0;display:flex;align-items:center;opacity:0;pointer-events:none}
+.pm-list-tools button{display:grid;place-items:center;min-height:25px;padding:2px;border:0;background:transparent;border-radius:3px;color:#47614e;cursor:pointer}
+.pm-list-tools button:hover,.pm-list-tools button:focus-visible{background:#eaf1e8}
+.pm-list-tools button:disabled{opacity:.4;cursor:default}
+.pm-card:is(:hover,:focus-within) .pm-list-tools,.pm-list-tools:has([aria-expanded=true]){opacity:1;pointer-events:auto}
+.pm-list-menu{position:fixed;z-index:120;display:grid;gap:8px;box-sizing:border-box;width:min(268px,calc(100vw - 16px));max-height:min(365px,60dvh);overflow:auto;padding:12px;border:1px solid #c7d1c4;border-radius:6px;background:white;box-shadow:0 4px 15px #2438282a;color:#2b3c2e;font:400 13px/1.4 var(--sans,system-ui)}
+.pm-list-menu>label{display:grid;gap:3px;color:#58685a;font-size:12px}
+.pm-list-menu :is(select,input){box-sizing:border-box;width:100%;min-width:0;padding:4px;border:1px solid #becbbc;border-radius:4px;background:white;color:#2d3a30;font:400 13px/1.4 var(--sans,system-ui)}
+.pm-list-menu button{cursor:pointer}
+.pm-list-menu-actions{display:flex;justify-content:flex-end;gap:6px}
+.pm-list-menu-actions button{padding:4px 7px;border:1px solid #ccd7c9;border-radius:4px;background:white;color:inherit;font:inherit}
+.pm-list-menu-actions button[type=submit]{color:white;background:#42644c;border-color:#42644c}
+@media(hover:none){.pm-list-tools{opacity:1;pointer-events:auto}}
+.pm-card[data-presentation=sticker]{background:#fcf7db;border-color:#dfd5a5}
+.pm-text-sticker .pm-sticker-title,.pm-text-sticker button.pm-sticker-title{font:600 15px/1.4 var(--sans,system-ui);color:#323723;overflow-wrap:anywhere;border:0;background:none;text-align:start;padding:0}
+.pm-text-sticker .pm-sticker-title .asset-link-label{font:inherit}
+.pm-text-sticker.pm-note{min-height:62px;display:flex;flex-direction:column;justify-content:flex-start;gap:4px}
+.pm-list .pm-list-entry{padding-inline:0;justify-content:flex-start}.pm-list .pm-list-entry input{margin:0}
+.pm-card .pm-list-tools{bottom:auto;left:auto;top:3px;right:3px}

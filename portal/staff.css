@@ -1,0 +1,209 @@
+.firstProject {
+  max-width: 425px;
+  margin: 20px auto;
+  text-align: center;
+}
+.firstProject h2 {
+  color: var(--ink);
+  font-size: 19px;
+}
+.firstProject p {
+  line-height: 1.6;
+  margin: 12px 0 20px;
+}
+.firstProject .row {
+  justify-content: center;
+}
+.readerGrid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+}
+.readerTime {
+  display: block;
+  margin: 6px 0;
+  font-weight: 600;
+}
+.readerState {
+  font-size: 12px;
+  border-radius: 16px;
+  padding: 5px 10px;
+  background: var(--soft);
+}
+.readerState.ok {
+  background: #eef5f2;
+  color: #23694f;
+}
+.readerState.late {
+  background: #fef1db;
+  color: #894d0a;
+}
+.readerWarn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #8b550a;
+  line-height: 1.6;
+}
+.readerWarn svg {
+  flex-shrink: 0;
+}
+.readerGrid .stack {
+  justify-content: space-between;
+}
+.readerItem {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.readerItem .spFill {
+  min-width: min(100%, 190px);
+}
+.readerItem small {
+  display: block;
+  line-height: 1.6;
+}
+.staffInset,
+.staffMetrics {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.staffSplit,
+.cashTotals {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.staffMetrics strong,
+.cashTotals strong {
+  font-size: 18px;
+  letter-spacing: -0.5px;
+  margin: 6px 0;
+  display: block;
+}
+.staffMetrics small,
+.staffInset small,
+.staffReview small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.55;
+}
+.staffMetrics summary,
+.staffLink {
+  color: var(--action);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 12px;
+}
+.staffMetrics p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.staffLink {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.staffLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.staffLine [data-on="true"] {
+  color: #23694f;
+  font-weight: 600;
+}
+.staffReview {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto 18px;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  padding: 13px 4px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.staffReview:hover {
+  background: var(--soft);
+}
+.staffReview .staffLine {
+  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: 0;
+}
+.staffReview b {
+  font-weight: 600;
+}
+.staffTools {
+  grid-template-columns: 1.25fr 1fr;
+  gap: 8px;
+}
+.cashTotals {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+.cashTotals > div {
+  padding: 16px;
+  background: var(--soft);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.cashTotals > div:last-child {
+  background: #eef5f2;
+  color: #265846;
+}
+.cashSearch {
+  max-width: 280px;
+}
+.cashLine {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.cashLine .spFill {
+  min-width: min(155px, 100%);
+}
+.staffEdit {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.accountSettings .staffMetrics {
+  margin-top: 12px;
+}
+@media (max-width: 620px) {
+  .staffReview {
+    grid-template-columns: 29px minmax(0, 1fr) minmax(72px, auto);
+    gap: 8px;
+  }
+  .staffReview > svg:last-child {
+    display: none;
+  }
+  .staffReview .staffLine {
+    font-size: 11px;
+  }
+  .staffTools {
+    grid-template-columns: 1fr;
+  }
+  .staffSplit > div {
+    min-width: 0;
+  }
+  .staffMetrics strong {
+    font-size: 15px;
+  }
+  .cashSearch {
+    max-width: 100%;
+  }
+  .cashTotals > div {
+    padding: 11px 14px;
+  }
+  .cashTotals {
+    gap: 8px;
+  }
+}

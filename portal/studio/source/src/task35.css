@@ -1,0 +1,113 @@
+/* The hierarchy gutter belongs to the row, outside the progress control. */
+#view .panel:has(>.group[data-group="To plan"]),
+#view .projectBranch.childBranch .branchRow {background:#fff!important}
+#view .projectBranch .branchRow {--step:min(calc(var(--depth)*14px),64px);padding-inline-start:var(--step)!important}
+#view .projectBranch .branchRow>.minimalRow,
+#view .projectBranch .branchRow>.minimalRow:not(.fullRow) {padding-left:15px!important}
+#view .projectBranch .branchRow>.branchToggle {left:var(--step)!important;width:15px;height:30px}
+#view .childBranch .tasktext b:before {content:none}
+#view .projectBranch.childBranch .branchRow:before {
+ content:"";display:block!important;position:absolute;left:calc(var(--step) + 3px);top:50%;
+ width:9px;height:12px;transform:translateY(-50%);pointer-events:none;
+ background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='12' viewBox='0 0 10 12' fill='none' stroke='%2371847e' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1v6q0 2 2 2h6M7 7l2 2-2 2'/%3E%3C/svg%3E");
+}
+#view .projectBranch.childBranch .branchRow:has(>.branchToggle):before {margin-top:5px}
+#view .projectBranch.childBranch .branchRow>.branchToggle {margin-top:-7px}
+/* Full rows keep their progress control aligned with the title at the top. */
+#view .projectBranch .branchRow:has(>.fullRow)>.branchToggle,
+#view .projectBranch.childBranch .branchRow:has(>.fullRow):before {top:27px}
+
+/* All QBoard task controls, including editor docks, use one set of states. */
+body button.statusControl[data-status] {
+ border:1px solid color-mix(in srgb,currentColor 55%,white)!important;
+ border-radius:8px!important;box-sizing:border-box;opacity:1!important;
+ box-shadow:inset 0 0 0 1px #203e352b;line-height:1.2;
+}
+body button.statusControl[data-status] .ic {width:18px;height:18px;flex:none;stroke-width:2.4}
+body button.statusControl[data-status]:not(.statusLong),
+#view .lanes article>button.statusControl[data-status] {
+ margin:0;width:30px!important;min-width:30px;min-height:30px;height:30px;padding:5px!important;
+}
+body button.statusControl.statecircle[data-status] {background:#ffead5!important;color:#aa511a!important}
+body button.statusControl.statecheck[data-status] {background:#e3f0ff!important;color:#326ca0!important}
+body button.statusControl.statethumb[data-status] {background:#def1d6!important;color:#448048!important}
+body button.statusControl.statestar[data-status] {background:#d6e9da!important;color:#174f31!important}
+body button.statusControl.statediamond[data-status="Assigned"] {background:#fffdf5!important;color:#856c36!important}
+body button.statusControl.statediamond[data-status="To plan"] {background:#f6f8f6!important;color:#89918c!important;border-color:#d3dad6!important}
+
+#view .minimalRow:not(.fullRow) .dueControl:has(.doneDate),
+.minimalRow .dueControl:has(.doneDate) {
+ display:flex;flex-flow:column nowrap;align-items:flex-end;justify-content:center;gap:2px;
+ padding:0 8px 0 2px;max-width:none;width:max-content;min-width:0;flex-basis:auto;
+}
+.minimalRow .dueControl .doneDate {font-size:12px;color:#51655b;white-space:nowrap}
+.minimalRow .dueControl .earnedScore {margin:0;font-size:13px;line-height:1.25;font-weight:680}
+.minimalRow .dueControl .earnedScore span {color:#66746e;font-size:10px;font-weight:500}
+.taskTrail {display:flex;gap:5px;flex-wrap:wrap;align-items:center;color:#71867b;margin-bottom:8px}
+.taskTrail .textbtn {font-size:13px;line-height:1.4;text-align:start;padding:2px 0;color:#36715e;overflow-wrap:anywhere}
+#modal .taskSurface .productionMore>summary,#modal .taskSurface .sectionhead h3,
+#modal .taskSurface .tabs>.tab,.dsTask .dsFacts>summary {font-family:inherit;font-size:14px;font-weight:650;line-height:1.4}
+#modal .taskSurface .tabs {gap:3px}
+#modal .taskSurface .productionMore>[role=switch] {margin-block:7px;font-size:13px}
+#view .lanes {scrollbar-width:auto;scrollbar-color:#8a9f94 #edf1ef;scroll-snap-type:none}
+#view .lanes::-webkit-scrollbar {height:11px;width:11px}
+#view .lanes::-webkit-scrollbar-thumb {background:#8a9f94;border:2px solid white;border-radius:8px}
+#view .lanes article footer>.quickReply {display:inline-grid;place-items:center;width:26px;height:26px;padding:2px;margin:0;color:#657d71;border-radius:7px;background:transparent}
+#view .lanes article footer>.quickReply .ic {width:16px;height:16px}
+#view .lanes article footer>.quickReply:is(:hover,:focus-visible,[aria-expanded=true]) {color:#23664a;background:#e6f4e9}
+#view .lanes article .dsInline[hidden] {display:none!important}
+#view .lanes article .dsInline:not([hidden]) {display:flex!important}
+.sheetName button.textbtn {display:block;text-align:left;flex:1;min-width:0}
+#qbSide .moduleTaskRow {min-width:0;container-type:inline-size}
+#qbSide .moduleTaskRow .minimalRow {padding:7px 3px;gap:4px;background:none}
+#qbSide .moduleTaskRow .rowActions {flex-basis:30px}
+#qbSide .moduleTaskRow .rowOpen {padding:3px;min-width:0}
+#qbSide .moduleTaskRow .rowOpen b {font-size:14px;line-height:1.3}
+#qbSide .moduleTaskRow .dueControl {font-size:11px;min-width:0;flex-basis:77px;max-width:92px;padding:0 3px}
+#qbSide .moduleTaskRow .dueControl time {font-size:11px}
+#qbSide .moduleTaskRow .tasktext {overflow-wrap:anywhere}
+@container (max-width:390px) {
+ #qbSide .moduleTaskRow .minimalRow {display:grid;grid-template-columns:32px minmax(0,1fr) auto}
+ #qbSide .moduleTaskRow .minimalRow .rowActions {grid-area:1/1/3/2;align-self:start}
+ #qbSide .moduleTaskRow .minimalRow .rowOpen {grid-area:1/2/2/3}
+ #qbSide .moduleTaskRow .minimalRow .dueControl {grid-area:1/3/2/4;justify-self:end}
+ #qbSide .moduleTaskRow .minimalRow .assignShortcut {grid-area:2/2/3/3;justify-self:start}
+ #qbSide .moduleTaskRow .minimalRow .threadIndicator {grid-area:2/3/3/4;justify-self:end}
+ #qbSide .moduleTaskRow .minimalRow.hasPicture {grid-template-columns:var(--portrait-size) minmax(0,1fr) auto}
+}
+
+#view .minimalRow .medium64, #view .lanes article .medium64{display:flex;flex-flow:row wrap;align-items:center;gap:3px;font-size:12px}
+#view .medium64>span[style*="--tone"]{font-weight:450;margin-left:4px;opacity:.86}
+@media(hover:hover) and (pointer:fine){
+ #view .lanes article footer>.quickReply{opacity:0;pointer-events:none;transition:opacity .12s}
+ #view .lanes article:is(:hover,:focus-within) footer>.quickReply,#view .lanes article footer>.quickReply[aria-expanded=true]{opacity:1;pointer-events:auto}
+}
+#view .lanes article footer .threadIndicator{position:relative}
+#view .lanes article footer .threadIndicator .readDot{position:absolute;right:1px;top:0;background:#d84645;border:1px solid white;width:8px;height:8px;border-radius:50%}
+#capture .productionFields .two:first-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#capture .productionFields select{max-width:100%;min-width:0}
+.rangePicker.closed64>:not(.rangeEndpoints),.captureDates .rangePicker~label[hidden]{display:none!important}
+.rangePicker.compact64 .rangeEndpoints button{border:1px solid #d8e1db;padding:7px 10px;background:#fafbf9}
+.rangePicker.compact64 .rangeEndpoints button[aria-pressed=true]{border-color:#488364;background:#eaf5ee}
+.rangePicker.compact64 .rangeEndpoints{gap:8px}
+.rangePicker .rangeDays .between{background:#e0efe6;border-radius:0;color:#244e3d}
+.rangePicker .rangeDays .endpoint{background:#287253;color:white}
+.rangePicker .rangeDays .start64{border-radius:15px 0 0 15px}
+.rangePicker .rangeDays .end64{border-radius:0 15px 15px 0}
+.rangePicker .rangeDays [data-day]:hover{box-shadow:inset 0 0 0 1px #468763}
+.rangePicker .dateActions64{display:flex;align-items:center;justify-content:space-between}
+.dateActions64 button{color:#356d54;padding:5px;font-size:13px}
+.dateActions64 [data-done64]{font-weight:650}
+
+/* The capture form keeps only the date buttons in its layout. */
+.captureDates .datePopup65 {
+ position:fixed;inset:auto;margin:0;z-index:10000;box-sizing:border-box;
+ width:min(320px,100vw - 16px);padding:12px;background:white;color:#24372e;
+ border:1px solid #d8e1db;border-radius:13px;box-shadow:0 8px 28px #17281c26;
+ overflow:auto;overscroll-behavior:contain;
+}
+.captureDates .datePopup65[hidden]{display:none!important}
+.datePopup65 .rangeDays{margin:8px 0}
+.datePopup65 .rangeDays button{min-height:31px}
+.datePopup65 .dateActions64{border-top:1px solid #e6ebe8;padding-top:7px}
+.datePopup65 [data-done64]{background:#287253;color:white;border-radius:7px;padding:6px 14px}

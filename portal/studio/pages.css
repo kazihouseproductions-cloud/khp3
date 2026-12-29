@@ -1,0 +1,76 @@
+.storyToolbar,
+.storyProject,
+.storyToolbar label,
+.storyProject > button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.storyToolbar,
+.storyProject {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.storyToolbar {
+  margin-bottom: 18px;
+}
+.storyToolbar label {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 12px;
+  color: var(--muted);
+  background: #fff;
+}
+.storyToolbar input {
+  border: none;
+  padding-left: 0;
+  min-height: 37px;
+}
+.storyProjects {
+  overflow: hidden;
+}
+.storyProject {
+  padding: 14px 20px;
+}
+.storyProject + .storyProject {
+  border-top: 1px solid var(--line);
+}
+.storyProject > button {
+  flex: 1;
+  text-align: left;
+  min-width: 190px;
+  overflow-wrap: anywhere;
+}
+.storyProject > button svg {
+  color: var(--action);
+  flex-shrink: 0;
+}
+.storyProject small {
+  display: block;
+  margin-top: 4px;
+}
+.storyProject .btn {
+  font-size: 12px;
+  padding: 0 9px;
+  min-height: 32px;
+}
+.storyProject:hover {
+  background: var(--soft);
+}
+.storyProject .ghost:hover {
+  background: #ebe8f1;
+}
+@media (max-width: 675px) {
+  .storyProject {
+    padding: 15px;
+  }
+  .storyProject .row {
+    gap: 4px;
+  }
+  .storyProject .btn {
+    padding: 0 6px;
+  }
+  .storyToolbar label {
+    flex: 1;
+  }
+}

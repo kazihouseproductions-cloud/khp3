@@ -1,0 +1,16 @@
+media/frame*.png
+media/*.blend1
+media/*.png
+!media/clay.png
+!media/front.png
+!media/side.png
+!media/hero.png
+!media/frame016.png
+!media/frame036.png
+data/
+dist/
+dist-qa-*/
+prebuilt/
+protected.mjs
+*.sqlite*
+preview.mjs

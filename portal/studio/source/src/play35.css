@@ -1,0 +1,12 @@
+#dockGrip{flex:0 0 6px;cursor:col-resize;touch-action:none;background:#ebeeeb;position:relative;z-index:10}
+#dockGrip:hover,#dockGrip:focus-visible{background:#90b19f}
+#dockGrip:before{content:"";position:absolute;top:48%;left:2px;background:#89a196;width:2px;height:28px;border-radius:3px}
+.cut35{width:100%;margin:7px 0;min-width:0}
+.cutScreen{aspect-ratio:16/9;background:#202621;border-radius:9px;overflow:hidden;max-height:38vh}
+.cutScreen :is(img,video):not([hidden]){display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
+.cutBar,.cutBar label{display:flex;align-items:center;gap:6px;font-size:12px}
+.cutBar>div{position:relative;flex:1;min-width:0}
+.cutBar button{border:0;background:transparent;color:#385b47;padding:6px}
+.cutBar>div button{position:absolute;top:0;width:8px;height:8px;transform:translateX(-50%) rotate(45deg);background:#d88b31;padding:0;border-radius:2px}
+.cut35 .cutBar input[type=range]{width:100%;margin:0;display:block;padding:5px 0!important;accent-color:#547960}
+.cut35 .cutBar input[type=checkbox]{width:auto;accent-color:#547960}

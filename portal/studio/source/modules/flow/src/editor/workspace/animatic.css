@@ -1,0 +1,43 @@
+.anim36{height:100%;display:flex;flex-direction:column;color:#26394b;background:#fafbfd;font:13px/1.45 system-ui,sans-serif}
+.an36tools{display:flex;gap:7px;align-items:center;padding:6px 12px;flex-wrap:wrap;background:white;border-block:1px solid #dae1e8}
+.anim36 .an36tools :is(button,select),.anim36>button{display:inline-flex;align-items:center;gap:6px;border:1px solid #dbe3ec;background:white;color:#26394b;font:inherit;padding:5px 10px;border-radius:7px}
+.anim36 .an36tools button:is(:hover,[aria-pressed=true]){background:#e3efed;color:#136354}
+.an36tools label{display:flex;align-items:center;gap:5px;font-size:12px}
+.an36tools input{width:70px;accent-color:#197763;border:1px solid #dae1e8;border-radius:5px;padding:4px}
+.an36tools output{font-variant-numeric:tabular-nums}
+.an36body{display:flex;min-height:0;flex:1}
+.an36body section{background:#1a222d;flex:1;min-width:0;display:grid;place-items:center;container-type:size}
+.an36body section div{aspect-ratio:16/9;width:min(100cqw,177.777cqh);background:white;overflow:hidden}
+.an36body img{width:100%;height:100%;object-fit:contain}
+.an36body aside{flex:0 0 min(25%,300px);padding:16px;overflow:auto}
+.an36body small{color:#5d7585;text-transform:uppercase;font-weight:650;font-size:10px;letter-spacing:.08em}
+.an36body :is(p,h3){white-space:pre-wrap;margin:4px 0 16px;overflow-wrap:anywhere}
+.an36strip{padding:4px 12px 18px;overflow:auto;background:#edf1f5}
+.an36clip{box-sizing:border-box;flex:none;position:relative;overflow:hidden;display:flex;flex-direction:column;background:#d3dfe9;border:1px solid #fff;border-radius:6px;cursor:grab}
+.an36clip[data-selected=true]{background:#b8e0d3;box-shadow:inset 0 0 0 2px #18785f}
+.an36clip b{font-size:11px;padding:5px 9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.an36clip img{height:calc(100% - 30px);object-fit:contain}
+.an36clip i{position:absolute;inset:0 0 0 auto;width:8px;cursor:ew-resize;background:#2d475920;touch-action:none}
+.an36clip i:hover{background:#14635480}
+.an36ruler{height:16px;background-image:linear-gradient(to right,#82909c 1px,transparent 1px);cursor:crosshair;touch-action:none}
+.an36head{position:absolute;inset:0 auto 0 0;width:2px;background:#dc4a30;pointer-events:none}
+.an36head:before{content:"";position:absolute;left:-4px;border:5px solid transparent;border-top:10px solid #dc4a30}
+.anim36 [role=alert]{background:#fff0eb;color:#972914;padding:6px}
+.sf-studio .sf-header .sf-mode-switch button{min-width:0;padding-inline:9px}
+.sf-studio .sf-header .sf-header-right{gap:8px}
+.sf-studio .sf-header-right .sf36export{display:flex;align-items:center;gap:3px;color:#425765}
+.sf36export select{font-size:12px;border:0;background:transparent;color:inherit;width:67px;cursor:pointer}
+.sf-studio .rv-card button.rv-status{display:inline-grid!important;place-items:center!important;line-height:1;padding:0!important;position:relative;box-sizing:border-box}
+.sf-studio .rv-card button.rv-status>svg{display:block;margin:0}
+.sf-studio .sf-header .sf-mode-switch{white-space:nowrap}
+@media(max-width:950px){.sf-studio .sf-header .sf-mode-switch button{padding-inline:5px;font-size:11px}.sf-studio .sf-header .sf-header-right button span{display:none}}
+@media(max-width:680px){.sf-studio .sf-header{display:flex;overflow-x:auto;gap:5px;padding-inline:6px}.sf-studio .sf-header .sf-header-left{display:none}}
+.sf36height{display:flex;align-items:center;gap:4px;color:#435367;font-size:11px}
+.sf36height input[type=range]{width:66px;accent-color:#357263}
+.sf-studio .sft-compact[data-customheight] .sft-row{--sft-row-height:var(--height36)!important}
+.sf-studio .sft-compact[data-customheight] .sft-lane{height:var(--height36)!important}
+.sf-studio .sf-moving-set .sf-drag-copy{outline:1px solid #1d28384d;outline-offset:0;min-width:0}
+.sf-studio .sf-moving-set .sf-drag-copy img{height:100%;max-width:100%;object-fit:cover}
+.sf-studio .rv-card button.rv-status.is-pending{color:#aa511a;background:#ffead5;border:1px solid #d7b28c}
+.sf-studio .rv-card button.rv-status>svg{width:18px;height:18px;stroke-width:2.4}
+@media(max-width:680px){.sf-studio .sf-header{display:flex!important}.sf-studio .sf-header .sf-header-right{min-width:max-content}.sf-studio .sf-header .sf-mode-switch{flex:none}}

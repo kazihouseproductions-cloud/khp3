@@ -1,0 +1,697 @@
+// Optional browser test. It always launches a new local fixture and never targets an existing service.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createServer } from "node:net";
+import { fileURLToPath } from "node:url";
+import { join, resolve, dirname } from "node:path";
+import { mkdtemp, rm } from "node:fs/promises";
+import * as Y from "yjs";
+import { readTasks } from "../cutroom-file.mjs";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const portal = fileURLToPath(new URL("../", import.meta.url));
+const socket = createServer().listen(0, "127.0.0.1");
+await once(socket, "listening");
+const { port } = socket.address();
+socket.close();
+await once(socket, "close");
+const base = "http://127.0.0.1:" + port;
+const temp = await mkdtemp(join(portal, "dist-qa-browser-"));
+const server = spawn(process.execPath, [join(portal, "server.mjs")], {
+  cwd: portal,
+  windowsHide: true,
+  stdio: ["ignore", "pipe", "inherit"],
+  env: {
+    ...process.env,
+    PORTAL_MODE: "preview",
+    PORTAL_PORT: String(port),
+    PORTAL_STORE: join(temp, "store"),
+    PORTAL_BUILD: join(temp, "web"),
+    PORTAL_PREBUILT: "0",
+  },
+});
+const exit = once(server, "exit");
+let browser;
+try {
+  await Promise.race([
+    once(server.stdout, "data"),
+    exit.then(() => {
+      throw Error("Fixture failed to start");
+    }),
+  ]);
+  browser = await chromium.launch({
+    channel: process.env.PORTAL_BROWSER || "chrome",
+    headless: true,
+  });
+  const context = await browser.newContext({
+    viewport: { width: 1320, height: 820 },
+  });
+  context.setDefaultTimeout(6000);
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => {
+    console.error(error.message);
+    errors.push(String(error));
+  });
+  const visit = async (route, user = "th") => {
+    await page.goto(base + "/?as=" + user + "#/" + route);
+    await page.locator("main .content").waitFor();
+  };
+  const button = (label) =>
+    page.getByRole("button", { name: label, exact: true }).first();
+  const click = async (label) => {
+    const root = (await dialog.count()) ? dialog : page;
+    await root
+      .getByRole("button", { name: label, exact: true })
+      .first()
+      .click();
+  };
+  const field = (label) => page.getByLabel(label, { exact: true }).first();
+  const dialog = page.locator("dialog[open]").last();
+  const close = async () => {
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+  };
+  const body = () => page.locator("main").innerText();
+  const text = (label) =>
+    page.getByText(label, { exact: true }).first().waitFor();
+  const state = async () =>
+    (await page.request.get(base + "/api?as=th")).json();
+  const checkPanels = async (expected) => {
+    const panels = page.locator("main .deskSplit > section, main .deskSection");
+    assert.equal(await panels.count(), expected);
+    assert.ok(
+      await panels.evaluateAll((nodes) =>
+        nodes.every((node) => {
+          const css = getComputedStyle(node);
+          return ["Top", "Right", "Bottom", "Left"].every(
+            (edge) =>
+              parseFloat(css["border" + edge + "Width"]) >= 1 &&
+              css["border" + edge + "Style"] === "solid",
+          );
+        }),
+      ),
+      "Each dashboard section needs a visible border",
+    );
+  };
+  await visit("Dashboard");
+  await checkPanels(3);
+  await page.locator(".deskSplit .deskLine .taskSymbol").first().waitFor();
+  for (const tab of ["Delivery", "Supervisor"]) {
+    await visit("Dashboard/" + tab);
+    await checkPanels(2);
+  }
+  await visit("My%20tasks/Sheet");
+  await click("Reset");
+  const statusOf = (title) =>
+    page.getByRole("row").filter({ hasText: title }).locator(".taskSymbol");
+  assert.equal(
+    await statusOf("Finalize base sculpt").getAttribute("data-symbol"),
+    "star",
+  );
+  assert.equal(
+    await statusOf("Export expression sheet").getAttribute("data-symbol"),
+    "check",
+  );
+  assert.equal(
+    await statusOf("Refine eyelid blink animation").getAttribute("data-symbol"),
+    "circle",
+  );
+  assert.equal(
+    await statusOf("Polish the blink timing").getAttribute("data-symbol"),
+    "revert",
+  );
+  assert.equal(
+    await statusOf("Schedule the technical rehearsal")
+      .locator("circle")
+      .count(),
+    1,
+  );
+  await visit("My%20tasks");
+  await page.locator(".taskrow .taskSymbol").first().waitFor();
+  await visit("Taskboard");
+  await page.locator(".kanban .taskSymbol").first().waitFor();
+  console.log("QBoard task symbols and dashboard section borders passed");
+  await visit("Projects");
+  await field("Filter projects").fill("no-such-project");
+  await click("Clear search");
+  await click("New project");
+  await close();
+  assert.equal(
+    await button("New project").evaluate((el) => document.activeElement === el),
+    true,
+  );
+  await visit("My%20tasks/Sheet");
+  await field("Find tasks").fill("nonexistent assignment");
+  await text("No tasks match these filters");
+  await click("Reset");
+  await click("Columns");
+  await field("Sheet scope").selectOption("Open");
+  await click("Save filters and sort");
+  await button("Forget filters").waitFor();
+  await page.locator("main[aria-busy=false]").waitFor();
+  await visit("Dashboard");
+  await visit("My%20tasks/Sheet");
+  assert.equal(await field("Sheet scope").inputValue(), "Open");
+  await click("Columns");
+  await click("Forget filters");
+  await click("Reset");
+  await page
+    .locator(".deskOptions")
+    .getByText("Hours", { exact: true })
+    .click();
+  await click("Columns");
+  assert.ok(await page.getByRole("columnheader", { name: "Hours" }).count());
+  await click("Quick capture");
+  await field("Task titles · one per line").fill("QA inbox");
+  await click("Save unassigned");
+  await dialog.waitFor({ state: "hidden" });
+  await text("QA inbox");
+  assert.ok(!(await state()).tasks.some((t) => t.title === "QA inbox"));
+  await page.reload();
+  await click("Assign QA inbox");
+  assert.equal(await field("Task title").inputValue(), "QA inbox");
+  await click("Create task");
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(
+    (await state()).tasks.filter((t) => t.title === "QA inbox").length,
+    1,
+  );
+  await visit("My%20tasks/Sheet");
+  assert.equal(await button("Assign QA inbox").count(), 0);
+  await click("Quick capture");
+  await field("Task titles · one per line").fill("QA scene A\nQA scene B");
+  await field("Group under the first task").check();
+  // Stop the second row once to prove that retry cannot duplicate the first row.
+  const conflict = async (route) => {
+    const request = route.request();
+    if (
+      request.method() === "POST" &&
+      request.postDataJSON()?.title === "QA scene B"
+    ) {
+      await route.fulfill({
+        status: 409,
+        json: {
+          error: "A newer version was saved. Reopen this item before saving.",
+        },
+      });
+    } else await route.continue();
+  };
+  await page.route("**/api?**", conflict);
+  await click("Create 2 tasks");
+  await dialog
+    .getByText(/A newer version was saved/)
+    .first()
+    .waitFor();
+  assert.equal(
+    await dialog.getByRole("textbox", { name: /Task titles/ }).inputValue(),
+    "QA scene B",
+  );
+  await page.unroute("**/api?**", conflict);
+  await click("Create 1 task");
+  await text("QA scene A");
+  await button("QA scene B").waitFor();
+  assert.equal(
+    await button("QA scene B").getAttribute("aria-description"),
+    "Subtask of QA scene A",
+  );
+  const fixture = (await state()).tasks.filter((t) =>
+    t.title.startsWith("QA scene"),
+  );
+  assert.equal(fixture.length, 2);
+  const parent = fixture.find((t) => t.title === "QA scene A");
+  const child = fixture.find((t) => t.title === "QA scene B");
+  assert.equal(child.parent, undefined);
+  assert.equal(child.project, parent.project);
+  const other = await page.context().newPage();
+  await other.goto(base + "/?as=th#/My%20tasks/Sheet");
+  await other
+    .getByRole("button", { name: "QA scene B" })
+    .waitFor({ timeout: 3000 });
+  assert.equal(
+    await other
+      .getByRole("button", { name: "QA scene B" })
+      .getAttribute("aria-description"),
+    "Subtask of QA scene A",
+  );
+  await page
+    .getByRole("row")
+    .filter({ hasText: "QA scene A" })
+    .getByText("Plan", { exact: true })
+    .click();
+  const saveVisible = await button("Save plan").evaluate(
+    (el) =>
+      el.getBoundingClientRect().bottom <=
+      el.closest("dialog").getBoundingClientRect().bottom + 1,
+  );
+  assert.equal(saveVisible, true, "Keep production plan save in view");
+  await field("Footage (seconds or m:ss)").fill("2:61");
+  await click("Save plan");
+  await dialog.getByRole("alert").waitFor();
+  await field("Footage (seconds or m:ss)").fill("1:25");
+  await field("Stage").fill("Layout");
+  await click("Save plan");
+  assert.equal(
+    (await state()).tasks.find((t) => t.id === fixture[0].id).seconds,
+    undefined,
+  );
+  await other
+    .getByRole("row")
+    .filter({ hasText: "QA scene A" })
+    .getByText("Layout", { exact: true })
+    .waitFor({ timeout: 3500 });
+  await click("QA scene A");
+  await click("Production plan");
+  await field("Hand off to").selectOption("nt");
+  await field("Delegate QBoard final approval").selectOption("nt");
+  await click("Save plan");
+  await dialog.waitFor({ state: "hidden" });
+  await other.goto(base + "/?as=nt#/Dashboard");
+  const decide = (label) =>
+    other.getByRole("button", { name: label, exact: true }).first().click();
+  await decide("Handoff · QA scene A");
+  await other.getByLabel("Next stage", { exact: true }).fill("Color");
+  await decide("Accept handoff");
+  await page.getByText("Color", { exact: true }).first().waitFor();
+  await other.goto(base + "/?as=nt#/My%20tasks");
+  await other
+    .getByRole("button", { name: /QA scene A/ })
+    .first()
+    .waitFor();
+  await click("Production plan");
+  await click("Request a change or review");
+  await field("Request").selectOption("Final approval");
+  await field("Reviewer").selectOption("nt");
+  await field("Details").fill("Review QA color");
+  await click("Send request");
+  await dialog.waitFor({ state: "hidden" });
+  await other.goto(base + "/?as=nt#/Dashboard");
+  await decide("Review request");
+  await decide("Approve request");
+  await page
+    .getByText(/Final approval · Approved/)
+    .first()
+    .waitFor();
+  assert.notEqual(
+    (await state()).tasks.find((t) => t.id === parent.id).review,
+    "Approved",
+  );
+  await other.locator("dialog[open]").waitFor({ state: "hidden" });
+  await other.goto(page.url().replace("?as=th", "?as=nt"));
+  await decide("Production plan");
+  await decide("Request a change or review");
+  await other
+    .getByLabel("Request", { exact: true })
+    .selectOption("Edit description");
+  await other.getByLabel("Reviewer", { exact: true }).selectOption("th");
+  await other.getByLabel("Proposed description").fill("Revisit the final pose");
+  await decide("Send request");
+  await click("Review request");
+  await click("Approve request");
+  await dialog.waitFor({ state: "hidden" });
+  await text("Revisit the final pose");
+  assert.notEqual(
+    (await state()).tasks.find((t) => t.id === parent.id).description,
+    "Revisit the final pose",
+  );
+  await other.close();
+  console.log("Cross-account handoff, workload and delegated review passed");
+  await click("Reschedule");
+  await field("Start").fill("2030-01-01");
+  await field("Deadline").fill("2030-01-02");
+  await click("Save dates");
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(
+    (await state()).tasks.find((t) => t.title === "QA scene A").due,
+    "2030-01-02",
+  );
+  await click("Reschedule");
+  await click("1 day later");
+  await field("Reason").fill("Approved pickup");
+  await click("Extend deadline");
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(
+    (await state()).tasks.find((t) => t.title === "QA scene A").due,
+    "2030-01-03",
+  );
+  assert.equal(
+    (await state()).tasks.find((t) => t.id === parent.id).start,
+    "2030-01-02",
+  );
+  console.log(
+    "Project filters, focus return, sheet, capture, planning and deadlines passed",
+  );
+  await visit("Calendar");
+  const calendarProject = field("Calendar project");
+  const mine = page.getByRole("switch", { name: "My tasks" });
+  await calendarProject.selectOption(fixture[0].project);
+  await mine.click();
+  await field("Color by").selectOption("Stage");
+  await field("Color by").selectOption("Phase");
+  await click("Reset filters");
+  assert.equal(await calendarProject.inputValue(), "");
+  assert.equal(await mine.getAttribute("aria-checked"), "false");
+  assert.equal(await field("Color by").inputValue(), "Project");
+  await click("Add marker");
+  await field("Marker").fill("QA marker");
+  await field("Remind me on the dashboard that day").check();
+  await field("Notify at (Dhaka)").fill("00:00");
+  await click("Save marker");
+  await text("QA marker");
+  await page.locator(".taskBar[draggable=true]").first().press("r");
+  await text("Reschedule");
+  await close();
+  await visit("Dashboard");
+  await text("Personal · QA marker");
+  await page.locator("button.bell").click();
+  await dialog.getByRole("button", { name: "Dismiss QA marker" }).click();
+  await dialog
+    .getByRole("button", { name: "Dismiss QA marker" })
+    .waitFor({ state: "hidden" });
+  await close();
+  await text("Personal · QA marker");
+  await page.reload();
+  await page.locator("button.bell").click();
+  assert.equal(
+    await dialog.getByRole("button", { name: "Dismiss QA marker" }).count(),
+    0,
+  );
+  await close();
+  console.log(
+    "Reminder delivery, dismissal, reload and retained agenda passed",
+  );
+  await visit("Resources/Personal%20boards");
+  await click("New board");
+  await field("Board name").fill("QA board");
+  await click("Save board");
+  for (const title of ["First card", "Second card"]) {
+    await click("Add card");
+    await field("Title or note").fill(title);
+    await click("Save card");
+    await text(title);
+  }
+  await click("Connect");
+  await click("Connect");
+  await page.locator(".boardPlane line").waitFor({ state: "attached" });
+  const grip = button("Move First card with arrow keys");
+  await grip.press("ArrowRight");
+  await page.locator("main[aria-busy=false]").waitFor();
+  await page.reload();
+  await text("First card");
+  assert.equal(
+    await page
+      .locator(".boardCard")
+      .first()
+      .evaluate((el) => el.style.left),
+    "28px",
+  );
+  const boardCopy = await page.context().newPage();
+  await boardCopy.goto(base + "/?as=th#/Resources/Personal%20boards");
+  await boardCopy
+    .getByText("First card", { exact: true })
+    .waitFor({ timeout: 3500 });
+  await boardCopy.close();
+  await visit("Dashboard");
+  await click("Workspace data");
+  const backupDownload = page.waitForEvent("download");
+  await click("Download personal backup");
+  const backupFile = await backupDownload;
+  const backupStream = await backupFile.createReadStream();
+  const backupBytes = [];
+  for await (const chunk of backupStream) backupBytes.push(chunk);
+  const backup = Buffer.concat(backupBytes);
+  assert.equal(JSON.parse(backup.toString()).boards[0].title, "QA board");
+  const copyContext = await browser.newContext();
+  const restore = await copyContext.newPage();
+  restore.setDefaultTimeout(4500);
+  await restore.goto(base + "/?as=th#/Dashboard");
+  await restore.getByRole("button", { name: "Workspace data" }).click();
+  await restore.locator("dialog input[type=file]").setInputFiles({
+    name: "personal.json",
+    mimeType: "application/json",
+    buffer: backup,
+  });
+  await restore.getByRole("button", { name: /Import .* records/ }).click();
+  await restore.locator("dialog[open]").waitFor({ state: "hidden" });
+  await restore.goto(base + "/?as=th#/Resources/Personal%20boards");
+  await restore.getByText("First card", { exact: true }).waitFor();
+  await copyContext.close();
+  await dialog.locator("input[type=file]").setInputFiles({
+    name: "qboard.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        tasks: [
+          {
+            id: "legacy",
+            title: "QA unassigned source",
+            stage: "Pencil cleanup",
+            caption: "Test caption",
+          },
+        ],
+      }),
+    ),
+  });
+  await dialog.getByText("QA unassigned source · unassigned").waitFor();
+  await click("Import 1 record");
+  await dialog.waitFor({ state: "hidden" });
+  await visit("My%20tasks");
+  await text("QA unassigned source");
+  await click("Assign QA unassigned source");
+  await click("Create task");
+  await dialog.waitFor({ state: "hidden" });
+  await text("Pencil cleanup");
+  await text("Test caption");
+  await visit("Resources/Modules");
+  await field("Resource type").selectOption("Script");
+  await page.locator(".deskLine").first().waitFor();
+  await visit("Resources/Compare");
+  await click("Vote");
+  await text("1 vote");
+  await click("Remove vote");
+  await visit("Dashboard/Delivery");
+  const member = "lk";
+  await field("View dashboard for").selectOption(member);
+  await click("Adjust");
+  await field("Override (%)").fill("74");
+  await field("Reason").fill("QA preview");
+  await click("Save adjustment");
+  await page.getByLabel("Include adjustments").check();
+  await text("74%");
+  const sheet = page.waitForEvent("download");
+  await click("Export equations");
+  assert.ok((await sheet).suggestedFilename().endsWith(".xml"));
+  await visit("Dashboard/Supervisor");
+  await click("Workload");
+  console.log(
+    "Calendar, personal board persistence, resource views and score preview passed",
+  );
+  await visit("My%20tasks");
+  await click("Import or export");
+  const doc = new Y.Doc();
+  doc
+    .getMap("conversationTasks")
+    .set("q", { id: "q", title: "QA file task", dueDate: "2030-01-05" });
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: "example.cutroom",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(
+      JSON.stringify({
+        format: "cutroom-project",
+        update: Buffer.from(Y.encodeStateAsUpdate(doc)).toString("base64"),
+      }),
+    ),
+  });
+  await click("Select eligible");
+  await click("Import selected (1)");
+  await text("Download updated copy");
+  const copy = page.waitForEvent("download");
+  await click("Download updated copy");
+  const stream = await (await copy).createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  assert.equal(
+    readTasks(Buffer.concat(chunks).toString()).tasks[0].title,
+    "QA file task",
+  );
+  await close();
+  const fresh = await browser.newContext();
+  const imported = await fresh.newPage();
+  imported.setDefaultTimeout(5000);
+  await imported.goto(base + "/?as=th#/My%20tasks");
+  await imported.getByRole("button", { name: "Import or export" }).click();
+  await imported.locator("dialog input[type=file]").setInputFiles({
+    name: "renamed.cutroom",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.concat(chunks),
+  });
+  await imported.getByText(/Allow updates to linked/).waitFor();
+  await imported.getByRole("button", { name: "Select eligible" }).click();
+  assert.equal(
+    await imported
+      .getByRole("button", { name: "Import selected (0)" })
+      .isDisabled(),
+    true,
+  );
+  await fresh.close();
+  await visit("Projects/head");
+  await click("Project options");
+  await click("Project expenses");
+  await click("Labor");
+  await field("Rate per unit (BDT)").fill("350");
+  await click("Save rate");
+  await click("Post labor");
+  await click("Undo last ledger change");
+  await text("Last change undone");
+  await click("Budget");
+  await field("Budget (BDT)").fill("12000");
+  await click("Save budget");
+  await dialog.getByText(/Remaining · /).waitFor();
+  const grant = dialog.getByRole("checkbox", {
+    name: (await state()).people.nt.name,
+    exact: true,
+  });
+  await grant.check();
+  await page.locator("main[aria-busy=false]").waitFor();
+  const budgetViewer = await context.newPage();
+  await budgetViewer.goto(base + "/?as=nt#/Projects/head");
+  for (const name of ["Project options", "Project expenses", "Budget"])
+    await budgetViewer
+      .getByRole("button", { name, exact: true })
+      .first()
+      .click();
+  await budgetViewer
+    .getByText("Budget · 12,000 BDT", { exact: true })
+    .waitFor();
+  assert.equal(
+    await budgetViewer
+      .locator("dialog")
+      .getByText("Labor", { exact: true })
+      .count(),
+    0,
+  );
+  await grant.uncheck();
+  await budgetViewer
+    .getByText("Budget access unavailable", { exact: true })
+    .waitFor();
+  await budgetViewer.close();
+  console.log("Manager grants and revokes read-only budget access across tabs");
+  await close();
+  console.log("Cutroom import, updated copy and labor undo passed");
+  await visit("Messages/head");
+  await click("Conversation tools");
+  await click("Star conversation");
+  await click("Save message");
+  await field("Show messages").selectOption("Saved");
+  await text("Starred");
+  assert.equal(await page.locator(".timeline > .post").count(), 1);
+  await field("Show messages").selectOption("All");
+  await click("Add recording or sketch");
+  // Simulate permission rejection. Never ask for access to a real device or display.
+  await page.evaluate(() => {
+    const denied = async () => {
+      throw new DOMException("Permission denied", "NotAllowedError");
+    };
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getDisplayMedia: denied,
+        getUserMedia: denied,
+      },
+    });
+  });
+  await click("Capture screen");
+  await dialog.getByText(/Screen capture was cancelled/).waitFor();
+  await click("Record voice");
+  await dialog.getByText(/Recording unavailable/).waitFor();
+  await click("Crop");
+  await field("Width").fill("0.1");
+  assert.ok(await button("Apply crop").isDisabled());
+  await field("Width").fill("480");
+  await click("Apply crop");
+  const canvas = dialog.locator("canvas");
+  assert.equal(await canvas.getAttribute("width"), "480");
+  await click("Undo image edit");
+  assert.equal(await canvas.getAttribute("width"), "840");
+  assert.ok(await button("Attach image").isDisabled());
+  const box = await canvas.boundingBox();
+  await page.mouse.move(box.x + 15, box.y + 15);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 100, box.y + 80);
+  await page.mouse.up();
+  await click("Crop");
+  await click("Apply crop");
+  await click("Attach image");
+  await page
+    .getByText(/feedback-.*\.png/)
+    .first()
+    .waitFor();
+  await field("Write a message").fill("QA drawing");
+  await click("Send");
+  await page
+    .locator(".timeline")
+    .getByText("QA drawing", { exact: true })
+    .waitFor();
+  assert.equal(
+    (await state()).posts.find((m) => m.text === "QA drawing").links[0].kind,
+    "File",
+  );
+  await click("Send feedback");
+  await field("Send to").selectOption("head");
+  await dialog.locator("textarea").waitFor();
+  await close();
+  await visit("Resources/Personal%20boards", "lk");
+  assert.ok(!(await body()).includes("QA board"));
+  await visit("Dashboard/Supervisor", "lk");
+  assert.equal(await button("Supervisor").count(), 0);
+  await visit("Resources", "lk");
+  assert.ok(!(await body()).includes("Dream Stage"));
+  console.log(
+    "Conversation filters, sketch upload, feedback and role isolation passed",
+  );
+  for (const width of [375, 768, 1320]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const route of [
+      "Projects",
+      "Dashboard",
+      "Dashboard/Delivery",
+      "Dashboard/Supervisor",
+      "Calendar",
+      "Resources/Modules",
+      "Resources/Personal%20boards",
+      "Resources/Compare",
+      "My%20tasks/Sheet",
+      "Projects/" + fixture[0].project + "/Task/" + fixture[0].id,
+      "Messages/head",
+    ]) {
+      await visit(route);
+      if (route.startsWith("Dashboard"))
+        await checkPanels(route === "Dashboard" ? 3 : 2);
+      const overflow = await page
+        .locator("main")
+        .evaluate((el) => el.scrollWidth - el.clientWidth);
+      assert.equal(overflow, 0, route + " overflowed at " + width);
+    }
+  }
+  await page.route("**/api?**", (route) =>
+    route.fulfill({ status: 503, body: "Offline" }),
+  );
+  await page.goto(base + "/?as=th#/Dashboard");
+  await button("Retry now").waitFor();
+  await page.unroute("**/api?**");
+  await click("Retry now");
+  await page.locator("main .deskWeek").waitFor();
+  assert.deepEqual(errors, []);
+  console.log("Mobile, tablet, desktop and offline retry passed");
+} finally {
+  await browser?.close();
+  server.kill();
+  await exit;
+  if (
+    dirname(resolve(temp)) === resolve(portal) &&
+    temp.startsWith(join(portal, "dist-qa-browser-"))
+  )
+    await rm(temp, { recursive: true, force: true, maxRetries: 3 });
+}

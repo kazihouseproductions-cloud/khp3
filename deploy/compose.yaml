@@ -1,0 +1,20 @@
+name: khp-portal
+services:
+  portal:
+    build:
+      context: ..
+      dockerfile: deploy/Portal.Dockerfile
+    image: khp-portal:4.2
+    user: "${PORTAL_UID:-1000}:${PORTAL_GID:-1000}"
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - "${PORTAL_DATA_DIR:?Set the absolute storage directory}:/data"
+    ports:
+      - "127.0.0.1:4318:4318"
+    networks: [private]
+networks:
+  private: {}

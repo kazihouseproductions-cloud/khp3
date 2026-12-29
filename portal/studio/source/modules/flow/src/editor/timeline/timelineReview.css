@@ -1,0 +1,285 @@
+.sft-version-lanes .sft-version-lane {
+  height: 46px;
+  border-bottom: 0;
+}
+.sft-version-lanes .sft-version-tile {
+  inset-block: 1px 0;
+  border-radius: 4px 4px 0 0;
+}
+.sft-version-lanes .sft-version-lanes-heading {
+  min-height: 22px;
+}
+.sft-version-lanes .sft-version-row-label {
+  font-size: 10px;
+}
+.sft-version-lanes .sft-version-tile-caption > time {
+  margin-left: auto;
+  font-size: 9px;
+  color: #8292a0;
+}
+.sft-version-lanes .sft-version-tile-caption > small {
+  margin-left: 2px;
+}
+.sft-version-lanes .sft-version-preview .sft-filmstrip {
+  min-height: 24px;
+}
+.sft-feedback-marker.sft-feedback-avatar {
+  top: auto;
+  bottom: -27px;
+  display: flex;
+  gap: 1px;
+  height: 25px;
+  width: auto;
+  min-width: 24px;
+  max-width: 65px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  background: transparent;
+  overflow: visible;
+  transform: translateX(-11px);
+}
+.sft-feedback-marker.sft-feedback-avatar::after {
+  display: none;
+}
+.sft-marker-author {
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--department-color);
+  border-radius: 50%;
+  color: white;
+  font-size: 9px;
+  font-weight: 750;
+  box-shadow: 0 0 0 1px #fff;
+}
+.sft-marker-state {
+  display: inline-flex;
+  align-items: center;
+  color: var(--feedback-color);
+}
+.sft-marker-state:empty {
+  display: none;
+}
+.sft-feedback-avatar > em {
+  min-width: 12px;
+  padding: 0 2px;
+  font-size: 9px;
+  font-style: normal;
+  color: #6a7c8e;
+}
+.sft-marker-time-line {
+  position: absolute;
+  bottom: 25px;
+  left: 11px;
+  height: 11px;
+  width: 1px;
+  background: var(--department-color);
+  pointer-events: none;
+}
+.sft-feedback-avatar[aria-expanded="true"] {
+  outline: none;
+}
+.sft-feedback-avatar[aria-expanded="true"] > .sft-marker-author {
+  outline: 2px solid #3980c8;
+  outline-offset: 2px;
+}
+.sft-feedback-hover-card.sft-feedback-card {
+  position: fixed;
+  z-index: 1400;
+  width: 296px;
+  max-width: calc(100vw - 24px);
+  max-height: min(340px, calc(100vh - 28px));
+  margin: 0;
+  box-sizing: border-box;
+  color: #4d6478;
+  font:
+    12px / 1.45 Arial,
+    sans-serif;
+  overscroll-behavior: contain;
+  animation: sft-feedback-fade 100ms ease-out;
+}
+.sft-feedback-hover-card button {
+  font: inherit;
+  cursor: pointer;
+}
+.sft-feedback-hover-card .sft-feedback-card-open {
+  padding: 4px 0 6px;
+}
+.sft-feedback-hover-card .sft-feedback-card-open > p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #2d4254;
+  white-space: pre-wrap;
+}
+.sft-feedback-hover-card .sft-feedback-card-open > img {
+  display: block;
+  width: 100%;
+  max-height: 160px;
+  object-fit: contain;
+  background: #15212c;
+  border-radius: 4px;
+  margin-bottom: 7px;
+}
+.sft-feedback-hover-card audio {
+  width: 100%;
+  height: 32px;
+  margin: 4px 0;
+}
+.sft-feedback-hover-card .sft-feedback-card-people {
+  margin-top: 2px;
+  margin-bottom: 4px;
+  font-size: 10px;
+  gap: 5px;
+}
+.sft-feedback-hover-card .sft-feedback-card-people > b {
+  color: white;
+  font-size: 8px;
+}
+.sft-feedback-hover-card .sft-feedback-card-people > span {
+  max-width: 80px;
+}
+.sft-feedback-hover-card .sft-feedback-card-people > strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  font-size: 9px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.sft-feedback-card-department {
+  border: 1px solid;
+  border-radius: 3px;
+  padding: 0 3px;
+}
+.sft-feedback-hover-card .sft-feedback-card-actions {
+  margin-top: 8px;
+}
+.sft-feedback-hover-card .sft-feedback-card-actions button {
+  font-size: 10px;
+}
+@keyframes sft-feedback-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sft-feedback-hover-card {
+    animation: none;
+  }
+}
+.sft-marker-author.is-department {
+  border-radius: 4px;
+  font-size: 8px;
+}
+.sft-feedback-marker[data-symbol-mode="status"] {
+  min-width: 24px;
+  justify-content: center;
+}
+.sft-feedback-marker[data-symbol-mode="all"] {
+  height: auto;
+  bottom: auto;
+  top: calc(100% + 2px);
+  align-items: flex-start;
+}
+.sft-marker-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.sft-feedback-marker[data-symbol-mode="all"] .sft-marker-time-line {
+  bottom: auto;
+  top: -12px;
+}
+.sft-compact[data-feedback-symbols="all"] .sft-row[data-feedback] {
+  padding-bottom: var(--sft-marker-space, 104px);
+}
+.sft-feedback-hover-card .sft-feedback-card-department {
+  color: #fff;
+  border-radius: 3px;
+  font-weight: 650;
+}
+.sft-feedback-hover-card .sft-feedback-card-tc {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.sft-feedback-hover-card .sft-feedback-card-people {
+  flex-wrap: wrap;
+  font-size: 11px;
+}
+.sft-feedback-hover-card .sft-feedback-card-people > strong {
+  margin-left: 0;
+}
+.sft-display-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 5px 10px;
+  border-top: 1px solid #ccd5df;
+  background: #e9eef3;
+  color: #45576a;
+  font-size: 12px;
+}
+.sft-display-controls > label,
+.sft-marker-controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sft-display-controls select {
+  min-height: 26px;
+  max-width: 160px;
+  color: #24394b;
+  border: 1px solid #b9c6d3;
+  border-radius: 4px;
+  background: #dde5ec;
+  padding: 3px 6px;
+}
+.sft-marker-controls {
+  position: relative;
+}
+.sft-marker-controls > summary {
+  list-style: none;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 4px 5px;
+  cursor: pointer;
+}
+.sft-marker-controls > summary::-webkit-details-marker {
+  display: none;
+}
+.sft-marker-controls > div {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 0;
+  z-index: 45;
+  width: 230px;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #b9c6d3;
+  border-radius: 7px;
+  background: #e6edf4;
+  box-shadow: 0 5px 24px #20364c30;
+}
+.sft-marker-controls input {
+  accent-color: #167b73;
+}
+.sft-version-lanes .sft-version-row-label {
+  border-right: 1px solid #cdd7e1;
+}
+
+.sft-compact[data-feedback-symbols="all"] .sft-row[data-feedback] .sft-layer { margin-bottom: calc(-1 * var(--sft-marker-space, 104px)); }

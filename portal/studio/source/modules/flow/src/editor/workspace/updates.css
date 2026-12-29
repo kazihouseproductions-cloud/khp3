@@ -1,0 +1,58 @@
+.sf-updates.sfu-panel { zoom: 1; padding: 0; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; font-size: 13px; color: #374655; background: #fff; }
+.sfu-panel button, .sfu-panel select { font: inherit; }
+.sfu-panel button { cursor: pointer; }
+.sfu-header { display: flex; align-items: center; justify-content: space-between; flex: none; min-height: 43px; padding: 10px 13px 6px; }
+.sfu-header > div { display: flex; align-items: center; gap: 7px; }
+.sfu-header h2 { margin: 0; font-size: 14px; font-weight: 650; }
+.sfu-header > div > span { color: #93a0ad; font-size: 11px; }
+.sfu-header > button { display: grid; place-items: center; height: 25px; width: 25px; padding: 0; border: 0; border-radius: 5px; color: #8a97a4; background: transparent; }
+.sfu-header > button[aria-expanded="true"], .sfu-header > button:hover { color: #148778; background: #edf6f2; }
+.sfu-quick-filters { display: flex; align-items: center; flex: none; gap: 5px; padding: 3px 12px 9px; }
+.sfu-quick-filters button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #e3e8ed; background: #fff; color: #7a8795; padding: 4px 7px; border-radius: 5px; font-size: 11px; }
+.sfu-quick-filters button[aria-pressed="true"] { background: #edf6f3; color: #148372; border-color: #c3ded4; }
+.sfu-quick-filters b { min-width: 14px; text-align: center; font-size: 10px; color: #318a7d; }
+.sfu-filter-dot { width: 5px; height: 5px; border-radius: 50%; background: #e4aa50; }
+.sfu-quick-filters .sfu-mark-seen { margin-left: auto; border-color: transparent; }
+.sfu-kind-filters { display: flex; flex: none; justify-content: space-between; gap: 2px; padding: 0 9px; border-bottom: 1px solid #e5e9ed; }
+.sfu-kind-filters button { border: 0; border-bottom: 2px solid transparent; background: transparent; color: #909ca8; padding: 7px 4px; font-size: 11px; }
+.sfu-kind-filters button[aria-pressed="true"] { border-bottom-color: #209f8e; color: #138374; font-weight: 650; }
+.sfu-extra-filters { flex: none; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 7px; background: #f9fbfc; border-bottom: 1px solid #e7ebef; }
+.sfu-extra-filters[hidden] { display: none; }
+.sfu-extra-filters label { flex: 1 1 90px; display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: #8c98a4; }
+.sfu-extra-filters select { width: 100%; padding: 5px; font-size: 11px; color: #596674; background: white; border: 1px solid #e0e5ea; border-radius: 4px; }
+.sfu-extra-filters > button { display: flex; align-items: center; gap: 4px; border: 0; background: transparent; color: #2b8c7e; padding: 1px 0; font-size: 11px; }
+.sfu-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.sfu-date-group > h3 { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 7px; padding: 9px 13px 5px; margin: 0; background: #fff; color: #9aa5b1; font-size: 10px; font-weight: 650; letter-spacing: .025em; text-transform: uppercase; }
+.sfu-date-group > h3 > span { color: #b3bdc6; font-size: 9px; }
+.sfu-entry { position: relative; margin: 3px 6px; padding: 0 0 4px; border-radius: 7px; }
+.sfu-entry[data-unseen] { background: #f5f9fb; }
+.sfu-entry-main { display: flex; align-items: flex-start; width: 100%; gap: 8px; padding: 8px 7px 3px; border: 0; background: transparent; text-align: left; border-radius: 7px; }
+.sfu-entry-main:enabled:hover { background: #edf4f7; }
+.sfu-entry-main:disabled { opacity: 1; cursor: default; }
+.sfu-avatar { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 650; }
+.sfu-entry-copy { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.sfu-entry-head { display: flex; align-items: baseline; gap: 5px; justify-content: space-between; }
+.sfu-entry-head strong { color: #475565; font-size: 13px; line-height: 1.35; font-weight: 650; }
+.sfu-entry-head time { color: #84919e; font-size: 10px; white-space: nowrap; }
+.sfu-entry-verb { color: #6c7a88; font-size: 12px; line-height: 1.45; }
+.sfu-entry-verb b { color: #526675; font-weight: 600; }
+.sfu-entry-message { font-size: 12px; color: #72808e; line-height: 1.45; overflow-wrap: anywhere; }
+.sfu-entry-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.sfu-entry-tags > span { display: inline-flex; align-items: center; gap: 3px; padding: 2px 4px; background: #eef2f6; border-radius: 3px; color: #768592; font-size: 10px; line-height: 12px; }
+.sfu-entry-tags > [data-kind="Approved"], .sfu-entry-tags > [data-kind="Complete"] { color: #488c72; background: #eaf5ef; }
+.sfu-entry-tags > [data-kind="Delivered"] { color: #ac8b3f; background: #fbf4e1; }
+.sfu-unseen-dot { position: absolute; right: 3px; top: 5px; width: 4px; height: 4px; border-radius: 50%; background: #e2a947; }
+.sfu-entry-actions { display: flex; justify-content: space-between; gap: 5px; padding: 4px 7px 1px 41px; }
+.sfu-entry-actions button { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 4px; padding: 3px 0; color: #8b99a6; background: transparent; font-size: 10px; }
+.sfu-entry-actions button:hover { color: #167f71; }
+.sfu-entry-actions .sfu-approve { padding: 3px 6px; color: #3f8c71; background: #e9f5ee; }
+.sfu-pagination { display: flex; align-items: center; flex: none; gap: 4px; padding: 7px 11px; border-top: 1px solid #e5e9ed; font-size: 10px; color: #96a1ad; }
+.sfu-pagination > span { margin-right: auto; }
+.sfu-pagination button { width: 22px; height: 23px; display: grid; place-items: center; padding: 0; border: 1px solid #e4e9ed; border-radius: 4px; background: white; color: #6d7f8e; }
+.sfu-pagination button:disabled { opacity: .35; }
+.sfu-empty { display: grid; justify-items: center; gap: 8px; padding: 34px 15px; color: #a0aab5; font-size: 12px; text-align: center; }
+.sfu-empty strong { color: #768492; font-weight: 500; }
+.sfu-empty p { margin: 0; font-size: 11px; line-height: 1.5; }
+.sfu-empty button, .sfu-load { border: 0; border-radius: 5px; color: #338d7f; background: #eef6f3; padding: 6px 9px; font-size: 11px; }
+.sfu-load { display: flex; align-items: center; gap: 5px; margin: 12px auto; }
+.sfu-error { margin: 8px 12px; font-size: 11px; color: #b45757; }

@@ -1,0 +1,28 @@
+# Supply this second file only after the studio authorizes live collection.
+services:
+  portal:
+    environment:
+      PORTAL_COLLECTOR_TOKEN_FILE: /run/secrets/collector
+      PORTAL_VERIFIED_READERS: "${PORTAL_VERIFIED_READERS:-}"
+    secrets: [collector]
+  reader:
+    build: ./collector
+    image: khp-reader:4.2
+    user: "${PORTAL_UID:-1000}:${PORTAL_GID:-1000}"
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      portal:
+        condition: service_healthy
+    volumes:
+      - "${PORTAL_QUEUE_DIR:?Set the absolute queue directory}:/queue"
+    secrets: [collector, readers]
+    networks: [private]
+secrets:
+  collector:
+    file: "${PORTAL_SECRET_DIR:?Set the secret directory}/collector.key"
+  readers:
+    file: "${PORTAL_SECRET_DIR:?Set the secret directory}/readers.json"

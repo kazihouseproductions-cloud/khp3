@@ -1,0 +1,61 @@
+.passage-popup:has(.direct-tag-buttons){min-width:min(192px,calc(100vw - 12px));box-sizing:border-box}
+.passage-popup .direct-tag-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:5px 6px;border-top:1px solid #e2e8e0}
+.passage-popup .direct-tag-buttons button{flex:1 0 auto;min-width:max-content;white-space:nowrap;font:inherit;padding:4px 6px;border:1px solid #c4d1c0;border-radius:4px;background:#f1f5ee;color:#314e3d}
+.passage-popup .direct-tag-buttons .more-tag-categories{flex:0 0 24px;width:24px;height:25px;display:grid;place-items:center;padding:0;border:0;background:none;color:#5c705e}
+.passage-popup .more-tag-categories[aria-expanded=true]{background:#e7ede4}
+.passage-popup .other-tag-list,.passage-popup .spell-suggestions{display:grid;gap:1px;margin:1px 4px 4px;max-height:min(160px,27vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.passage-popup .other-tag-list button,.passage-popup .spell-suggestions button{width:100%;text-align:left;border:0;border-radius:3px;background:none;padding:4px 7px;font:inherit;color:#354a39}
+.passage-popup .other-tag-list button:hover,.passage-popup .spell-suggestions button:hover{background:#edf3e9}
+.passage-popup .split-prop{color:#556951;font-size:12px}
+.passage-spell{border-block:1px solid #e0e6dc;padding:3px 1px}
+.passage-spell-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;padding:3px 5px;color:#657366;font-size:12px}
+.passage-popup .ignore-word{padding:4px 5px;border:0;border-radius:4px;background:transparent;color:#50664f;font:450 12px/1.4 var(--sans,system-ui);white-space:nowrap}
+.passage-popup .learn-word{white-space:nowrap;display:flex;align-items:center;gap:4px;padding:4px 7px;border:1px solid #b9cab6;border-radius:4px;background:#e9f1e4;color:#2e5436;font:550 12px/1.4 var(--sans,system-ui)}
+.passage-popup .open-script-tag{display:flex;align-items:center;gap:6px;color:#35573b}
+.open-script-tag span{flex:1;min-width:0;overflow-wrap:anywhere}
+.passage-popup .open-script-tag small{margin-inline-start:auto;padding:0;letter-spacing:0;text-transform:none;font-size:11px}
+.passage-popup .direct-tag-buttons button:not(.more-tag-categories),.passage-popup .other-tag-list button{display:flex;align-items:center;justify-content:center;gap:3px;overflow-wrap:anywhere}
+.passage-popup .direct-tag-buttons button[data-renamed]{max-width:100%;min-width:0;white-space:normal}
+.passage-popup .other-tag-list button{justify-content:flex-start;gap:6px}
+.passage-popup .direct-tag-buttons .tag-department-symbol{width:12px;height:12px}
+.tag-department-symbol{flex:none;vertical-align:middle}
+.sp-editable [data-script-tag]{
+  --tag-color:var(--script-tag-color,#79897d);
+  --tag-edge:color-mix(in srgb,var(--tag-color) 64%,transparent);
+  --tag-fill:color-mix(in srgb,var(--tag-color) 16%,transparent);
+  --tag-rail:var(--tag-stripes,linear-gradient(var(--tag-edge),var(--tag-edge)));
+  --tag-wash:var(--tag-fill-stripes,linear-gradient(var(--tag-fill),var(--tag-fill)));
+  color:inherit;cursor:pointer;position:relative;box-decoration-break:clone;-webkit-box-decoration-break:clone
+}
+.sp-editable [data-script-tag]:not([data-appearance]){background:var(--tag-wash);border:0;outline:0;box-shadow:none}
+[data-tag-style=outline] .sp-editable [data-script-tag]:not([data-appearance]){border-radius:3px;background:none;box-shadow:inset 0 0 0 1px var(--tag-edge)}
+[data-tag-style=outline] .sp-editable [data-asset-keys]:not([data-appearance]){background:var(--tag-rail) no-repeat bottom / 100% 2px}
+[data-tag-style=highlight] .sp-editable [data-script-tag]:not([data-appearance]){background:var(--tag-wash);border-radius:0;border:0;outline:0;box-shadow:none}
+[data-tag-style=underline] .sp-editable [data-script-tag]:not([data-appearance]){background:var(--tag-rail) no-repeat bottom / 100% 1px;border-radius:0;box-shadow:none}
+[data-tag-style=asterisk] .sp-editable [data-script-tag]:not([data-appearance]){background:none;box-shadow:none}
+[data-tag-style=asterisk] .sp-editable [data-script-tag][data-tag-end]:not([data-appearance])::after{
+  content:"*";content:"*" / "";pointer-events:none;user-select:none;position:absolute;inset-inline-end:-.18em;top:-.28em;
+  color:var(--tag-color);font:700 .7em/1 var(--sans,Arial,sans-serif)
+}
+[data-tag-color=off] .sp-editable [data-script-tag]{
+  --tag-color:#717a74;--tag-edge:#969d94;--tag-fill:#e7eae7;
+  --tag-rail:linear-gradient(var(--tag-edge),var(--tag-edge));--tag-wash:linear-gradient(var(--tag-fill),var(--tag-fill))
+}
+[data-tag-color=off] .tag-department-symbol{color:currentColor!important}
+/* A writer's highlighter covers the whole marked phrase, including tagged words. */
+[data-tag-style] .sp-editable [data-highlight] [data-script-tag]:not([data-appearance]){border:0;outline:0;border-radius:0;box-shadow:none;background:none}
+[data-tag-style] .sp-editable [data-highlight] [data-tag-end]::after{display:none}
+.passage-highlighter{display:flex;gap:6px;align-items:center;padding:5px 6px;color:#526257}
+.passage-popup.passage-colors{min-width:0}
+.passage-highlighter .marker-swatches{display:flex;align-items:center;gap:1px;padding:0}
+.passage-highlighter .marker-swatches button{box-sizing:border-box;display:grid;place-items:center;flex:none;margin:0;padding:2px;width:25px;height:25px;background:transparent;border:0;border-radius:4px;color:#34443a}
+.passage-highlighter .marker-color{display:grid;place-items:center;box-sizing:border-box;width:18px;height:18px;border-radius:4px;box-shadow:inset 0 0 0 1px #27372724}
+.passage-highlighter .marker-swatches button:focus-visible{outline:2px solid #526c5b;outline-offset:-1px}
+::highlight(cutroom-spelling){text-decoration:underline wavy #b34442;text-underline-offset:2px}
+[data-tag-color=off]{--recent-tag-fill:#e2e7e0;--recent-tag-edge:#637061}
+::highlight(cutroom-just-tagged){background-color:var(--recent-tag-fill,#f2e6b5);text-decoration:none}
+@media print{
+  .sp-editable [data-script-tag]:not([data-appearance]){background:none!important;box-shadow:none!important;outline:0}
+  .sp-editable [data-script-tag]::after{display:none}
+  ::highlight(cutroom-spelling),::highlight(cutroom-just-tagged){background-color:transparent;text-decoration:none}
+}

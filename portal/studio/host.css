@@ -1,0 +1,105 @@
+.qbModule {
+  font-family: Inter, system-ui, sans-serif;
+  --accent: #675a76;
+  --brand: #675a76;
+}
+@font-face {
+  font-family: Inter;
+  src: url("/inter.woff2") format("woff2");
+  font-weight: 100 900;
+}
+.qbModule .qbTop {
+  background: #fff;
+  color: #322f3a;
+  border-bottom: 1px solid #e5e2e9;
+  padding-inline: 12px;
+  gap: 7px;
+  min-height: 46px;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.qbTop .portalHome {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  padding: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #675a76;
+  cursor: pointer;
+}
+.qbModule .qbTop .tab,
+.qbModule .qbTop select {
+  height: 31px;
+  min-height: 30px;
+  font:
+    500 12px Inter,
+    system-ui;
+  border-radius: 7px;
+  flex-shrink: 0;
+  padding: 5px 8px;
+}
+.qbModule .qbTop select {
+  max-width: 108px;
+  cursor: pointer;
+  border: 1px solid #e4e0e8;
+  color: #574965;
+  background: #faf9fb;
+}
+.qbModule .qbTop .portalClose {
+  font-size: 21px;
+  line-height: 1;
+  position: sticky;
+  right: 0;
+  background: #fff;
+  color: #51445b;
+}
+.qbModule .qbTop .tab:hover,
+.qbModule .qbTop .tab[aria-pressed="true"] {
+  background: #efebf4;
+  color: #51445b;
+}
+.qbModule .qbTop > span:not(.qbIcon) {
+  min-width: 45px;
+  overflow: hidden;
+  max-width: 22vw;
+  text-overflow: ellipsis;
+}
+.qbModule .qbTop #qbSave {
+  color: #625e68;
+  margin-right: auto;
+  max-width: 155px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1050px) {
+  .qbModule .qbTop > span:not(.qbIcon) {
+    display: none;
+  }
+  .qbModule .qbTop .tab {
+    padding-inline: 5px;
+  }
+  .qbModule .qbTop {
+    gap: 3px;
+  }
+}
+@media (max-width: 860px) {
+  .qbModule .qbTop {
+    display: flex;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  .qbModule .qbTop .portalHome {
+    font-size: 0;
+  }
+  .qbModule .qbTop .portalHome:before {
+    content: "KHP";
+    font-size: 13px;
+  }
+  .qbModule .qbTop .qbIcon {
+    display: none;
+  }
+}

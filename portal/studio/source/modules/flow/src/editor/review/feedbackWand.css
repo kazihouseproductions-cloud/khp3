@@ -1,0 +1,314 @@
+.sf-wand-surface {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.sf-wand-menu {
+  position: absolute;
+  right: 12px;
+  top: 48px;
+  bottom: 66px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  max-width: min(240px, 45%);
+  color: #f6f8fa;
+}
+.sf-wand-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 5px 3px 9px;
+  border: 1px solid #ffffff21;
+  border-radius: 7px;
+  background: rgb(14 20 27 / 68%);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+.sf-wand-title {
+  margin-right: 3px;
+  color: #e2e8ed;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.sf-wand-menu .sf-wand-header .sf-wand-trigger,
+.sf-wand-settings {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #d9e3e8;
+  box-shadow: none;
+  cursor: pointer;
+}
+.sf-wand-menu .sf-wand-header .sf-wand-trigger:hover,
+.sf-wand-settings:hover,
+.sf-wand-settings[aria-pressed="true"] {
+  background: #ffffff1f;
+  color: white;
+}
+.sf-wand-content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  min-height: 0;
+  max-width: 100%;
+}
+.sf-wand-tags {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  min-height: 0;
+  padding: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff50 transparent;
+  pointer-events: auto;
+}
+.sf-wand-tag-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  max-width: 100%;
+  flex: none;
+}
+.sf-feedback-tag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px 8px;
+  border: 1px solid #ffffff35;
+  border-radius: 5px;
+  background: rgb(11 18 25 / 66%);
+  backdrop-filter: blur(7px);
+  color: #f6f8fa;
+  text-align: left;
+  font:
+    500 12px / 16px Inter,
+    sans-serif;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  box-shadow: 0 1px 3px #00000014;
+}
+.sf-feedback-tag > span {
+  overflow-wrap: anywhere;
+}
+.sf-feedback-tag:hover,
+.sf-feedback-tag:focus-visible {
+  border-color: #b5d4da;
+  background: rgb(35 54 64 / 90%);
+}
+.sf-feedback-tag:active {
+  cursor: grabbing;
+}
+.sf-feedback-tag:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sf-feedback-tag kbd {
+  color: #ccd8df;
+  font:
+    500 10px / 15px Inter,
+    sans-serif;
+  min-width: 17px;
+  padding: 0 3px;
+  border: 1px solid #ffffff29;
+  border-radius: 3px;
+  text-align: center;
+  white-space: nowrap;
+}
+.sf-wand-help {
+  max-width: 100%;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: rgb(11 18 25 / 60%);
+  color: #ced8df;
+  font-size: 10px;
+  line-height: 1.4;
+  text-align: right;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.sf-wand-menu:hover .sf-wand-help,
+.sf-wand-menu:focus-within .sf-wand-help {
+  opacity: 1;
+}
+.sf-wand-create {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid #ffffff29;
+  border-radius: 6px;
+  background: rgb(11 18 25 / 88%);
+  pointer-events: auto;
+}
+.sf-wand-create input,
+.sf-tag-shortcut {
+  min-width: 0;
+  border: 1px solid #ffffff30;
+  border-radius: 4px;
+  background: #ffffff0d;
+  color: #f5f8fa;
+  font:
+    12px / 18px Inter,
+    sans-serif;
+}
+.sf-wand-create input {
+  width: 100%;
+  padding: 4px 6px;
+}
+.sf-wand-create input::placeholder {
+  color: #a6b4c0;
+}
+.sf-wand-create button {
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 4px;
+  background: #d9e8e6;
+  color: #213b39;
+  font-size: 11px;
+  font-weight: 600;
+}
+.sf-wand-create button:disabled {
+  opacity: 0.45;
+}
+.sf-tag-shortcut {
+  width: 65px;
+  flex: none;
+  padding: 4px;
+  text-align: center;
+  background: rgb(11 18 25 / 88%);
+}
+.sf-wand-menu :is(button, input):focus-visible {
+  outline: 2px solid #b1dace;
+  outline-offset: 2px;
+}
+.sf-wand-error {
+  max-width: 30ch;
+  padding: 6px 8px;
+  border: 1px solid #df9b8c75;
+  border-radius: 5px;
+  background: #352021eb;
+  color: #ffc6bc;
+  font-size: 11px;
+  pointer-events: auto;
+}
+.sf-wand-menu[data-dragging] {
+  opacity: 0.3;
+}
+.sf-tag-ghost {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: #14252bea;
+  border-color: #acd1d3;
+}
+@media (hover: none) {
+  .sf-wand-help {
+    opacity: 1;
+  }
+}
+.sf-tag-order-grip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 27px;
+  border: 0;
+  border-radius: 4px;
+  color: #bdcdd5;
+  background: #102029aa;
+  cursor: grab;
+}
+.sf-tag-order-grip:active {
+  cursor: grabbing;
+}
+.sf-wand-tag-row.is-reordering {
+  opacity: 0.45;
+}
+.sf-direction-notes {
+  width: 178px;
+  padding: 7px;
+  color: #f0f5f7;
+  background: #101b25d9;
+  border: 1px solid #ffffff2b;
+  border-radius: 7px;
+  pointer-events: auto;
+}
+.sf-direction-subject {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 6px;
+}
+.sf-direction-subject button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 1;
+  padding: 5px 3px;
+  border: 0;
+  border-radius: 4px;
+  color: #bdcad2;
+  background: transparent;
+  font-size: 10px;
+}
+.sf-direction-subject button[aria-pressed="true"] {
+  color: #f5fcff;
+  background: #ffffff22;
+}
+.sf-direction-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.sf-direction-buttons button {
+  display: grid;
+  place-items: center;
+  height: 27px;
+  padding: 0;
+  border: 1px solid #ffffff2b;
+  border-radius: 4px;
+  color: #ecf5f8;
+  background: #ffffff08;
+}
+.sf-direction-buttons button:hover {
+  background: #ffffff24;
+}
+.sf-direction-buttons button:disabled {
+  opacity: 0.4;
+}
+.sf-direction-amount {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  color: #b5c6cf;
+  font-size: 10px;
+}
+.sf-direction-amount input {
+  width: 45px;
+  margin-left: auto;
+  padding: 2px 4px;
+  border: 1px solid #ffffff25;
+  border-radius: 4px;
+  background: #ffffff0a;
+  color: white;
+  font-size: 11px;
+}

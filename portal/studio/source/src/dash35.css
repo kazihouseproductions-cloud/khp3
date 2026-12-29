@@ -1,0 +1,14 @@
+.dash35{container-type:inline-size;min-width:0;color:#27382e}
+.ds35top,.ds35month,.ds35links,.cal35{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ds35top h2{margin:0 0 3px}.ds35month{margin-left:auto}.ds35month button{font-size:21px}
+.ds35links{margin:12px 0 18px;gap:6px}.ds35grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start}
+.ds35grid>.panel{margin:0;min-width:0}.ds35grid>.pad>strong{font-size:30px;letter-spacing:-.04em;display:inline-block;margin-right:12px}
+.dash35 small,.ds35grid>.pad p{color:#637367;font-size:13px}.ds35grid h4{margin:18px 0 7px}.ds35grid summary{font-size:13px;margin:14px 0;cursor:pointer}
+.ds35bar{display:grid;grid-template-columns:minmax(80px,1fr) minmax(40px,1fr) auto;gap:10px;align-items:center;font-size:13px;margin:7px 0;overflow-wrap:anywhere}
+.ds35bar progress{width:100%;height:8px;accent-color:#598461}.ds35cal{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:4px;margin:12px 0}
+.ds35cal b{font-size:12px;color:#718072}.ds35cal button{position:relative;border-radius:7px;min-height:34px;font-size:13px;background:#f7f9f5}.ds35cal .shift{background:#dff1d9}.ds35cal .absent{background:#fce4de}.ds35cal .due:after{content:'';position:absolute;bottom:3px;left:50%;width:4px;height:4px;border-radius:50%;background:#276747}.ds35cal .picked,.ds35cal .now{outline:1px solid #659765}.ds35cal .picked{outline-width:2px}
+.ds35tasks>.sectionhead{padding:12px 15px 0}.ds35tasks>.tabs{padding:8px 15px 12px}.ds35tasks [data-dash-list]>p{padding:0 15px}.ds35tasks [data-dash-list]{max-height:450px;overflow:auto}
+#modal.dock[open]:has(.dashSide35){position:fixed!important;inset:10px 10px auto auto!important;margin:0!important;z-index:150;height:calc(100dvh - 20px)!important;width:min(510px,46vw)!important;box-shadow:0 12px 50px #18331e30}
+[data-dash-point]{cursor:pointer}[data-dash-point]:is(:hover,:focus){stroke:#294734;stroke-width:2}
+.cal35{margin:0 0 10px}.cal35 [data-act=newCalendar]{background:#e3f6cc;color:#35572d;font-weight:650}.filterItem button[data-only35]{margin-left:auto;color:#35603a;font-weight:600;padding:5px 9px;border-radius:6px;background:#eff6ec;font-size:12px}
+@container (max-width:735px){.ds35grid{grid-template-columns:minmax(0,1fr)}.ds35month{margin-left:0}}

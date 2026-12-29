@@ -1,0 +1,26 @@
+.translation-assistant{min-width:0}
+.translation-panel{display:grid;gap:.65rem;padding:.7rem 0;min-width:0;max-width:52rem}
+.translation-panel button,.translation-panel select,.translation-panel textarea{font:inherit}
+.translation-methods,.translation-action,.translation-check-actions,.translation-pager,.translation-match,.translation-filters,.translation-review>header{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem}
+.translation-methods button[aria-pressed="true"]{background:#e7edf1;color:#223b4a;border-color:#9aafbc}
+.translation-panel button,.translation-panel select{padding:.3rem .5rem}
+.translation-panel p{margin:.25rem 0}
+.translation-panel small,.translation-panel .translation-pager span{font-size:.78rem;color:#5e6972}
+.translation-choose{border-block:1px solid #dfe4e7;padding:.4rem 0}
+.translation-choose summary{cursor:pointer}.translation-choose summary span{color:#60707a;margin-left:.3rem}
+.translation-filters,.translation-check-actions{margin:.35rem 0}
+.translation-filters label{display:inline-flex;align-items:center;gap:.3rem}
+.translation-choices{display:grid;max-height:15rem;overflow:auto}
+.translation-choices label{display:flex;align-items:baseline;gap:.4rem;line-height:1.45;padding:.15rem 0;min-width:0}
+.translation-choices small{flex:none}.translation-choices label span{overflow-wrap:anywhere}
+.translation-import,.translation-handoff,.translation-review,.translation-preview-row{display:grid;gap:.45rem;min-width:0}
+.translation-panel textarea{width:100%;min-height:3.25rem;resize:vertical;padding:.35rem .5rem;border:1px solid #cbd3d9;border-radius:.3rem;box-sizing:border-box}
+.translation-import>button,.translation-handoff>button{justify-self:start}
+.translation-source{white-space:pre-wrap;overflow-wrap:anywhere}
+.translation-action a{text-decoration:underline;font-size:.88rem}
+.translation-review>header{justify-content:space-between}.translation-review>header span{font-size:.8rem}
+.translation-preview-row{border-top:1px solid #dfe4e7;padding-top:.5rem}
+.translation-match{flex-wrap:nowrap;min-width:0}
+.translation-match>button:first-child,.translation-match select{min-width:0;flex:1;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.translation-match small{flex:none}
+.pdf-version-upload,.pdf-version-upload form,.pdf-version-upload label{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}.pdf-version-upload input:not([hidden]){width:6rem}.pdf-version-upload small{max-width:32rem;color:#96382c}

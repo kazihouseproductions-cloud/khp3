@@ -1,0 +1,84 @@
+# Frontend verification
+
+## Setup and commands
+
+Use the KHP-PORTAL root with Node 24. The handoff has separate root and portal dependency trees. Both were already installed for this run. On a fresh checkout with no modules, npm run setup installs both locked trees. The project has no npm typecheck script and no bundled browser test runner. No package versions, scripts or lockfiles were changed.
+
+| Command | Scope |
+| --- | --- |
+| npm run lint | Existing ESLint checks on the Portal, Studio, creative and script globs |
+| npm test | Node test runner over portal/*.test.mjs. npm run test:portal is an alias |
+| node --test portal/desk.test.mjs portal/qboard.test.mjs | Frontend unit and workflow tests with synthetic users, projects, posts and files |
+| npm run test:http | Isolated session and HTTP tests using the source build |
+| npm run test:preview | HTTP tests using the portable preview |
+| npm run test:service | Protected service smoke test with a disposable service store |
+| npm run check | Runs the five lint, test and smoke commands together. Does not run the standalone browser suite or TypeScript |
+| npm run build | Minified production browser bundles for Portal and the creative editors. PORTAL_BUILD can select an absolute output directory |
+| node portal/frontend-tests/desk.e2e.mjs | Standalone React component and end-to-end checks in headless Chrome |
+
+The browser suite needs Playwright available through Node module resolution or NODE_PATH and a browser channel installed locally. It uses createRequire so an external installation works. This run used Playwright 1.62.1 and the installed Chrome channel. PORTAL_BROWSER can select another compatible channel. The script selects a free loopback port, creates a temporary preview store and build directory below portal, launches its own server and closes it after the test. It does not accept an external service URL.
+
+## Type checking
+
+Use the TypeScript 5.9.3 CLI. For PowerShell, set $tsc to the absolute path of an existing typescript/lib/tsc.js. If the tsc command is on PATH, replace the first two tokens of each command with tsc. The first check covers the new runtime files using their @ts-check directives and declarations.
+
+```powershell
+node $tsc --noEmit --allowJs --jsx react-jsx --target ES2023 --moduleResolution bundler --module esnext --skipLibCheck portal/desk-data.mjs portal/cutroom-file.mjs portal/desk-types.d.ts portal/dashboard.jsx portal/task-sheet.jsx portal/resource-desk.jsx portal/task-import.jsx portal/desk-local.jsx portal/calendar-tools.jsx portal/message-tools.jsx portal/qboard-model.mjs portal/qboard-store.mjs portal/qboard-flow.jsx portal/qboard-exchange.mjs portal/qboard-workspace.jsx portal/task-status.mjs portal/task-symbol.jsx
+```
+
+The broader diagnostic enables checkJs across the full Portal entry point and its imports, including modules shared with the service.
+
+```powershell
+node $tsc --noEmit --allowJs --checkJs --jsx react-jsx --target ES2023 --moduleResolution bundler --module esnext --skipLibCheck portal/main.jsx
+```
+
+## Fixtures and coverage
+
+- portal/desk.test.mjs uses in-memory project and assignment fixtures with a year boundary, an incomplete checklist, version pins and an unrelated project. Assertions cover request fields, range moves, deadline policy, cycle checks, totals, zero overrides, footage parsing, scoring, exclusions, XML equations, escaped CSV, URL validation and scoped message matching.
+- portal/qboard.test.mjs adds 32 cases for project and account scoping, parent cycles, concurrent edits, undo and redo, credit splits, delegation, requested changes, visibility, role loss, ledger pricing, read-only access, routes, reactions, vote removal, backup validation, stable import keys, timed alerts, approved schedule proposals and task status precedence.
+- The file tests construct a Yjs document, encode a Cutroom envelope, update one task and read it back. They check completion flags, invalid input, unknown fields, another task, script text and the unchanged input. No user project file is needed.
+- The browser suite mounts the real React shell. It exercises project filter clearing, dialog focus return, empty results, column visibility, draft assignment, grouped capture, plan validation, task rescheduling, extensions, calendar reset, reminders and keyboard shortcuts. It reads back the preview projection to distinguish local records from persisted Portal tasks. It verifies the position of Save plan inside the dialog.
+- Browser checks also cover moving and connecting cards, reload, module filtering, image votes, score previews, workbook download, supervisor navigation, Cutroom import and download, labor undo, saved posts, an image crop and undo, drawing, upload, sending and feedback recipient selection. A second preview identity checks that the first person's board, restricted project and supervisory controls are unavailable.
+- Cross-account checks open a second tab in the same browser context, observe a new production stage, accept a handoff and review a delegated request. A proposed brief is approved by the project lead. The test verifies that Portal review and description remain unchanged. Budget access is granted and revoked while the recipient’s dialog is open.
+- The suite saves filters, reloads a draft, verifies a dismissed reminder stays off the bell and keeps the agenda item. It downloads a personal backup and restores it into a new browser profile. A task list import is staged for review, assigned and inspected for its caption and stage. A renamed Cutroom file is checked in another profile.
+- The browser resizes to 375, 768 and 1320 CSS pixels across eleven routes and checks for overflow of the main region. The browser checks all four borders of each main dashboard section at each width. It verifies status marks on task rows, the taskboard, dashboard and sheet. Intentional horizontal scrolling within the sheet and canvas is allowed. Browser exceptions fail the suite.
+- Source and preview smokes cover linked editors, media ranges, sessions, request replay, stale saves, private read state, permissions and revocation. The protected service smoke exercises the existing service separately. No live service was targeted.
+
+### Mocked API example
+
+Successful browser writes use the disposable preview. A simulated HTTP outage intercepts the Portal API, leaving the account gate intact. The browser test removes the interception and uses Retry now to verify recovery.
+
+```js
+await page.route("**/api?**", route =>
+  route.fulfill({ status: 503, body: "Offline" })
+)
+await page.goto(base + "/?as=th#/Dashboard")
+await button("Retry now").waitFor()
+await page.unroute("**/api?**")
+await click("Retry now")
+await page.locator("main .deskWeek").waitFor()
+```
+
+The suite also intercepts the second task in a grouped capture and returns HTTP 409 with the following body. The dialog retains only the unsaved row. The test then removes the mock, retries and verifies that there are two records and one tab-only parent link. For permission failures it simulates a browser denying microphone and display access, then verifies that a sketch can still be sent.
+
+```json
+{"error":"A newer version was saved. Reopen this item before saving."}
+```
+
+## Results for this handoff
+
+| Check | Observed result |
+| --- | --- |
+| Runtime | Node 24.19.0 |
+| Unit and integration tests | 107 before the first port, 118 at the start of the QBoard follow-up and 149 after it. The task symbol and dashboard check brought the total to 150 passing tests. No failures, skips or cancellations |
+| Lint and HTTP checks | Passed in npm run check, including source, preview and protected service |
+| Browser components and routes | Passed in headless Chrome using isolated fixtures. Visually checked the desktop and mobile dashboard, transfer dialog and desktop plan form. Reviewed the Week, Delivery and Supervisor borders at desktop and mobile widths along with status marks on the task list, sheet, board and calendar |
+| Production build | Passed. All 14 emitted assets matched both portal/dist and portal/prebuilt. Refreshed main.js and main.css in both locations |
+| New module type check | Passed |
+| Broad JavaScript diagnostic | 467 diagnostics before the first port. The follow-up began and ended with the same 59 diagnostics, compared by file, code and message after removing locations. The remaining errors occur in existing files, including inferred JSX props, DOM element types and shared attendance, calendar, picture and seed helpers. This diagnostic still exits with errors |
+
+The handoff directory has no Git metadata. Compare SHA-256 inventories of the handoff tree, installed dependencies, original working folder and source archive for scope verification. The original distribution checksum manifest describes the initial extraction and is not a checksum for an edited working copy. The browser build was staged separately. Do not use build:preview for a frontend-only refresh because it also regenerates service code.
+
+## Manual follow-up
+
+On a supported device, check microphone, dictation and screen-sharing permission prompts, cancellation, recording codecs and playback. Review project audience before posting media. Check native PDF display, a real spreadsheet application's recalculation and long task lists. Exercise screen readers, physical touch drag, reduced motion and alternate browsers. Rehearse conflicts with another signed-in user before enabling a shared replacement for the preview data layer. Hardware readers, live NAS deployment and full visual validation of every embedded editor are outside this run.

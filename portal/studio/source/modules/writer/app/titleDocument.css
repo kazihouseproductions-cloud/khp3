@@ -1,0 +1,7 @@
+.editable-cover-page{display:grid;grid-template-rows:minmax(13rem,1fr) auto;align-items:center;width:min(100%,816px);aspect-ratio:var(--cover-ratio);padding:14% 9% 7%;margin:0 auto;border:1px solid #d5d5d1;box-shadow:0 2px 8px #2023210e;background:#fff;color:#171717;font:400 clamp(13px,1.95cqw,17px)/1.4 "Courier Prime","Courier New",monospace}
+.editable-cover-page .cover-text{display:block;box-sizing:border-box;min-width:0;width:100%;margin:0;border:0;border-radius:2px;padding:3px;overflow:hidden;background:transparent;color:inherit;font:inherit;line-height:1.4;text-align:inherit;white-space:pre-wrap;overflow-wrap:anywhere;resize:none}
+.editable-cover-page textarea::placeholder{color:#7b7c79;opacity:1}
+.editable-cover-page textarea:focus{outline:1px solid #9ba89e;outline-offset:2px;background:#fafbf8}
+.cover-centered{text-align:center;align-self:center}.cover-centered .cover-title{font-size:1.55em;margin-bottom:1.2em;text-transform:uppercase;font-weight:600}
+.cover-centered .cover-source{margin-block:1em}.cover-foot{align-self:end;display:grid;grid-template-columns:1.5fr 1fr;gap:1em;margin-top:4em}.cover-foot>div:last-child{text-align:right}
+@container(max-width:550px){.editable-cover-page{padding:10% 6% 6%}.cover-foot{margin-top:1.75em}}

@@ -1,0 +1,45 @@
+.sft-frame-preview {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(216px, 90vw);
+  padding: 4px;
+  pointer-events: none;
+  border: 1px solid #819591;
+  border-radius: 8px;
+  background: #172421;
+  color: #fff;
+  box-shadow: 0 3px 16px #11292345;
+  font:
+    600 12px / 1.4 Inter,
+    Arial,
+    sans-serif;
+}
+.sft-frame-image {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #101615;
+}
+.sft-frame-image video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sft-frame-preview figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 3px 0;
+}
+.sft-frame-preview figcaption span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sft-frame-preview time {
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,243 @@
+.overviewGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 19px 16px;
+  align-items: start;
+}
+.overviewSlot {
+  min-width: 0;
+}
+.overviewSlot.full {
+  grid-column: 1/-1;
+}
+.overviewSlot .tiles,
+.overviewSlot .files {
+  margin-bottom: 0;
+}
+.overviewSlot .files {
+  margin-top: 0;
+}
+.overviewSlot:not(.full) .taskrow {
+  flex-wrap: wrap;
+}
+.overviewSlot:not(.full) .taskrow .date {
+  display: none;
+}
+.overviewSlot:not(.full) .tasktitle {
+  min-width: 90px;
+}
+.overviewSlot:not(.full) .tiles {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+}
+.projectControls .btn {
+  font-size: 12px;
+  padding: 0 8px;
+  min-height: 31px;
+}
+.projectControls {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.layoutControls,
+.layoutHandle,
+.layoutButtons,
+.layoutDrag,
+.swapControl {
+  display: flex;
+  align-items: center;
+}
+.layoutControls {
+  gap: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 15px 18px;
+  margin-bottom: 16px;
+  position: sticky;
+  top: 5px;
+  z-index: 4;
+  border-color: #dcd4e4;
+  box-shadow: 0 4px 12px #1b142410;
+}
+.layoutControls strong {
+  font-size: 14px;
+}
+.layoutControls small {
+  display: block;
+  margin-top: 5px;
+}
+.layoutControls select {
+  width: auto;
+  max-width: 186px;
+  min-height: 34px;
+  font-size: 13px;
+  padding: 6px 9px;
+}
+.layoutControls .btn {
+  min-height: 34px;
+  font-size: 13px;
+  padding: 0 10px;
+}
+.arranging .overviewSlot {
+  border: 1px solid #d8d2e0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+}
+.arranging .panelContent {
+  max-height: 207px;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 0%, #000 80%, transparent);
+  pointer-events: none;
+  padding: 10px 14px 18px;
+  opacity: 0.78;
+}
+.layoutHandle {
+  min-height: 42px;
+  justify-content: space-between;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  padding: 5px 9px;
+  gap: 4px;
+  flex-wrap: wrap;
+  color: var(--portal-deep);
+}
+.layoutDrag {
+  touch-action: none;
+  gap: 6px;
+  min-height: 32px;
+  cursor: grab;
+  flex: 1;
+  font-size: 12px;
+  user-select: none;
+}
+.layoutDrag:active {
+  cursor: grabbing;
+}
+.layoutButtons {
+  margin-left: auto;
+}
+.layoutButtons .btn,
+.swapControl {
+  width: 29px;
+  height: 29px;
+  min-height: 29px;
+  justify-content: center;
+}
+.swapControl {
+  position: relative;
+  overflow: hidden;
+  border-radius: 7px;
+}
+.swapControl:hover,
+.swapControl:focus-within,
+.layoutButtons .btn:hover {
+  background: var(--portal-selected);
+}
+.swapControl select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  cursor: pointer;
+  opacity: 0;
+}
+.arranging .drop {
+  outline: 2px solid var(--portal-action);
+  outline-offset: 2px;
+}
+.arranging .dragging {
+  opacity: 0.52;
+}
+.extraPanel .item span:not(.badge):not(.panelNumber) {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.extraPanel .item span small {
+  display: block;
+  margin-top: 4px;
+}
+.extraPanel .item svg {
+  color: var(--action);
+}
+.extraPanel > .between {
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.extraPanel > .between .btn {
+  font-size: 12px;
+}
+.extraPanel > div:last-child {
+  max-height: 355px;
+  overflow: auto;
+}
+.extraPanel .item:hover {
+  background: var(--soft);
+}
+.panelNumber {
+  width: 25px;
+  line-height: 25px;
+  border-radius: 7px;
+  background: var(--soft);
+  color: var(--action);
+  text-align: center;
+}
+.phaseBar {
+  display: grid;
+  grid-template-columns: minmax(80px, 26%) 1fr 28px;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 0;
+  font-size: 13px;
+}
+.phaseBar div {
+  border-radius: 6px;
+  height: 6px;
+  background: var(--soft);
+}
+.phaseBar i {
+  border-radius: 6px;
+  height: 6px;
+  background: var(--portal-purple);
+  display: block;
+}
+.phaseBar strong {
+  text-align: right;
+}
+@media (max-width: 1080px) {
+  .overviewGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dirbar:has(.projectControls) {
+    flex-wrap: wrap;
+  }
+  .projectControls {
+    margin-left: 0;
+  }
+}
+@media (max-width: 630px) {
+  .layoutControls {
+    position: static;
+    padding: 12px;
+  }
+  .layoutControls > .row {
+    gap: 5px;
+  }
+  .layoutControls .btn {
+    padding: 0 7px;
+  }
+  .layoutControls select {
+    width: 100%;
+    max-width: none;
+  }
+  .dirbar .projectControls {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .dirbar .projectControls:empty {
+    display: none;
+  }
+  .dirbar .projectControls .toggle {
+    width: auto;
+  }
+}

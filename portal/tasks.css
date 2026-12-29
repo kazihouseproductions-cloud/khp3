@@ -1,0 +1,733 @@
+.taskPage,
+.requestDetail,
+.profileHome {
+  max-width: 1250px;
+  margin-inline: auto;
+}
+.taskTop {
+  margin: -8px 0 14px;
+  gap: 12px;
+}
+.taskTop .row,
+.taskTitleBlock .row {
+  gap: 8px;
+  min-width: 0;
+}
+.taskTop .backLink,
+.requestDetail > .between .btn {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 530;
+  min-height: 34px;
+}
+.backLink span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.taskTitleBlock {
+  margin: 0 0 20px;
+}
+.taskTitleBlock h1,
+.requestDetail h1 {
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  display: block;
+  letter-spacing: -0.75px;
+  margin: 0 0 7px;
+  font-size: clamp(21px, 2.2vw, 28px);
+}
+.metaSep {
+  height: 13px;
+  border-left: 1px solid var(--line);
+  margin-inline: 3px;
+}
+.taskLayout,
+.reportLayout,
+.profileLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(287px, 30%);
+  gap: 20px;
+  align-items: start;
+}
+.profileLayout {
+  grid-template-columns: minmax(260px, 28%) minmax(0, 1fr);
+  gap: 24px;
+}
+.taskLayout .box,
+.requestDetail .box {
+  padding: 21px 23px;
+}
+.taskLayout h2,
+.reportLayout h2,
+.profileLayout h2 {
+  font-size: 16px;
+  letter-spacing: -0.35px;
+}
+.taskLayout h3 {
+  font-size: 14px;
+  letter-spacing: -0.18px;
+}
+.taskBrief .prose,
+.prose {
+  font-size: 13.5px;
+  white-space: pre-wrap;
+  margin: 5px 0 0;
+  line-height: 1.65;
+  color: #464551;
+}
+.taskMain .panel,
+.detailSection,
+.requestRow {
+  overflow-wrap: anywhere;
+}
+.inlineAction,
+.roundLink,
+.originLink,
+.quoted {
+  font-size: 12px;
+  font-weight: 520;
+  color: var(--portal-action);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 26px;
+  overflow-wrap: anywhere;
+}
+button.inlineAction:hover,
+.backLink:hover,
+.roundLink:hover,
+.originLink:hover {
+  color: var(--portal-deep);
+  text-decoration: underline;
+}
+.taskBrief > .inlineAction + .checkArea {
+  display: inline-block;
+  margin-left: 16px;
+  padding: 0;
+  border: 0;
+}
+.checkArea {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.checkHead {
+  margin-bottom: 9px;
+}
+.checkHead progress {
+  width: 60px;
+  max-width: 33%;
+  height: 5px;
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  accent-color: var(--action);
+  appearance: none;
+}
+.checkHead progress::-webkit-progress-bar {
+  background: #eeecf2;
+}
+.checkHead progress::-webkit-progress-value {
+  background: var(--portal-purple);
+  border-radius: 8px;
+}
+.lineCheck {
+  display: flex;
+  gap: 9px;
+  padding: 6px 0;
+  align-items: flex-start;
+  line-height: 1.5;
+  font-size: 13px;
+}
+.lineCheck input[type="checkbox"] {
+  margin: 2px 0 0;
+  min-height: 15px;
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.lineCheck:not(:has(:disabled)) {
+  cursor: pointer;
+}
+.lineCheck.isDone span {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.checkArea .inlineAction {
+  margin-top: 4px;
+}
+.checkArea form {
+  margin-top: 6px;
+}
+.checkArea form input {
+  flex: 1;
+}
+.taskLayout .taskTalk {
+  padding-top: 0;
+}
+.taskTalk .tabs,
+.inboxTabs,
+.accountSettings > .tabs {
+  border-bottom: 1px solid var(--line);
+}
+.taskTalk .tabs button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 50px;
+}
+.taskTalk .tabs .active em {
+  color: var(--action);
+  background: var(--portal-selected);
+}
+.commentInfo {
+  padding: 12px 0 0;
+  min-height: 24px;
+  gap: 8px;
+}
+.commentInfo small,
+.commentInfo .inlineAction {
+  font-size: 11.5px;
+  min-height: 20px;
+}
+.commentList {
+  max-height: clamp(240px, 46vh, 650px);
+  overflow: auto;
+  scroll-padding: 16px;
+  padding: 0 4px;
+  margin: 0 -4px;
+}
+.taskComment > div {
+  flex: 1;
+  min-width: 0;
+}
+.taskComment.highlighted {
+  background: #f5f3f8;
+  box-shadow: 0 0 0 5px #f5f3f8;
+}
+.taskComment .byline {
+  gap: 7px;
+}
+.byline small {
+  font-size: 11.5px;
+}
+.byline .fromProject {
+  font-size: 10.5px;
+  background: #f4f4f6;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.taskTalk .taskComment .nested {
+  margin-top: 10px;
+  border-left-color: #dfdbe6;
+}
+.taskTalk .writeBox {
+  margin-top: 13px;
+  border-color: #d9d6df;
+}
+.taskTalk .writeBox:focus-within {
+  border-color: var(--portal-ring);
+  box-shadow: 0 0 0 3px var(--portal-soft);
+}
+.taskTalk .writeBox .sendMsg {
+  min-width: 36px;
+  min-height: 32px;
+}
+.taskTalk .writeBox textarea {
+  min-height: 51px;
+}
+.taskTalk .post {
+  padding: 15px 0 11px;
+}
+.taskTalk .post p {
+  font-size: 13px;
+  line-height: 1.65;
+}
+.originLink {
+  background: var(--portal-soft);
+  padding: 3px 7px;
+  border-radius: 5px;
+  margin: 7px 0 1px;
+  font-weight: 580;
+}
+.quoted {
+  font-weight: 420;
+  font-size: 11px;
+  line-height: 1.45;
+  max-height: 3.1em;
+  overflow: hidden;
+  border-left: 2px solid var(--portal-ring);
+  padding-left: 7px;
+  margin: 4px 0;
+}
+.noMentions {
+  padding: 6px 8px;
+  color: var(--muted);
+}
+.detailSection {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 13px;
+}
+.detailSection h2 {
+  font-size: 15px;
+}
+.metaList {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(83px, 37%) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 11px;
+  font-size: 12.5px;
+}
+.metaList dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.metaList dt svg {
+  width: 15px;
+  height: 15px;
+}
+.metaList dd {
+  margin: 0;
+  min-height: 22px;
+  font-weight: 515;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.metaList select {
+  font-size: 12px;
+  min-height: 30px;
+  padding: 5px 6px;
+  color: var(--portal-action);
+  font-weight: 550;
+  background: var(--portal-soft);
+  border-color: #e7e3ee;
+}
+.detailSection .roundLink {
+  margin: -7px 0 -4px;
+}
+.pinFile {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fbfafc;
+  font-size: 12px;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+  width: 100%;
+}
+.pinFile:hover {
+  background: var(--portal-soft);
+  border-color: var(--portal-ring);
+}
+.pinFile span {
+  flex: 1;
+  min-width: 0;
+}
+.pinFile small {
+  font-size: 11px;
+  margin-top: 2px;
+}
+.pinFile > svg:last-child {
+  color: var(--muted);
+}
+.extensionNote,
+.assignedTo,
+.decisionText,
+.blockedStrip {
+  padding: 11px 13px;
+  border-radius: 9px;
+  background: var(--portal-soft);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.assignedTo,
+.historyEvent {
+  font-size: 13px;
+}
+.extensionNote,
+.blockedStrip {
+  background: #fbf5eb;
+  color: #835823;
+}
+.extensionNote .btn {
+  margin-top: 8px;
+}
+.decisionText .prose {
+  font-size: 12px;
+  margin-top: 4px;
+}
+.blockedStrip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 16px;
+}
+.reviewLog,
+.logTitle,
+.resourceList {
+  padding-top: 16px;
+}
+.round {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 13px;
+}
+.historyEvent {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+.historyEvent > span {
+  flex: 1;
+}
+.taskShortcuts {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  padding: 0 4px;
+}
+.taskShortcuts .inlineAction {
+  color: var(--muted);
+}
+.taskSignals,
+.taskSignals span,
+.taskSignals button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 540;
+  line-height: 1.6;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.taskSignals {
+  gap: 6px;
+}
+.taskSignals .hasUnread,
+.taskSignals button:hover {
+  color: var(--portal-action);
+}
+.taskSignals button {
+  padding: 2px 5px;
+  border-radius: 5px;
+  flex-wrap: nowrap;
+}
+.taskSignals button:hover,
+.taskSignals .hasUnread {
+  background: var(--portal-soft);
+}
+.taskSignals i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--portal-rose);
+}
+.taskSignals .signalTime {
+  color: #8a5c12;
+}
+.taskSignals .signalReview {
+  color: var(--portal-action);
+}
+.kanban .taskSignals {
+  display: flex;
+  margin-top: 5px;
+}
+.taskrow {
+  container-type: inline-size;
+}
+.taskrow .tasktitle {
+  min-width: 0;
+}
+@container (max-width:530px) {
+  .taskrow .taskSignals .signalReview,
+  .taskrow .taskSignals .signalTime {
+    display: none;
+  }
+  .taskrow .taskSignals:not(:has(button)) {
+    display: none;
+  }
+}
+@container (max-width:355px) {
+  .taskrow .date {
+    display: none;
+  }
+  .taskrow .badge {
+    max-width: 75px;
+  }
+}
+.reportLayout {
+  grid-template-columns: minmax(0, 1fr) minmax(286px, 31%);
+}
+.reportLayout .item {
+  gap: 12px;
+}
+.reportLayout .requestRow {
+  flex-wrap: nowrap;
+}
+.requestRow > span:first-of-type {
+  min-width: 0;
+  flex: 1;
+}
+.requestRow strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+.reportLayout .filterBar input {
+  max-width: 32%;
+}
+.requestDetail > .between {
+  margin: 0 0 15px;
+}
+.requestDetail > .heading {
+  margin-bottom: 18px;
+}
+.requestDetail .heading > div:first-child {
+  min-width: 0;
+}
+.requestDetail .heading p {
+  margin: 0;
+}
+.profileLayout .userTitle {
+  margin-bottom: 10px;
+  gap: 12px;
+}
+.profileLayout h3:not(:first-child) {
+  margin-top: 18px;
+}
+.profileLayout .item {
+  flex-wrap: nowrap;
+}
+.profileLayout .accountSettings .item {
+  flex-wrap: wrap;
+}
+.accountSettings .tabs {
+  flex: none;
+}
+.toast {
+  pointer-events: none;
+}
+.taskJumps {
+  display: none;
+}
+.tasktitle > .freshTask {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 6px 2px 0;
+  border-radius: 50%;
+  background: #886589;
+}
+.taskEditChecks .row label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.taskEditChecks .row .btn {
+  color: var(--muted);
+}
+.navitem .navPing {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: #a27688;
+  border-radius: 50%;
+  margin-left: auto;
+}
+nav .navitem .navPing {
+  position: absolute;
+  top: 5px;
+  left: calc(50% + 10px);
+}
+.navitem.selected .navPing {
+  background: #855e77;
+}
+.accountGate {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  background: #f7f6f9;
+  padding: 18px;
+}
+.accountGate .panel {
+  width: min(380px, 100%);
+  padding: 30px;
+  gap: 20px;
+}
+.accountGate .panel > .row {
+  font-size: 15px;
+  letter-spacing: -0.35px;
+}
+.accountGate .panel input,
+.accountGate select,
+.accountGate button {
+  min-height: 41px;
+}
+.secret {
+  position: relative;
+  display: flex;
+}
+.secret input {
+  flex: 1;
+  padding-right: 40px;
+}
+.secret button {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+}
+@media (min-width: 981px) {
+  .accountSettings .tabs {
+    margin-top: -7px;
+  }
+}
+@media (max-width: 1080px) {
+  .taskLayout .box,
+  .requestDetail .box {
+    padding: 16px;
+  }
+  .taskLayout .taskTalk {
+    padding-top: 0;
+  }
+  .taskLayout,
+  .profileLayout,
+  .reportLayout {
+    gap: 14px;
+  }
+}
+@media (max-width: 960px) and (min-width: 851px), (max-width: 710px) {
+  .taskLayout,
+  .reportLayout,
+  .profileLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .taskPage .taskLayout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .taskPage .taskSide,
+  .taskPage .taskMain {
+    display: contents;
+  }
+  .taskPage .taskTalk {
+    order: 2;
+  }
+  .taskPage .taskJumps {
+    display: flex;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .taskJumps button {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: 5px;
+    font-size: 12px;
+    min-height: 30px;
+    padding: 5px 8px;
+    color: var(--action);
+    background: var(--portal-soft);
+  }
+  .taskJumps .dot {
+    height: 6px;
+    width: 6px;
+  }
+  .taskPage .taskShortcuts {
+    order: 3;
+  }
+  .taskPage .taskBrief {
+    order: 0;
+  }
+  .taskPage .detailSection {
+    order: 1;
+  }
+  .taskPage .metaList {
+    grid-template-columns: 95px 1fr;
+    row-gap: 7px;
+  }
+  .requestDetail .reportLayout > section {
+    grid-row: 1;
+  }
+  .profileLayout > .stack:first-child {
+    display: contents;
+  }
+  .profileLayout > .stack:first-child > section + section {
+    order: 3;
+  }
+  .taskPage .taskTop {
+    margin: 0 0 12px;
+    gap: 2px;
+  }
+  .taskTop .backLink {
+    font-size: 12px;
+    min-width: 0;
+    flex: 1;
+  }
+  .taskTop .row {
+    gap: 3px;
+  }
+  .taskTop .btn {
+    padding: 0 7px;
+  }
+  .taskTalk .tabs,
+  .inboxTabs {
+    gap: 15px;
+  }
+  .taskTalk .tabs button,
+  .inboxTabs button {
+    font-size: 12px;
+  }
+  .inboxTabs {
+    overflow-x: auto;
+  }
+  .profileLayout .toggle {
+    white-space: normal;
+  }
+  .filterBar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .filterBar input:not([type="checkbox"]) {
+    max-width: 100%;
+    grid-column: span 2;
+  }
+  .requestRow .badge {
+    max-width: 80px;
+  }
+  .requestRow > svg:last-child {
+    display: none;
+  }
+  .taskPage .taskTitleBlock {
+    margin-bottom: 13px;
+  }
+}
+@media (max-width: 375px) {
+  .taskTop .btn svg:not(.square svg) {
+    display: none;
+  }
+  .taskTalk .tabs {
+    gap: 9px;
+  }
+  .taskTalk .tabs button {
+    font-size: 11px;
+  }
+}

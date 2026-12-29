@@ -1,0 +1,36 @@
+.sf-comparison .sf-comparison-toolbar.sf-comparison-minimal {
+  left: auto;
+  right: 10px;
+  top: 9px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  overflow: visible;
+}
+.sf-comparison .sf-comparison-minimal .sf-comparison-close {
+  min-height: 28px;
+  padding: 4px 7px;
+  border: 1px solid #adc2d040;
+  border-radius: 5px;
+  color: #d5dfe6;
+  background: #14202bc9;
+  font-size: 11px;
+  font-weight: 500;
+}
+.sf-comparison .sf-compare-surface.mode-stack {
+  padding: 38px 12px 10px;
+  gap: 4px;
+}
+.sf-comparison .mode-stack > .sf-compare-pane {
+  min-height: 140px;
+  opacity: 1;
+}
+.sf-comparison .sf-compare-label {
+  pointer-events: none;
+}
+.sf-comparison .sf-compare-surface.mode-pip > .sf-compare-a {
+  bottom: 10px;
+  right: 10px;
+}

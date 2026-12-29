@@ -1,0 +1,205 @@
+.sf-shot-sheet {
+  min-width: 0;
+}
+.sf-shot-sheet-toolbar,
+.sf-shot-column-form,
+.sf-shot-notes-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 10px;
+}
+.sf-shot-sheet-toolbar button,
+.sf-shot-column-form button,
+.sf-shot-notes-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 4px 7px;
+}
+.sf-shot-sheet .sf-shot-table-scroll,
+.sf-shot-list-dialog .sf-shot-table-scroll {
+  width: 100%;
+  overflow: auto;
+  min-height: 0;
+}
+.sf-shot-sheet table,
+.sf-shot-list-dialog table {
+  table-layout: auto;
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+}
+.sf-shot-sheet th,
+.sf-shot-list-dialog th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #eaf0f4;
+  color: #405463;
+}
+.sf-shot-sheet td,
+.sf-shot-list-dialog td {
+  vertical-align: middle;
+}
+.sf-shot-sheet td select,
+.sf-shot-list-dialog td select {
+  max-width: 200px;
+  min-width: 110px;
+  background: transparent;
+  border: 0;
+  padding: 5px 22px 5px 4px;
+  font: inherit;
+}
+.sf-shot-sheet td select:hover,
+.sf-shot-list-dialog td select:hover {
+  background: #e9f0f5;
+}
+.sf-shot-code-cell {
+  white-space: nowrap;
+}
+.sf-shot-code-cell button:first-child {
+  padding: 4px 2px;
+  vertical-align: middle;
+}
+.sf-shot-code-cell button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sf-shot-cell-input {
+  min-width: 155px;
+  width: 100%;
+  background: transparent;
+  border: 1px solid transparent;
+  color: inherit;
+  padding: 5px;
+  font: inherit;
+}
+.sf-shot-cell-input:hover,
+.sf-shot-cell-input:focus {
+  border-color: #b6c8d4;
+  background: #f1f6f9;
+  outline: none;
+}
+.sf-shot-notes-row > td {
+  background: #f5f8fa;
+  padding: 0 10px 10px 24px;
+  white-space: normal;
+}
+.sf-shot-notes-head {
+  padding-left: 0;
+}
+.sf-shot-notes-head select {
+  width: auto;
+}
+.sf-shot-note-list {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0;
+  padding-left: 18px;
+  max-width: min(900px, 80vw);
+}
+.sf-shot-note-link {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  padding: 4px 8px;
+  border-radius: 5px;
+  width: 100%;
+  white-space: normal;
+}
+.sf-shot-note-link > span {
+  color: #344d5d;
+  font-size: 14px;
+}
+.sf-shot-note-link small {
+  color: #6e8291;
+  font-size: 12px;
+}
+.sf-shot-note-link:hover {
+  background: #e7eff4;
+}
+.sf-shot-access {
+  padding: 12px;
+  background: #eef4f7;
+  border-radius: 6px;
+  margin: 0 10px 8px;
+}
+.sf-shot-access p {
+  font-size: 12px;
+  margin: 5px 0 10px;
+  max-width: 600px;
+}
+.sf-shot-access label,
+.sf-shot-upload-access label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 5px 14px 5px 0;
+  font-size: 13px;
+}
+.sf-shot-upload-access {
+  margin-top: 8px;
+  color: #6e8291;
+}
+.sf-shot-upload-access summary {
+  cursor: pointer;
+  font-size: 12px;
+}
+.sf-shot-list-dialog {
+  width: 98vw !important;
+  max-width: 98vw !important;
+  height: 92vh;
+  max-height: 96vh;
+  padding: 12px;
+}
+.sf-shot-list-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.sf-shot-list-dialog > .sf-shot-table-scroll {
+  flex: 1;
+}
+.sf-shot-list-dialog > header {
+  flex-shrink: 0;
+}
+.sf-shot-workflow-controls {
+  padding: 12px 0;
+  border-bottom: 1px solid #dce5ed;
+}
+.sf-shot-workflow-controls h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sf-shot-workflow-controls > label {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin: 7px 0;
+}
+.sf-shot-workflow-controls select {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 24px 5px 7px;
+  border: 1px solid #dce5ed;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.sf-shot-workflow-controls small {
+  display: block;
+  font-size: 12px;
+  margin-top: 8px;
+  color: #718494;
+  line-height: 1.4;
+}
+
+.sf-shot-list .sf-shot-list-dialog .sf-shot-table-scroll { max-height: none; }

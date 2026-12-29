@@ -1,0 +1,604 @@
+.directory {
+  container-type: inline-size;
+}
+.dirrow {
+  grid-template-columns:
+    minmax(215px, 2fr) minmax(108px, 0.9fr) minmax(206px, 1.35fr)
+    minmax(120px, 1fr) minmax(80px, 0.8fr) minmax(74px, 0.75fr) 70px;
+  gap: 12px;
+}
+.dirrow .memberhead,
+.dirrow .faces {
+  display: flex;
+}
+.namecell {
+  --step: 18px;
+  position: relative;
+  padding-left: calc(min(var(--level), 6) * var(--step));
+}
+.branchGuide {
+  position: absolute;
+  top: 50%;
+  left: calc((min(var(--level), 6) - 1) * var(--step) + 10px);
+  width: calc(var(--step) - 4px);
+  height: 28px;
+  transform: translateY(-100%);
+  border-bottom: 1px solid #dfdce4;
+  border-left: 1px solid #dfdce4;
+  border-bottom-left-radius: 5px;
+  pointer-events: none;
+}
+.namecell .expander:disabled {
+  cursor: default;
+}
+.namecell .dirname {
+  min-width: 0;
+}
+.namecell .dirname > span {
+  min-width: 0;
+}
+.namecell .dirname small {
+  font-weight: 430;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.dirhead .nameHeading {
+  gap: 6px;
+  min-width: 0;
+}
+.dirhead .nameHeading button {
+  padding: 0;
+}
+.foldAll {
+  width: 20px;
+  height: 24px;
+  flex-shrink: 0;
+  justify-content: center;
+  border-radius: 4px;
+}
+.foldAll:hover {
+  background: var(--portal-soft);
+}
+.projectPages {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 480;
+}
+.projectPages button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 6px;
+  position: relative;
+}
+.projectPages button:hover {
+  color: var(--action);
+  background: var(--portal-soft);
+}
+.projectPages b,
+.projectTabs b {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  line-height: 1;
+  font-size: 10px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 9px;
+  color: #fff;
+  background: #806782;
+  font-weight: 600;
+}
+.projectTabs b {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+.projectPages button.pageAlert {
+  color: #67536f;
+  font-weight: 620;
+}
+.projectPages button.pageAlert > svg {
+  display: none;
+}
+.projectPages b.seen,
+.projectTabs b.seen,
+.pageNotice.seen {
+  background: #eeecf1;
+  color: #676174;
+}
+.pageNotice {
+  min-width: 0;
+  max-width: 100%;
+  gap: 4px;
+}
+.pageNotice span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pageNotice.inChild {
+  color: #645776;
+  background: #f0eef4;
+}
+.item.alert small.alertPath {
+  color: #73657c;
+  line-height: 1.5;
+  margin-bottom: 3px;
+}
+.item.alert > span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.childProject {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  padding: 12px;
+  gap: 8px;
+  justify-content: space-between;
+}
+.childProject .projectPages {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  flex-wrap: wrap;
+  justify-content: space-around;
+}
+.childProject .quiet,
+.childProject .dirname svg:last-child {
+  display: none;
+}
+.childProject .dirname small {
+  font-weight: 450;
+}
+.childProject .between {
+  flex-wrap: wrap;
+}
+.tiles:has(.childProject) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+}
+.tiles .childProject .projectPages svg {
+  margin: 0;
+  color: inherit;
+}
+.tiles .childProject .projectPages button:not(.pageAlert) svg {
+  display: block;
+}
+.cards:not(.recent .cards) .projectCard:has(.projectPages) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0 12px 10px;
+  gap: 4px;
+}
+.cards:not(.recent .cards) .projectCard:has(.projectPages) .projectLink {
+  grid-column: 1;
+  grid-row: 1;
+  padding: 14px 0 6px;
+}
+.cards:not(.recent .cards) .projectCard .star {
+  grid-column: 2;
+  grid-row: 1;
+}
+.cards:not(.recent .cards) .projectCard .pageNotice {
+  grid-column: 1/-1;
+  grid-row: 2;
+  margin: 0 0 3px 4px;
+}
+.cards:not(.recent .cards) .projectPages {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  flex-wrap: wrap;
+  justify-content: space-around;
+}
+.recent .projectCard {
+  container-type: inline-size;
+}
+.recent .projectLink strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.recent .projectCard .pageNotice {
+  max-width: min(52%, 150px);
+}
+@media (min-width: 721px) and (max-width: 1000px) {
+  .recent .projectCard .pageNotice {
+    max-width: calc(100% - 12px);
+  }
+}
+.dirrow .projectPages button[data-page="Creative"] span {
+  display: none;
+}
+.dirrow .projectPages button[data-page="Creative"] svg {
+  display: block;
+}
+.dirrow .projectPages {
+  gap: 1px;
+}
+@container (min-width:1111px) {
+  .dirrow {
+    grid-template-columns:
+      minmax(210px, 2fr) minmax(106px, 0.9fr) minmax(244px, 1.45fr)
+      minmax(116px, 1fr) minmax(80px, 0.8fr) minmax(74px, 0.75fr) 70px;
+  }
+  .dirrow .projectPages button {
+    padding-inline: 5px;
+  }
+}
+.modhead .allNotifications {
+  margin-left: auto;
+  gap: 3px;
+  color: var(--portal-action);
+  font-size: 12px;
+  padding-inline: 5px;
+}
+.alertTools {
+  margin-bottom: 8px;
+}
+.alertTools strong {
+  overflow-wrap: anywhere;
+}
+.item.alert {
+  flex-wrap: nowrap;
+  text-align: left;
+}
+.item.alert .noticeText {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.5;
+  margin-left: 0;
+}
+.item.alert .noticeText > small {
+  display: block;
+  margin-top: 3px;
+}
+.item.alert .noticeText > .alertPath {
+  margin-top: 0;
+}
+.inbox {
+  max-width: 1090px;
+  margin: 0 auto;
+  container-type: inline-size;
+}
+.inbox .heading {
+  margin-bottom: 16px;
+}
+.inboxBar,
+.inboxFilters,
+.inboxFilters label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.inboxBar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 24px;
+}
+.inbox .tabs button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.inbox .tabs em {
+  font-size: 11px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  font-style: normal;
+  font-weight: 550;
+  background: #f1f1f4;
+  color: var(--muted);
+}
+.inbox .tabs .active em {
+  background: var(--portal-selected);
+  color: var(--portal-deep);
+}
+.inboxFilters label {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 10px;
+  color: var(--muted);
+  background: white;
+  min-width: 0;
+  flex: 1;
+}
+.inboxFilters label:focus-within {
+  border-color: var(--portal-ring);
+}
+.inboxFilters input {
+  border: 0;
+  box-shadow: none;
+  outline: 0;
+  padding: 0;
+  background: none;
+  font-size: 13px;
+  min-height: 34px;
+  min-width: 0;
+}
+.inboxFilters select {
+  width: auto;
+  min-height: 36px;
+  font-size: 13px;
+}
+.inboxGroup {
+  margin-block: 24px;
+}
+.inboxGroup h2 {
+  font-size: 14px;
+  margin: 0 0 10px;
+}
+.inboxGroup .panel {
+  overflow: hidden;
+}
+.inbox .alert.inboxItem {
+  gap: 14px;
+  padding: 15px 18px;
+}
+.inbox .alert.inboxItem.isUnread {
+  background: #faf9fc;
+}
+.inbox .alert.inboxItem:hover {
+  background: var(--portal-soft);
+}
+.inbox .alert.inboxItem:focus-visible {
+  outline: 2px solid var(--portal-ring);
+  outline-offset: -3px;
+}
+.inbox .alert.inboxItem .dot {
+  background: var(--portal-rose);
+}
+.inbox .inboxArrow {
+  color: #93919d;
+}
+.inboxEmpty {
+  text-align: center;
+  padding-bottom: 20px;
+}
+.inboxEmpty .btn {
+  margin: 0 auto;
+}
+@container (max-width:720px) {
+  .inboxBar {
+    gap: 4px;
+  }
+  .inboxFilters {
+    order: -1;
+    width: 100%;
+    gap: 7px;
+  }
+  .inbox .tabs {
+    gap: 15px;
+  }
+  .inbox .tabs button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .inbox .alert.inboxItem {
+    gap: 10px;
+    padding: 13px;
+  }
+  .inbox .alert.inboxItem .inboxArrow {
+    display: none;
+  }
+}
+@container (max-width:375px) {
+  .inbox .heading h1 {
+    font-size: 21px;
+  }
+  .inbox .heading .btn {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .inbox .tabs {
+    gap: 12px;
+  }
+  .inbox .tabs button {
+    font-size: 11.5px;
+  }
+  .inboxFilters input,
+  .inboxFilters select {
+    font-size: 12px;
+  }
+}
+@media (max-width: 440px) {
+  .modhead:has(.allNotifications) {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+  .modhead .allNotifications {
+    font-size: 11.5px;
+  }
+  .modhead:has(.allNotifications) h2 {
+    font-size: 16px;
+  }
+  .modhead:has(.allNotifications) .square {
+    margin-left: auto;
+  }
+  .modhead .allNotifications {
+    margin-left: 0;
+  }
+  .alertTools .btn {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 370px) {
+  .modhead .allNotifications {
+    order: 3;
+    width: 100%;
+    justify-content: flex-start;
+    padding-left: 0;
+  }
+}
+.item.alert .dot {
+  background: var(--portal-rose);
+}
+@container (max-width:1110px) {
+  .dirrow {
+    grid-template-columns: minmax(180px, 1fr) 93px 202px 108px 74px 78px 62px;
+    gap: 9px;
+    padding: 0 12px;
+  }
+  .dirrow .end {
+    gap: 0;
+  }
+  .dirrow .projectPages button {
+    padding: 7px 4px;
+    font-size: 11.5px;
+  }
+  .dirrow .projectPages button svg {
+    display: none;
+  }
+}
+@container (min-width:764px) and (max-width:835px) {
+  .dirrow .projectPages button span {
+    display: none;
+  }
+  .dirrow .projectPages button {
+    min-width: 38px;
+    min-height: 32px;
+    justify-content: center;
+    padding-inline: 4px;
+  }
+  .dirrow .projectPages button svg {
+    display: block;
+  }
+  .dirrow .projectPages button.pageAlert {
+    background: var(--portal-soft);
+  }
+  .dirrow .projectPages b {
+    font-size: 10px;
+    min-width: 14px;
+    height: 14px;
+  }
+}
+@container (max-width:905px) {
+  .dirrow .memberhead,
+  .dirrow .faces {
+    display: none;
+  }
+  .dirrow {
+    grid-template-columns: minmax(0, 1fr) 86px 202px 110px 73px 59px;
+    gap: 7px;
+  }
+  .dirrow .end {
+    gap: 0;
+  }
+  .dirrow .progress > div {
+    width: 42%;
+  }
+}
+@container (min-width:764px) and (max-width:835px) {
+  .dirrow {
+    grid-template-columns: minmax(0, 1fr) 84px 142px 107px 73px 59px;
+  }
+}
+@container (max-width:763px) {
+  .dirrow .updated,
+  .dirrow .progress,
+  .dirrow.dirhead > span:nth-child(2) {
+    display: none;
+  }
+  .dirrow {
+    grid-template-columns: minmax(0, 1fr) 202px 100px 58px;
+    padding: 0 8px;
+    gap: 5px;
+  }
+  .namecell {
+    --step: 13px;
+  }
+  .dirrow .indicator {
+    font-size: 10.5px;
+    padding: 5px 6px;
+  }
+}
+@container (max-width:560px) {
+  .dirrow {
+    grid-template-columns: minmax(0, 1fr) minmax(70px, 27%) 56px;
+    gap: 3px;
+  }
+  .dirrow:not(.dirhead) {
+    padding-block: 9px 6px;
+    row-gap: 4px;
+  }
+  .dirrow.dirhead {
+    min-height: 40px;
+  }
+  .dirhead .pagesHeading {
+    display: none;
+  }
+  .namecell {
+    --step: 12px;
+    gap: 3px;
+    padding-left: calc(min(var(--level), 4) * var(--step));
+  }
+  .branchGuide {
+    left: calc((min(var(--level), 4) - 1) * var(--step) + 6px);
+    height: 25px;
+  }
+  .namecell .dirname {
+    gap: 5px;
+  }
+  .namecell .dirname svg {
+    width: 17px;
+  }
+  .dirrow .foldAll,
+  .dirrow .expander {
+    width: 14px;
+  }
+  .dirrow .projectPages {
+    grid-row: 2;
+    grid-column: 1/-1;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-left: 17px;
+  }
+  .dirrow .projectPages button span {
+    display: inline;
+  }
+  .dirrow .projectPages button {
+    min-height: 29px;
+    padding: 4px 6px;
+    font-size: 11.5px;
+  }
+  .dirrow .projectPages button:not(.pageAlert) svg {
+    display: block;
+  }
+  .dirrow .projectPages button.pageAlert svg {
+    display: none;
+  }
+  .dirrow .pageNotice {
+    padding: 5px;
+    gap: 3px;
+    font-size: 10.5px;
+  }
+  .dirrow .end .btn {
+    width: 27px;
+  }
+}
+@media (max-width: 720px) {
+  .projectTabs {
+    width: 100%;
+    gap: 16px;
+  }
+  .projectTabs button {
+    font-size: 12.5px;
+  }
+  .projectTabs b {
+    margin-left: 4px;
+  }
+}
+@media (max-width: 375px) {
+  .projectTabs {
+    gap: 9px;
+  }
+  .projectTabs button {
+    font-size: 12px;
+  }
+}

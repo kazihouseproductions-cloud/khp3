@@ -1,0 +1,14 @@
+{
+ "name": "khp-portal-local",
+ "type": "module",
+ "private": true,
+ "dependencies": {
+  "@microsoft/signalr": "11.0.0",
+  "@tailwindcss/cli": "4.3.5",
+  "fflate": "0.8.4",
+  "linkedom": "0.18.15",
+  "mediabunny": "1.66.7",
+  "tailwindcss": "4.3.5",
+  "yjs": "13.6.33"
+ }
+}

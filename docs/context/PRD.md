@@ -1,0 +1,49 @@
+# Portal workspace and production tools
+
+## Goal
+
+A studio member should be able to plan a week, find references, give feedback and return to the original assignment without opening a second workspace. The Portal project tree, session, permissions and existing records remain authoritative. The product baseline is the 4.2 handoff. The comparison is QBoard NAS 70.1.
+
+## People and outcomes
+
+| Persona | User story | Observable acceptance criteria |
+| --- | --- | --- |
+| Artist | I need to know what to work on today. | Dashboard opens on the current Dhaka week. A date reveals overlapping assignments, absences and shift times where available. Selecting a task opens its existing record. Back restores the working view. |
+| Coordinator | I need to schedule and distribute work without losing project context. | My tasks → Sheet supports search, sort, scope, person, project, phase and column controls. Reset clears filters. Quick capture creates one assignment per nonblank line or saves unassigned drafts for the author and eligible project leads. The first title can group a batch. Existing tasks retain their owner rules, file version and checks. |
+| Lead | I need to review work, hand it off and understand output. | Supervisor shows accessible queues. A lead can jump to the real review, request changes, inspect labor and compare available delivery history. Score previews never change the source summary. |
+| Freelancer | I need to contribute to my assigned work without seeing another production. | Resource options, people, boards, task selectors and calendar data only use the signed-in projection. An inaccessible reference is unavailable. Switching identity must not reveal another user's personal board. |
+| Writer or editor | I need my timeline, screenplay and conversation tasks to stay connected. | The module browser opens existing editor routes. Cutroom import shows eligible rows and destination. Export creates a new file with selected Portal updates and preserves unrelated content. |
+| Reviewer | I want to mark an image and give a clear response. | Compare accepts two versions. Comments use the chosen version. A drawing, cropped capture or voice recording requires a separate attach and send action. Cancel leaves the conversation unchanged. |
+| Administrator | I need reliable access and financial boundaries. | Admin and Accounts retain their existing checks. A QBoard budget grant reveals summary totals only. Only managers can see labor controls, rates and receipts. Portal permissions remain independent. |
+
+## Workflow requirements
+
+1. Keep Projects as the default landing page. Maintain existing deep links, browser history, notification targets and editor return links.
+2. Show progress on first load and active saves. Preserve the last usable view during a polling failure. Expose a retry action. Explain empty results and let the user change a filter.
+3. Allow calendar moves by drag or keyboard. Preview the dates before writing. Never silently extend a deadline. Retain pending decisions and the requirement for an extension reason.
+4. Keep private boards, plans and preview decisions separate from shared records. Persist QBoard records across reload and sign-out. Filter records by identity and current project access on every render. Keep bookmarks and boards personal. Provide conflict feedback when two tabs edit the same record.
+5. Make document names, work phases, dates and assigned people easy to scan. Prefer production images and recorded output over decoration. Keep controls usable by keyboard and contain horizontal scrolling inside large sheets and canvases.
+6. Preserve review history and domain checks. Changes that need a new record type must remain local or use an explicit, supported communication action. A lead may delegate a QBoard final decision to another project member. A separate Portal delivery still requires Portal approval.
+
+## QBoard acceptance scenarios
+
+| Scenario | Expected result |
+| --- | --- |
+| Resume work | Save a column order, filters, board layout and reminder. Reopen the browser on the same origin. The same account can resume work. Dismissing a reminder leaves its agenda entry intact. |
+| Share a project in preview | A member can give another project participant a handoff. The recipient can accept or decline. Acceptance can change the stage owner without replacing the Portal owner. The recipient sees the work on their list. Earlier credits retain the people who did the work. |
+| Decide a request | Request an edited description, another participant or a new stage. A lead can approve it or return it with a note. Approval updates the QBoard plan in the same transaction as the decision. Stale proposals fail. A project lead can nominate a final reviewer. The recipient sees the decision in the task history. |
+| Move a range | A coordinator can move the start and deadline together. A requested extension keeps the current dates pending approval. A second write applies the proposed start only when the matching request is approved and the original start is unchanged. |
+| Track work | Filter by contributor, record output, inspect monthly credit and check per-stage totals. Adjust an eligible delivery or exclude an attempt with a reason. The original Portal record stays available for comparison. |
+| Coordinate feedback | Save or watch a thread, set a cross-project match, react to a message or vote on a version. Project routes require both projects to be accessible. One member contributes at most one reaction per message and one vote per version. |
+| Cost a production | A manager can price new labor, see missing rates, compare posted and pending figures with a budget and grant or revoke access to totals. Changing a rate preserves costs already priced. |
+| Recover work | Download personal data or a project plan. Inspect the receiving project, proposed additions and skips before import. Refuse another user’s personal file. Stage unmatched titles as drafts. A local undo must leave other users’ edits and Portal writes alone. |
+
+The pilot assumes a trusted browser and sample identities. Use the same browser profile and origin for the multi-account preview. A protected login has its own workspace, so sending a local request there cannot deliver it to a colleague on a separate account. No protected collaboration rollout is implied.
+
+## Delivery boundaries
+
+No API, database, identity, collector, deployment, schema migration or service changes. No production data import, real payroll, authorization delegation, automatic message forwarding, external speech service setup or new notifications infrastructure. The user can invoke browser dictation where supported. No microphone or display capture begins on page load.
+
+## Release checks
+
+Run the commands in [Testing](TESTING.md), inspect the matrix in [Features](FEATURES.md) and review the [proposed contracts](BACKEND_ARCHITECTURE.md) before considering shared persistence for any local feature. A local browser pass does not validate a NAS rollout, production roster, device permissions or codec support across platforms.

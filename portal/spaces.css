@@ -1,0 +1,619 @@
+.spNav {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.spNav .tabs,
+.spBar .tabs,
+.spStack .tabs {
+  gap: 17px;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.spStack .tabs button {
+  padding: 8px 1px;
+  font-size: 13px;
+}
+.spStack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 14px;
+}
+.spStack .spStack {
+  gap: 10px;
+}
+.spBar,
+.spLine,
+.spFields,
+.spCheck,
+.spIcon,
+.spMeter,
+.spSearch,
+.spNode,
+.spFold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.spBar {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.spStack .between,
+.spForm .between {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.spBar .btn,
+.spStack .btn,
+.spForm .btn {
+  font-size: 12.5px;
+  min-height: 32px;
+}
+.spBar > select,
+.spBar > input {
+  width: auto;
+  max-width: min(100%, 230px);
+  font-size: 13px;
+  min-height: 33px;
+}
+.spSearch {
+  position: relative;
+  min-width: 110px;
+  max-width: 260px;
+  flex: 1 1 136px;
+  color: var(--muted);
+}
+.spSearch svg {
+  position: absolute;
+  left: 10px;
+  pointer-events: none;
+}
+.spSearch input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 9px 8px 32px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.spPlanCount {
+  font-size: 12px;
+  white-space: nowrap;
+  font-weight: 560;
+  color: var(--action);
+}
+.spRoot {
+  font-size: 16px;
+  font-weight: 650;
+}
+.spLine {
+  width: 100%;
+  gap: 12px;
+  padding: 10px 3px;
+  border-bottom: 1px solid #efedf1;
+  min-height: 45px;
+  font-size: 13px;
+}
+.spLine:last-child {
+  border-bottom: none;
+}
+.spLine:hover,
+.spTile:hover {
+  background: #faf9fc;
+}
+.spFill {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 545;
+  text-align: left;
+  line-height: 1.45;
+}
+.spFill small,
+.spSource small,
+.spTile small,
+.spGallery small,
+.spNode small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.8px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.spFill b {
+  font-size: 15px;
+  font-weight: 645;
+}
+.spLine .row,
+.spTile .row {
+  min-width: 0;
+}
+.spIcon {
+  height: 34px;
+  width: 34px;
+  flex: none;
+  justify-content: center;
+  border-radius: 9px;
+  color: var(--action);
+  background: var(--soft);
+  font-size: 18px;
+}
+.spMeter {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  min-width: 86px;
+  justify-content: flex-end;
+}
+.spMeter > span {
+  width: clamp(45px, 6vw, 91px);
+  height: 5px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #eeecf2;
+}
+.spMeter i {
+  display: block;
+  height: 100%;
+  background: var(--action);
+  border-radius: 6px;
+}
+.spMeter b {
+  font-weight: 550;
+  min-width: 34px;
+  text-align: right;
+  white-space: nowrap;
+}
+.spBranch {
+  padding-left: 17px;
+  margin-left: 9px;
+  border-left: 1px solid var(--line);
+}
+.spStage {
+  background: #fbfafc;
+  padding: 12px;
+  gap: 18px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.spStack h2,
+.spForm h3 {
+  margin: 0;
+}
+.spFields > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.spFields.symbol > :first-child {
+  flex: 0 0 80px;
+}
+.spFields {
+  align-items: start;
+  gap: 12px;
+}
+.spForm .field {
+  margin: 0;
+}
+.spForm > div > h3 {
+  margin: 0 0 8px;
+}
+.spForm .spBar + .row {
+  margin-top: 7px;
+}
+.spForm textarea {
+  min-height: 72px;
+}
+.spCheck,
+.spRoster label {
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 4px 0;
+  gap: 6px;
+}
+.spCheck input,
+.spRoster input,
+.spTable input {
+  width: 14px;
+  height: 14px;
+  min-height: 14px;
+}
+.spRoster,
+.spCards,
+.spDivisions,
+.spGallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 195px), 1fr));
+  gap: 11px;
+}
+.spRoster {
+  max-height: 200px;
+  overflow: auto;
+  gap: 5px;
+}
+.spRoster label {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.spRole,
+.spTile {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 13px;
+}
+.spRole {
+  background: #faf9fc;
+}
+.spTile {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.spTile > .row:last-child {
+  justify-content: space-between;
+}
+.spTile .spIcon {
+  width: 38px;
+  height: 38px;
+}
+.spTile:has(.spIcon) > .spFill {
+  flex-direction: column;
+  align-items: start;
+}
+.spDivisions {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 345px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.spDivision {
+  font-size: 13px;
+}
+.spDivision .spIcon {
+  height: 39px;
+  width: 39px;
+}
+.spDivision p {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.spDetail {
+  border-top: 1px solid var(--line);
+  padding-top: 11px;
+}
+.spDetail summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 535;
+}
+.spDetail summary:after {
+  content: "⌄";
+  margin-left: auto;
+}
+.spDetail[open] summary:after {
+  transform: rotate(180deg);
+}
+.spDetail[open] summary {
+  margin-bottom: 10px;
+}
+.spCanvas,
+.spScroll {
+  max-width: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #dad6e1 transparent;
+}
+.spCanvas {
+  background:
+    radial-gradient(#dedce6 0.9px, transparent 1px) 0 0/16px 16px,
+    #fbfafc;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  max-height: 520px;
+}
+.spNode {
+  position: absolute;
+  overflow: hidden;
+  background: white;
+  border: 1px solid #d4d0db;
+  border-radius: 10px;
+  padding: 12px;
+  width: 180px;
+  height: 64px;
+  font-weight: 580;
+  font-size: 13px;
+  box-shadow: 0 2px 4px #32214409;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.spNode.active {
+  border-color: var(--action);
+  box-shadow: 0 0 0 2px var(--soft);
+}
+.spNode span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spWeek tr > td:first-child {
+  min-width: 110px;
+}
+.spWeek td small {
+  display: block;
+}
+.spWeek :is(td, th) {
+  text-align: center;
+  padding: 8px 4px;
+}
+.spWeek td button {
+  width: 100%;
+  padding: 10px 6px;
+  text-align: center;
+  font-size: 12px;
+  border-radius: 6px;
+  white-space: nowrap;
+  background: #f8f8fa;
+}
+.spWeek td button.on {
+  background: #edf5f1;
+  color: #3b6854;
+}
+.spWeek td button.off {
+  background: #faf0ed;
+  color: #89503a;
+}
+.spWeek td button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.spCover {
+  width: 100%;
+  height: clamp(85px, 13vw, 165px);
+  object-fit: cover;
+  display: block;
+  margin-bottom: 14px;
+  border-radius: 12px;
+}
+.spTrend {
+  display: flex;
+  gap: 3px;
+  align-items: end;
+  height: 56px;
+  border-bottom: 1px solid var(--line);
+}
+.spTrend button {
+  width: 20px;
+  flex: 1;
+  max-width: 44px;
+  background: var(--action);
+  border-radius: 3px 3px 0 0;
+}
+.spTrend:empty {
+  display: none;
+}
+.spPick {
+  position: relative;
+  font-size: 13px;
+}
+.spPick summary,
+.spDescription summary {
+  cursor: pointer;
+}
+.spPick > div {
+  position: absolute;
+  z-index: 2;
+  top: 23px;
+  width: 200px;
+}
+.spDescription:not([open]) summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.spTable:has(.spDescription) tr > td:nth-last-child(2) {
+  min-width: 160px;
+}
+.spTable {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.spTable td,
+.spTable th {
+  padding: 11px 10px;
+  min-width: 90px;
+  max-width: 295px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+.spTable th {
+  white-space: nowrap;
+  color: var(--muted);
+  background: #faf9fb;
+  font-size: 12px;
+  font-weight: 560;
+}
+.spTable tr > :first-child {
+  min-width: 30px;
+}
+.spTable tr:hover td {
+  background: #fbfafd;
+}
+.spSource {
+  display: block;
+  min-width: 120px;
+  color: var(--action);
+  font-weight: 570;
+}
+.spGallery {
+  grid-template-columns: repeat(auto-fill, minmax(min(135px, 100%), 1fr));
+  gap: 16px;
+}
+.spGallery button {
+  min-width: 0;
+  align-self: start;
+}
+.spGallery img,
+.spGallery span {
+  display: grid;
+  place-content: center;
+  width: 100%;
+  aspect-ratio: 4/3;
+  object-fit: cover;
+  background: var(--soft);
+  border-radius: 9px;
+}
+.spViewer img,
+.spViewer video {
+  display: block;
+  width: 100%;
+  height: min(42vh, 420px);
+  object-fit: contain;
+  background: #211e26;
+  border-radius: 10px;
+}
+.overviewSlot {
+  position: relative;
+  min-width: 0;
+}
+.spFold {
+  font-weight: 550;
+  font-size: 13px;
+  color: var(--muted);
+  gap: 6px;
+}
+.spFold:not(.closed, .linked) {
+  position: absolute;
+  background: white;
+  box-shadow: 0 1px 5px #18122a15;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 3px;
+  left: -11px;
+  top: 14px;
+  opacity: 0;
+  z-index: 1;
+}
+.overviewSlot:hover .spFold,
+.spFold:focus-visible {
+  opacity: 1;
+}
+.spFold.closed,
+.spFold.linked {
+  width: 100%;
+  padding: 8px 10px;
+  gap: 10px;
+}
+.spFold.closed {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+}
+.spNav .projectControls {
+  margin-bottom: 0;
+}
+.layoutButtons {
+  flex-wrap: wrap;
+}
+.layoutButtons .bindSource {
+  width: auto;
+  gap: 5px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.bindSource span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 90px;
+  white-space: nowrap;
+}
+.arranging .layoutHandle {
+  flex-wrap: wrap;
+}
+.spNav .tabs button {
+  white-space: nowrap;
+}
+.directoryTools .tabs {
+  white-space: nowrap;
+}
+@media (max-width: 610px) {
+  .directoryTools .tabs,
+  .spNav .tabs,
+  .spBar .tabs {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .spStack .spLine {
+    flex-wrap: wrap;
+  }
+  .spStack .spLine > .spFill {
+    min-width: 100px;
+  }
+  .spBar input[type="range"] {
+    max-width: 90px;
+  }
+  .spBranch .spMeter {
+    min-width: 54px;
+  }
+  .spBranch .spMeter > span {
+    display: none;
+  }
+}
+
+.layoutButtons select {
+  max-width: 170px;
+}
+.spStack .taskrow {
+  margin: 0;
+}
+@media (max-width: 800px) {
+  .spStack .spLine {
+    gap: 7px;
+  }
+  .spBar {
+    gap: 6px;
+  }
+  .spStack .tabs,
+  .spNav .tabs {
+    gap: 14px;
+  }
+  .spBar > .tabs {
+    width: 100%;
+  }
+  .spNav .projectControls {
+    margin: 0 0 6px;
+  }
+  .spLine > small {
+    max-width: 82px;
+  }
+  .spMeter > span {
+    width: 38px;
+  }
+  .spBranch {
+    padding-left: 5px;
+    margin-left: 2px;
+  }
+  .spMeter {
+    gap: 3px;
+    min-width: 58px;
+  }
+  .spForm .spFields:not(.symbol) {
+    flex-wrap: wrap;
+  }
+  .spForm .spFields:not(.symbol) > * {
+    flex-basis: 150px;
+  }
+  .spFold:not(.closed, .linked) {
+    opacity: 1;
+  }
+}

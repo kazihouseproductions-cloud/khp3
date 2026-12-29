@@ -1,0 +1,33 @@
+@font-face {
+  font-family: Inter;
+  src: url("/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --portal-type: Inter, "Segoe UI", sans-serif;
+  --font-inter: Inter;
+  --portal-purple: #8a819b;
+  --portal-action: #675978;
+  --portal-deep: #514361;
+  --portal-indigo: #515e79;
+  --portal-rose: #aa7086;
+  --portal-yellow: #e5c888;
+  --portal-selected: #eae7ee;
+  --portal-soft: #f5f4f7;
+  --portal-ring: #988eaa;
+  font-family: var(--portal-type);
+  accent-color: var(--portal-action);
+}
+body,
+button,
+input,
+textarea,
+select,
+kbd,
+code,
+pre,
+optgroup,
+option {
+  font-family: var(--portal-type);
+}

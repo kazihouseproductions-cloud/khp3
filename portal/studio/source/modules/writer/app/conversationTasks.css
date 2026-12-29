@@ -1,0 +1,38 @@
+.mention-suggestions{position:fixed;z-index:180;box-sizing:border-box;overflow:auto;padding:4px;border:1px solid #cfd8cf;border-radius:6px;background:white;box-shadow:0 5px 16px #253b2b20;color:#26372c;font:400 13px/1.4 var(--sans,system-ui)}
+.mention-suggestions button{display:block;width:100%;border:0;border-radius:3px;padding:5px 8px;background:transparent;text-align:start;font:inherit;color:inherit;cursor:pointer}
+.mention-suggestions button[aria-selected=true]{background:#eaf2ea}
+.mention-suggestions small{display:block;color:#667269;overflow:hidden;text-overflow:ellipsis}
+.thread-compose .composer-task-toggle{background:transparent;color:#48614d}
+.thread-compose .composer-task-toggle[aria-expanded=true]{background:#e5eee4}
+.conversation-task-draft{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px 0;border-top:1px solid #e1e7e1}
+.conversation-task-draft input,.conversation-task-draft select{min-width:0;max-width:100%;height:29px;padding:3px 5px;border:1px solid #d2dcd2;border-radius:4px;background:white;color:#35483a;font:400 13px/1.3 var(--sans,system-ui)}
+.conversation-task-draft input{flex:2 1 130px}
+.conversation-task-draft select{flex:1 1 105px}
+.conversation-task-draft small{width:100%;color:#667269}
+.thread-compose button.composer-image-link{color:#3e6046;background:transparent;font:500 12px var(--sans,system-ui)}
+.conversation-task-marker,.message-tasks .conversation-task-row{display:flex;align-items:center;gap:7px;min-width:0;padding:5px 0;color:#33493a;font:400 13px/1.4 var(--sans,system-ui)}
+.conversation-task-marker input,.conversation-task-row input{width:15px;height:15px;margin:0;flex:none;accent-color:#51765b}
+.conversation-task-marker span,.conversation-task-row span{min-width:0;overflow-wrap:anywhere}
+.conversation-task-marker small,.conversation-task-row small{color:#647068;font-size:11px}
+.conversation-task-marker[data-done] span,.conversation-task-row[data-done] .task-title{text-decoration:line-through;color:#738176}
+.conversation-task-row button{background:transparent;border:0;cursor:pointer;font:inherit;color:#3d654b;text-align:start}
+.conversation-task-row .task-source{margin-inline-start:auto;font-size:12px}
+.thread-message[data-taskable]{position:relative}
+.thread-message[data-taskable]>.thread-byline{padding-inline-end:24px}
+.message-create-task{position:absolute;top:0;right:0;display:grid;place-items:center;width:24px;height:23px;opacity:0;border:0;border-radius:4px;background:transparent;color:#4d6754;cursor:pointer}
+.thread-message:is(:hover,:focus-within)>.message-create-task,.message-create-task[aria-expanded=true]{opacity:1}
+@media(hover:none){.message-create-task{opacity:.8}}
+.message-create-task:is(:hover,:focus-visible){background:#e3ece4}
+.task-selection-action{position:fixed;z-index:180;display:flex;align-items:center;gap:6px;border:1px solid #c5d2c7;border-radius:5px;padding:6px 9px;background:#fff;color:#37523e;box-shadow:0 4px 13px #293e3021;cursor:pointer;font:500 13px/1.3 var(--sans,system-ui)}
+.sent-task-form{margin-block:4px 6px;padding:4px 0;color:#33493a}
+.sent-task-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px}
+.sent-task-actions button{display:grid;place-items:center;border:0;border-radius:4px;background:transparent;color:#55735d;padding:4px 7px;cursor:pointer;font:500 12px/1.4 var(--sans,system-ui)}
+.sent-task-actions button[type=submit]{background:#45674f;color:white}
+.sent-task-actions button:disabled{opacity:.45;cursor:default}
+.task-due{color:#627067;white-space:nowrap;font:400 11px/1.4 var(--sans,system-ui)}
+.task-due-field{display:inline-flex;align-items:center;gap:4px;flex:1 1 136px;min-width:0;font:400 12px/1.4 var(--sans,system-ui);color:#607166}
+.task-due-field input[type=date]{flex:1 1 auto;box-sizing:border-box;min-width:8.5em;width:100%}
+.asset-linked-task-list{margin:1px 0 6px;padding:0;list-style:none}
+.asset-linked-task-list>li{padding-block:6px;border-top:1px solid #e1e6df}
+.asset-linked-task-list .conversation-task-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:400 13px/1.45 var(--sans,system-ui)}
+.asset-linked-task-list .task-source{margin-inline-start:auto}

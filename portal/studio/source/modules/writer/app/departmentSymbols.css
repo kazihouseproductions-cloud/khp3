@@ -1,0 +1,35 @@
+.dept-color-popup{position:fixed;z-index:110;box-sizing:border-box;width:194px;border:1px solid #cbd4c9;background:white;color:#28372d;border-radius:7px;padding:9px;box-shadow:0 6px 25px #1e33292b;font:12px var(--sans)}
+.dept-palette{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.dept-palette button{height:23px;border:1px solid #0002;border-radius:4px}.dept-palette [aria-pressed=true]{outline:2px solid #233d2e;outline-offset:1px}.dept-color-popup label{display:flex;align-items:center;justify-content:space-between;margin-top:8px}.dept-color-popup input{width:30px;height:22px;padding:0;border:0}.dept-reset-color{padding:3px 0;border:0;color:#496151;font:inherit}
+.department-symbol-emoji{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:var(--glyph-size);height:var(--glyph-size);font:var(--glyph-size)/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
+}
+.department-symbol-image{object-fit:contain;flex:none;border-radius:2px;vertical-align:middle}
+.passage-popup .direct-tag-buttons .department-symbol-emoji{font-size:12px}
+.dept-color-popup.dept-appearance{padding:10px 12px;overflow:auto;overscroll-behavior:contain;z-index:145;font:12px/1.35 var(--sans,Arial,sans-serif)}
+.dept-appearance-title,.dept-appearance-line{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dept-appearance-title{margin-bottom:8px}.dept-appearance-title strong{font-size:14px;overflow-wrap:anywhere}
+.dept-appearance button{cursor:pointer}
+.dept-appearance-title button,.dept-appearance-line button{padding:3px 4px;background:transparent;color:#48624c;border:0;border-radius:3px;font:inherit}
+.dept-appearance-title button{display:grid;place-items:center}
+.dept-appearance-line{margin-bottom:5px;min-height:21px}.dept-appearance-line>span{font-weight:600}
+.dept-appearance button:focus-visible,.dept-appearance input:focus-visible{outline:2px solid #426749;outline-offset:1px}
+.department-emoji-picks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.department-emoji-picks button{height:29px;padding:0;background:#f6f8f4;border:1px solid #e3e8df;border-radius:4px;font:17px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.department-emoji-picks button:hover,.department-emoji-picks [aria-pressed=true]{border-color:#749078;background:#eaf1e8}
+.department-custom-emoji{display:flex;gap:5px;margin-top:6px}
+.dept-appearance .department-custom-emoji input{flex:1;min-width:0;box-sizing:border-box;width:auto;height:27px;padding:3px 6px;border:1px solid #c7d2c8;border-radius:4px;color:inherit;font:inherit}
+.department-custom-emoji button,.department-upload-symbol{border:1px solid #ccd7cb;background:white;color:#3a513e;border-radius:4px;padding:3px 7px;font:inherit}
+.department-custom-emoji button:disabled,.department-upload-symbol:disabled{opacity:.55;cursor:default}
+.department-upload-symbol{display:inline-flex;align-items:center;gap:5px;margin-top:6px}
+.dept-appearance .dept-appearance-color{border-top:1px solid #dfe5dc;padding-top:7px;margin-top:8px}
+.department-symbol-error{margin-top:5px;color:#8c3833}
+
+
+.item-symbol-button,.prod-sheet.sheet-grid-ui .sheet-scroll button.item-symbol-button,.pm-card button.item-symbol-button{
+  display:inline-flex;flex:none;align-items:center;justify-content:center;align-self:center;box-sizing:border-box;min-width:22px;min-height:22px;
+  border:1px solid transparent;border-radius:4px;padding:2px;background:transparent;line-height:1;cursor:pointer;
+}
+.item-symbol-button:hover,.item-symbol-button:focus-visible,.prod-sheet.sheet-grid-ui .sheet-scroll button.item-symbol-button:hover,.pm-card button.item-symbol-button:hover{border-color:#cbd8cc;background:#edf4ed}
+.inspector-item-title,.sheet-item-identity{display:flex;align-items:center;gap:5px;min-width:0}
+.inspector-item-title h2,.sheet-item-identity .grid-item{min-width:0}

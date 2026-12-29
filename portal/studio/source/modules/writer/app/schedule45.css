@@ -1,0 +1,18 @@
+.schedule45{display:flex;flex:1;flex-direction:column;min-width:0;gap:7px;padding:8px;background:#fafbfc;font:13px system-ui}
+.schedule45 header{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.schedule45 header :is(button,select,input){padding:5px;border:1px solid #dce5e3;border-radius:6px;background:white;width:auto;max-width:165px;color:#364e4a}
+.schedule45 button[aria-pressed=true]{background:#d7eee6;color:#175441}
+.week45{display:grid;gap:1px;background:#dfe6e6}
+.week45 section{min-height:95px;padding:3px}
+.week45 strong{display:block;position:sticky;top:0;background:#f0f6f5;padding:6px;font-size:11px}
+.slot45{min-height:48px;border-top:1px solid #e6ebed;color:#81948f}
+.week45 :is(section,.slot45):hover{box-shadow:inset 0 0 0 1px #9ec9be}
+.week45 .call45{display:block;width:100%;text-align:left;margin:3px 0;border:0;border-left:3px solid;padding:5px;border-radius:5px;cursor:grab;color:#28433e;font:11px system-ui}
+.dock-content:has(>.left45)>:not(.left45){display:none!important}
+.left45,.left45 .full37{width:100%!important;min-width:0!important;height:100%!important;max-height:none!important;overflow:auto;display:flex;flex-direction:column}
+.left45 .rail37{flex:1;max-height:none!important;overflow:auto}
+.left45 .tools37{flex-wrap:wrap}
+.cvPlanning button.cvAdd,.cvPlanning .make45{background:#226853!important;color:white!important;padding:6px 10px;border-radius:6px}
+.workspace-dock .left45{position:relative;flex:1}.left45 .cvStrip37.full37{position:relative;inset:auto;flex:1;min-height:0}.left45 .strip37{display:flex;flex-direction:column;min-height:0;flex:1}.left45 .tools37{height:auto;white-space:normal}
+body .workspace:has(>.cvStrip37.st-sequence){padding-bottom:clamp(205px,22vh,254px)}
+body .production-department-rail button[aria-pressed=true]{background:#225f54!important;color:white!important;box-shadow:inset 0 -3px 0 #84c9b5}
