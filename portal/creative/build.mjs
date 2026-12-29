@@ -20,6 +20,7 @@ for (const key of ["mood", "scene"]) {
 await build({
   absWorkingDir: cwd,
   entryPoints: ["creative/mood.jsx", "creative/scene.jsx"],
+  inject: process.argv.includes("--web-demo") ? ["./demo-client.mjs"] : [],
   external: ["/inter.woff2", "/design/*"],
   jsx: "automatic",
   format: "esm",

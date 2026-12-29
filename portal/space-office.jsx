@@ -15,6 +15,7 @@ import {
   Toggle,
   Tabs,
   pick,
+  fileUrl,
   unique,
   manager,
 } from "./shared";
@@ -952,7 +953,7 @@ export function SpaceIdentity({ ctx }) {
     <img
       className="spCover"
       alt=""
-      src={"/media?as=" + id + "&id=" + f.id + "&v=" + f.versions.length}
+      src={fileUrl(f)}
     />
   );
 }

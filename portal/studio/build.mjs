@@ -36,7 +36,16 @@ const host = source("src/app.js").replace(
     readFileSync(resolve(root, "host.js"), "utf8"),
 );
 await build({
-  stdin: { contents: host, loader: "js", sourcefile: "studio-host.js" },
+  stdin: {
+    contents: host,
+    loader: "js",
+    sourcefile: "studio-host.js",
+    resolveDir: root,
+  },
+  bundle: process.argv.includes("--web-demo"),
+  inject: process.argv.includes("--web-demo")
+    ? [resolve(root, "../demo-client.mjs")]
+    : [],
   minify: true,
   target: "es2022",
   outfile: resolve(outdir, "studio.js"),

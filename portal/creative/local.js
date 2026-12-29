@@ -79,6 +79,8 @@ export async function projectMedia(file, version) {
 }
 export function source(key) {
   const [file, v] = key.split(":");
+  if (data?.browserDemo)
+    return data.files.find((f) => f.id === file)?.versions[(Number(v) || 1) - 1]?.demoUrl;
   return (
     "/media?as=" +
     encodeURIComponent(id) +

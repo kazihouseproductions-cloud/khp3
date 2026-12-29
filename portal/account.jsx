@@ -314,6 +314,19 @@ export function PortalEntry({ children }) {
       </div>
     );
   if (!info) return <div className="loading">Opening KHP Portal…</div>;
+  if (info.browserDemo && !info.signedIn)
+    return (
+      <main className="accountGate">
+        <section className="panel box stack">
+          <h1>Choose a demo profile</h1>
+          {Object.entries(info.choices).map(([key, person]) => (
+            <a className="item" key={key} href={"/?as=" + encodeURIComponent(key)}>
+              {person.name} · {person.role}
+            </a>
+          ))}
+        </section>
+      </main>
+    );
   if (!info.signedIn)
     return info.deployed ? <ServiceSignIn /> : <SignIn info={info} />;
   return (
@@ -491,9 +504,13 @@ export function AccountPage({ TaskList }) {
     <div className="profileHome">
       <Heading
         actions={
-          <Btn icon={LogOut} onClick={() => open("Sign out")}>
-            Sign out
-          </Btn>
+          info.browserDemo ? (
+            <Btn icon={UserRound} onClick={() => go("Preview")}>Switch demo profile</Btn>
+          ) : (
+            <Btn icon={LogOut} onClick={() => open("Sign out")}>
+              Sign out
+            </Btn>
+          )
         }
       >
         {page}
@@ -530,11 +547,15 @@ export function AccountPage({ TaskList }) {
               {myRequests > 0 && <em>{myRequests}</em>}
               <ChevronRight size={15} />
             </button>
-            <button className="item" onClick={() => open(label)}>
-              <KeyRound size={16} />
-              <span>{label}</span>
-              <ChevronRight size={15} />
-            </button>
+            {info.browserDemo ? (
+              <p>This demo uses sample data. Changes stay in this browser.</p>
+            ) : (
+              <button className="item" onClick={() => open(label)}>
+                <KeyRound size={16} />
+                <span>{label}</span>
+                <ChevronRight size={15} />
+              </button>
+            )}
           </section>
           <section className="panel box">
             {line && (
@@ -570,7 +591,7 @@ export function AccountPage({ TaskList }) {
               "Overview",
               ...(Object.keys(d.summaries || {}).length > 1 ? ["My team"] : []),
               "Preferences",
-              "Security",
+              ...(info.browserDemo ? [] : ["Security"]),
             ]}
             active={tab}
             set={(v) => go(page, v)}
@@ -625,7 +646,7 @@ export function AccountPage({ TaskList }) {
                 </Btn>
               </section>
             </>
-          ) : tab === "Security" ? (
+          ) : tab === "Security" && !info.browserDemo ? (
             <>
               <section className="panel box stack">
                 <h2>Account security</h2>

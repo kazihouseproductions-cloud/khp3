@@ -716,7 +716,9 @@ function App() {
                 onClick={() => go("Projects")}
               >
                 <strong>KHP PORTAL</strong>
-                {desk.local.company && <span>{desk.local.company}</span>}
+                {d.browserDemo ? (
+                  <span title="Sample data. Changes stay in this browser.">Demo</span>
+                ) : desk.local.company && <span>{desk.local.company}</span>}
                 <b>KHP</b>
               </button>
               <div className="navscroll">
@@ -849,6 +851,11 @@ function App() {
                 </button>
               </header>
               {lookup.results}
+              {d.temporaryDemo && (
+                <div role="alert" className="warning">
+                  Browser storage is unavailable. Demo changes last until reload.
+                </div>
+              )}
               {desk.pending && (
                 <span className="qbPending" role="status">
                   Saving workspace…

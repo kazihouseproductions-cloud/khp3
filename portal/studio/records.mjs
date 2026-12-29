@@ -1,14 +1,15 @@
 // Studio Desk v72 transport. Editor documents are versioned independently.
 // Only the current Portal view may provide file versions, people and work.
-import { createHash } from "node:crypto";
+import { digest } from "lib0/hash/sha256";
+import { fromBase64, toBase64, toHexString } from "lib0/buffer";
+import { encodeUtf8 } from "lib0/string";
 import * as Y from "yjs";
 import { moduleRights } from "../spaces.mjs";
 import { apply, view } from "../model.mjs";
 import { projectPanels } from "../production.mjs";
 import { studioRoute } from "./routes.mjs";
 import { moment } from "../creative-links.mjs";
-const hash = (x) =>
-  createHash("sha256").update(JSON.stringify(x)).digest("hex");
+const hash = (x) => toHexString(digest(encodeUtf8(JSON.stringify(x))));
 const pick = (rows, id) => rows?.find((r) => r.id === id);
 const types = { flow: "SceneFlow", writer: "Cutroom" };
 function check(ok, message = "This project is unavailable.", status = 403) {
@@ -103,7 +104,7 @@ function scriptStart(b) {
       return block;
     }),
   );
-  const update = Buffer.from(Y.encodeStateAsUpdate(doc)).toString("base64");
+  const update = toBase64(Y.encodeStateAsUpdate(doc));
   doc.destroy();
   return {
     rows,
@@ -126,7 +127,7 @@ function scriptSave(c, board, data) {
   );
   const doc = new Y.Doc();
   try {
-    Y.applyUpdate(doc, Buffer.from(data.update, "base64"));
+    Y.applyUpdate(doc, fromBase64(data.update));
     const title = doc.getMap("meta").get("title");
     if (typeof title === "string" && title.trim())
       board.name = title.trim().slice(0, 160);

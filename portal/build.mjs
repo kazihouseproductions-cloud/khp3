@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 await build({
   absWorkingDir: fileURLToPath(new URL(".", import.meta.url)),
   entryPoints: ["main.jsx"],
+  inject: process.argv.includes("--web-demo") ? ["./demo-client.mjs"] : [],
   external: ["/inter.woff2"],
   bundle: true,
   outdir: process.env.PORTAL_BUILD || "dist",

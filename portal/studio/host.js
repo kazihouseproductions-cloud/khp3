@@ -23,7 +23,7 @@ async function portalRequest(path, init = {}) {
     q.set("kind", qRoute);
     if (init.body?.name) q.set("filename", init.body.name);
   }
-  const r = await window.fetch(portalApi(url.pathname.slice(5), q), {
+  const r = await fetch(portalApi(url.pathname.slice(5), q), {
     ...init,
     headers: { ...init.headers, "x-portal-studio": "1" },
   });
@@ -40,7 +40,7 @@ async function portalRequest(path, init = {}) {
   return r;
 }
 async function portalModule(scope, kind, body, compact) {
-  const r = await window.fetch(
+  const r = await fetch(
     portalApi("module", { scope, kind }),
     body
       ? {
@@ -107,7 +107,7 @@ async function portalCopy(title, kind, update, empty = false) {
     : kind === "writer" && update
       ? { ...update, items: [] }
       : structuredClone(q.data);
-  const r = await window.fetch(portalApi("copy", { kind }), {
+  const r = await fetch(portalApi("copy", { kind }), {
     method: "POST",
     headers: { "content-type": "application/json", "x-portal-studio": "1" },
     body: JSON.stringify({ title, data }),
@@ -179,7 +179,7 @@ function portalControls(q) {
       location.origin,
     );
     path.searchParams.set("script", script);
-    const r = await window.fetch(path, { cache: "no-store" });
+    const r = await fetch(path, { cache: "no-store" });
     if (!r.ok) throw Error("This screenplay is unavailable.");
     return (await r.json()).data?.update;
   };
@@ -250,7 +250,7 @@ function portalControls(q) {
     try {
       await settlePortal();
       if (!portalTarget()) {
-        const r = await window.fetch(portalApi("ensure", { kind: qRoute }), {
+        const r = await fetch(portalApi("ensure", { kind: qRoute }), {
           method: "POST",
           headers: { "x-portal-studio": "1" },
           body: "{}",

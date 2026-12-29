@@ -57,6 +57,7 @@ const unique = (a) => [...new Set(a)];
 const pathOf = (d, k) => pick(d.projects, k)?.path || k;
 const matches = (s, q) => s.toLowerCase().includes(q.toLowerCase().trim());
 const fileUrl = (file, v = file.versions?.length || 1) =>
+  file.versions?.[v - 1]?.demoUrl || file.demoUrl ||
   "/media?as=" + id + "&id=" + file.id + "&v=" + v;
 const imgFile = (f) => /\.(png|gif|webp|jpe?g)$/i.test(f?.name);
 const descendants = (d, k) =>

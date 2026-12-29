@@ -1,18 +1,10 @@
-import {
-  studioContext,
-  readModule,
-  writeModule,
-  studioDesk,
-  saveDesk,
-  postMessage,
-  mediaTable,
-} from "./records.mjs";
-import { projectCosts } from "./costs.mjs";
+import { studioContext, mediaTable } from "./records.mjs";
+import { studioCommand } from "./commands.mjs";
 import { storeRevision } from "../revisions.mjs";
 import { apply } from "../model.mjs";
-const shell =
+export const shell =
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>KHP Portal · Creative</title><link rel="stylesheet" href="/studio.css"></head><body><aside id="side"></aside><main><header><span><b>KHP Portal</b><span id="crumb">Projects</span></span><div><button id="bell"></button><button id="profile"></button></div></header><div id="view"></div></main><nav id="mobile"></nav><dialog id="modal"></dialog><div id="toast" role="status"></div><script src="/studio.js" defer></script></body></html>';
-const embedded = (k) =>
+export const embedded = (k) =>
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/' +
   k +
   '.css"><link rel="stylesheet" href="/studio-theme.css"></head><body><div id="editor">Opening editor…</div><script type="module" src="/' +
@@ -102,64 +94,21 @@ export async function studioHttp({
   if (!accounts.signedIn(req, u)) return fail("Sign in again.", 401);
   const d = write ? structuredClone(get()) : get();
   const c = studioContext(d, u, q);
-  let result;
   const payload =
     write && api !== "media"
       ? JSON.parse(Buffer.concat(parts).toString())
       : null;
-  if (api === "module") {
-    if (q.scope !== c.scope)
-      return fail("Open the other project in Portal.", 403);
-    result = write ? writeModule(c, q.kind, payload) : readModule(c, q.kind);
-  } else if (api === "ledger" && write) result = projectCosts(c, payload);
-  else if (api === "state")
-    result = write ? saveDesk(c, payload) : studioDesk(c);
-  else if (api === "message" && write) result = postMessage(c, payload);
-  else if (api === "media" && write)
-    result = upload(
-      c,
-      Buffer.concat(parts),
-      req.headers["content-type"] || "",
-      q.filename,
-      dir,
-      q.kind,
-    );
-  else if (api === "ensure" && write) {
-    if (
-      !["writer", "flow"].includes(q.kind) ||
-      (!c[q.kind] && c.p.moduleRights[q.kind] !== "Edit")
-    )
-      return fail("Unknown editor.", 400);
-    if (!c[q.kind]) {
-      const type = q.kind === "writer" ? "Cutroom" : "SceneFlow";
-      apply(d, u, {
-        op: "board",
-        project: c.p.id,
-        type,
-        name: c.p.name + " · " + type,
-      });
-    }
-    result = { id: c[q.kind]?.id || d.boards.at(-1).id };
-  } else if (api === "copy" && write) {
-    if (c.p.moduleRights[q.kind] !== "Edit")
-      return fail("Edit access required.", 403);
-    if (!["writer", "flow"].includes(q.kind))
-      return fail("Unknown editor.", 400);
-    const type = q.kind === "writer" ? "Cutroom" : "SceneFlow";
-    const name = String(payload.title || "")
-      .trim()
-      .slice(0, 160);
-    apply(d, u, { op: "board", project: c.p.id, type, name });
-    const b = d.boards.at(-1);
-    if (payload.data) {
-      const copy = structuredClone(payload.data);
-      if (copy.saved?.project) copy.saved.project.title = name;
-      c[q.kind] = b;
-      writeModule(c, q.kind, { revision: 0, data: copy });
-      b.name = name;
-    }
-    result = { id: b.id };
-  } else return fail("Unrecognized studio action.", 404);
+  const result =
+    api === "media" && write
+      ? upload(
+          c,
+          Buffer.concat(parts),
+          req.headers["content-type"] || "",
+          q.filename,
+          dir,
+          q.kind,
+        )
+      : studioCommand(c, api, q, write, payload);
   if (write && !(api === "ledger" && ["read", "receipt"].includes(payload.op)))
     commit(d);
   return res.end(JSON.stringify(result));

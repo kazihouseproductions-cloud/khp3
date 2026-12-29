@@ -1,6 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "npm run setup",
-  "buildCommand": "npm run build && node scripts/portal-vercel.mjs",
-  "outputDirectory": "portal/dist"
+  "buildCommand": "npm run build -- --web-demo && node scripts/portal-vercel.mjs",
+  "outputDirectory": "portal/dist",
+  "rewrites": [
+    { "source": "/editor", "destination": "/editor.html" },
+    { "source": "/studio", "destination": "/studio.html" },
+    { "source": "/flow", "destination": "/flow.html" },
+    { "source": "/writer", "destination": "/writer.html" }
+  ]
 }
