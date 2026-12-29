@@ -1436,3 +1436,56 @@ button.deskLine:hover,
     min-height: 34px;
   }
 }
+
+.resourceTabs {
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.app .deskLine.resourceRow > .btn {
+  flex: none;
+  color: var(--muted);
+  padding-inline: 8px;
+}
+.resourceShort {
+  display: none;
+}
+.resourceIcon {
+  width: 52px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.app .resourceRow .recordLink {
+  font-weight: 560;
+}
+@media (max-width: 620px) {
+  .app .tabs.resourceTabs {
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .app .tabs.resourceTabs button {
+    padding: 12px 0;
+    font-size: clamp(12px, 3.5vw, 13.5px);
+  }
+  .resourceLong {
+    display: none;
+  }
+  .resourceShort {
+    display: inline;
+  }
+  .app .deskLine.resourceRow {
+    gap: 10px;
+    padding-inline: 0;
+  }
+  .resourceRow > img,
+  .resourceIcon {
+    width: 36px;
+    height: 36px;
+  }
+  .resourceRow .btn > svg {
+    display: none;
+  }
+}

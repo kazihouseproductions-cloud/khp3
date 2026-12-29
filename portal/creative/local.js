@@ -1,6 +1,7 @@
 import { people as fallback } from "../seed.mjs";
 import { can } from "../model.mjs";
 import { areaCounts } from "../picture.mjs";
+import { cardThreads, cardPost } from "../module-threads.mjs";
 const params = new URLSearchParams(location.search);
 const id = params.get("as"),
   boardId = params.get("board");
@@ -53,6 +54,7 @@ export async function init() {
     doc,
     session,
     counts: areaCounts(data, board.project),
+    discussion: { rev: data.rev, cards: cardThreads(data, board) },
     files: board.items
       .map((k) => data.files.find((f) => f.id === k))
       .filter(Boolean),
@@ -100,10 +102,10 @@ export function showError(err) {
   panel.textContent = errorText(err);
   document.body.append(panel);
 }
-async function send(action, file, signal) {
+async function send(action, file, signal, request = crypto.randomUUID()) {
   const header = {
     rev: data.contentRev,
-    request: crypto.randomUUID(),
+    request,
     ...(file ? action : {}),
   };
   const r = await fetch(endpoint, {
@@ -115,6 +117,10 @@ async function send(action, file, signal) {
   const result = await r.json();
   if (!r.ok) throw Error(result.error);
   data = result;
+}
+export async function postCardMessage(card, text, root, request) {
+  await send(cardPost(board, card, text, root), undefined, undefined, request);
+  return { rev: data.rev, cards: cardThreads(data, board) };
 }
 export async function saveDoc(value, expected) {
   await send({

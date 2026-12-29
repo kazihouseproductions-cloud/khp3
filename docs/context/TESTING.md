@@ -8,7 +8,7 @@ Use the KHP-PORTAL root with Node 24. The handoff has separate root and portal d
 | --- | --- |
 | npm run lint | Existing ESLint checks on the Portal, Studio, creative and script globs |
 | npm test | Node test runner over portal/*.test.mjs. npm run test:portal is an alias |
-| node --test portal/desk.test.mjs portal/qboard.test.mjs portal/modules.test.mjs | Frontend unit and workflow tests with synthetic users, projects, posts and files |
+| node --test portal/desk.test.mjs portal/qboard.test.mjs portal/modules.test.mjs portal/project-access.test.mjs portal/resource-rows.test.mjs | Frontend unit and workflow tests with synthetic users, projects, posts and files |
 | npm run test:http | Isolated session and HTTP tests using the source build |
 | npm run test:preview | HTTP tests using the portable preview |
 | npm run test:service | Protected service smoke test with a disposable service store |
@@ -23,7 +23,7 @@ The browser suite needs Playwright available through Node module resolution or N
 Use the TypeScript 5.9.3 CLI. For PowerShell, set $tsc to the absolute path of an existing typescript/lib/tsc.js. If the tsc command is on PATH, replace the first two tokens of each command with tsc. The first check covers the new runtime files using their @ts-check directives and declarations.
 
 ```powershell
-node $tsc --noEmit --allowJs --jsx react-jsx --target ES2023 --moduleResolution bundler --module esnext --skipLibCheck portal/desk-data.mjs portal/cutroom-file.mjs portal/desk-types.d.ts portal/dashboard.jsx portal/task-sheet.jsx portal/resource-desk.jsx portal/task-import.jsx portal/desk-local.jsx portal/calendar-tools.jsx portal/message-tools.jsx portal/qboard-model.mjs portal/qboard-store.mjs portal/qboard-flow.jsx portal/qboard-exchange.mjs portal/qboard-workspace.jsx portal/task-status.mjs portal/task-symbol.jsx portal/project-navigation.jsx portal/workspace-navigation.mjs portal/module-model.mjs portal/module-store.jsx portal/modules.jsx
+node $tsc --noEmit --allowJs --jsx react-jsx --target ES2023 --moduleResolution bundler --module esnext --skipLibCheck portal/desk-data.mjs portal/cutroom-file.mjs portal/desk-types.d.ts portal/dashboard.jsx portal/task-sheet.jsx portal/resource-desk.jsx portal/task-import.jsx portal/desk-local.jsx portal/calendar-tools.jsx portal/message-tools.jsx portal/qboard-model.mjs portal/qboard-store.mjs portal/qboard-flow.jsx portal/qboard-exchange.mjs portal/qboard-workspace.jsx portal/task-status.mjs portal/task-symbol.jsx portal/project-navigation.jsx portal/workspace-navigation.mjs portal/module-model.mjs portal/module-store.jsx portal/modules.jsx portal/project-access.mjs portal/project-access.jsx portal/resource-rows.mjs
 ```
 
 The broader diagnostic enables checkJs across the full Portal entry point and its imports, including modules shared with the service.
@@ -43,7 +43,8 @@ node $tsc --noEmit --allowJs --checkJs --jsx react-jsx --target ES2023 --moduleR
 - The suite saves filters, reloads a draft, verifies a dismissed reminder stays off the bell and keeps the agenda item. It downloads a personal backup and restores it into a new browser profile. A task list import is staged for review, assigned and inspected for its caption and stage. A renamed Cutroom file is checked in another profile.
 - The module tests cover shortcut order, all 12 editor choices, folder and archive visibility, type and text filters, file grants, linking, view-only access and revision conflicts. The browser creates a General Word document, types text, closes and reopens it, tests a viewer and revocation in a second tab, checks the directory link and launches a project Sheets file. It also verifies layout persistence, search reset after creation and loading both variable fonts.
 - A project path link must keep focus through the next paint. Enter opens the corresponding project and Back restores My tasks. A separate regression run repeated this path 12 times.
-- The browser checks 19 routes at 375, 768 and 1320 CSS pixels for overflow of the main region. Each My week, My performance and Supervisor section has a border on all four edges at each width. The tests cover the positions of Supervisor and Reports, legacy hashes, Back with an active workload filter, account isolation and both empty and populated delivery views.
+- Resources tests cover legacy URLs, search, Library filters, linked-copy deduplication, permissions and previews. The project options test verifies the two dividers and borderless rows, keyboard focus, people and team search, a team grant with a personal exception, draft recovery, confirmation, reversal and the full Admin editor. A separate account can edit direct subproject membership. Another sees a read-only list. A 320 px check covers the access dialog and all five resource tabs.
+- The browser checks 21 routes at 375, 768 and 1320 CSS pixels for overflow of the main region. Each My week, My performance and Supervisor section has a border on all four edges at each width. The tests cover the positions of Supervisor and Reports, legacy hashes, Back with an active workload filter, account isolation and both empty and populated delivery views.
 - In Dream Stage, move Prepare projection tests from To do to In progress, Completed and back. The assigned diamond changes to a circle, a star and a diamond. Check the board action, task rows, sheet and weekly schedule. Open a parent or child project from a path using the mouse or Enter. Verify that the notification path opens Overview and the task title still opens its record. Intentional horizontal scrolling within the sheet and canvas is allowed. Browser exceptions fail the suite.
 - Source and preview smokes cover linked editors, media ranges, sessions, request replay, stale saves, private read state, permissions and revocation. The protected service smoke exercises the existing service separately. No live service was targeted.
 
@@ -73,9 +74,9 @@ The suite also intercepts the second task in a grouped capture and returns HTTP 
 | Check | Observed result |
 | --- | --- |
 | Runtime | Node 24.19.0 |
-| Unit and integration tests | 163 passed, including 35 QBoard tests and 6 module tests. No failures, skips or cancellations |
+| Unit and integration tests | 169 passed, including 35 QBoard tests, 6 module tests and 6 resource and access tests. No failures, skips or cancellations |
 | Lint and HTTP checks | Passed in npm run check, including source, preview and protected service |
-| Browser components and routes | Passed in headless Chrome using isolated fixtures. Visually reviewed My tasks, My week, My performance, Supervisor, project overview, board, notifications, chat, Modules, the creation dialog, Word and Sheets at desktop or mobile widths |
+| Browser components and routes | Passed in headless Chrome using isolated fixtures. Visually reviewed My tasks, My week, My performance, Supervisor, project overview, board, notifications, chat, Modules, the creation dialog, Word, Sheets, Resources, Library, project options and access at desktop or mobile widths |
 | Production build | Passed. All 14 emitted assets matched portal/dist and portal/prebuilt after refresh. The running local preview served the current main.js, main.css, mood.js, mood.css, scene.js, scene.css, studio.js and studio.css. The separate web demo build also passed |
 | New module type check | Passed |
 | Broad JavaScript diagnostic | 467 diagnostics before the first port. The follow-up began and ended with the same 59 diagnostics, compared by file, code and message after removing locations. The remaining errors occur in existing files, including inferred JSX props, DOM element types and shared attendance, calendar, picture and seed helpers. This diagnostic still exits with errors |

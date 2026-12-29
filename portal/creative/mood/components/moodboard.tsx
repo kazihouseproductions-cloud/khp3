@@ -34,6 +34,7 @@ export function BoardWorkspace({
   onRename,
   onExit,
   onProject,
+  onPostProject,
   actor,
   sourceCard,
   sourceRow,
@@ -49,6 +50,7 @@ export function BoardWorkspace({
   onRename: (title: string) => void;
   onExit: () => void;
   onProject: (image?:string,view?:string,target?:string) => void;
+  onPostProject: (card:string, text:string, request:string) => Promise<void>;
   actor?: BoardUser;
   sourceCard: string | null;
   sourceRow: string | null;
@@ -207,7 +209,7 @@ export function BoardWorkspace({
                 onBreakdown={() => onProject(item.id, "Breakdown")}
                 commentAuthor={actor?.name ?? ""}
                 focusComment={canvas.newCommentId === item.id}
-                sharedComments={persistent}
+                onPostProject={(text, request) => onPostProject(item.id, text, request)}
                 onPostComment={(text) =>
                   dispatch({
                     type: "reply",
@@ -434,7 +436,7 @@ export function BoardWorkspace({
               aria-label="Delete selected elements"
               title={
                 persistent && selected?.kind === "comment" && selected.messages.length
-                  ? "Permanently delete this thread from Moodboard and Workspace Messages"
+                  ? "Remove this card. Shared posts stay in project Messages."
                   : "Delete"
               }
               disabled={!canvas.canDeleteSelection || !editableSelection.length}

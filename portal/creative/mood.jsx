@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BoardWorkspace } from "./mood/components/moodboard";
 import { createImageItem, historyReducer } from "./mood/lib/board-model";
@@ -7,13 +7,15 @@ import {
   source,
   saveMediaBatch,
   saveDoc,
+  postCardMessage,
   exit,
   showError,
 } from "./local";
 import "./editor.css";
 
-function Mood({ board, doc, session, files, counts }) {
+function Mood({ board, doc, session, files, counts, discussion }) {
   const [marked, setMarked] = useState(counts);
+  const [threads, setThreads] = useState(discussion);
   useEffect(() => {
     function refresh(e) {
       if (
@@ -21,8 +23,12 @@ function Mood({ board, doc, session, files, counts }) {
         e.source === window.parent &&
         e.data?.type === "khp:revision" &&
         e.data.counts
-      )
+      ) {
         setMarked(e.data.counts);
+        if (e.data.cardThreads)
+          setThreads(old => e.data.threadRev > old.rev
+            ? { rev: e.data.threadRev, cards: e.data.cardThreads } : old);
+      }
     }
     window.addEventListener("message", refresh);
     return () => window.removeEventListener("message", refresh);
@@ -90,10 +96,31 @@ function Mood({ board, doc, session, files, counts }) {
     const [key] = await saveMediaBatch([file], signal);
     return { src: source(key), assetVersionId: key };
   }, []);
+  // Overlay project replies for display only. Undo and document saves use
+  // the original canvas history, so they cannot copy or remove Portal posts.
+  const visible = useMemo(() => {
+    const { history } = record;
+    const items = history.present.items.map(item => {
+      const shared = threads.cards[item.id];
+      return item.kind === "comment" && Array.isArray(shared)
+        ? { ...item, messages: [...item.messages, ...shared].sort((a,b) => a.createdAt - b.createdAt) }
+        : item;
+    });
+    return { ...record, history: { ...history, present: { ...history.present, items } } };
+  }, [record, threads]);
+  async function postProject(card, text, request) {
+    await chain.current;
+    if (failure.current) throw failure.current;
+    if (!current.current.history.present.items.some(i => i.id === card && i.kind === "comment"))
+      throw Error("The comment card is no longer available.");
+    const next = await postCardMessage(card, text, threads.cards[card]?.[0]?.id, request);
+    setThreads(old => next.rev >= old.rev ? next : old);
+  }
   return (
     <BoardWorkspace
       marked={marked}
-      document={record}
+      document={visible}
+      onPostProject={postProject}
       actor={session.actor}
       people={session.directory}
       onAction={onAction}

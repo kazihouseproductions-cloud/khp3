@@ -1,4 +1,4 @@
-import { messageTitle } from "./model.mjs";
+import { messageTitle } from "./message-preview.mjs";
 import { boardRef, moment, sourceRoute, cueTime } from "./creative-links.mjs";
 import { taskRoute } from "./task-work.mjs";
 import { requestTitle, typeLabel } from "./requests.mjs";

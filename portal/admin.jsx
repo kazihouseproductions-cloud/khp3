@@ -46,13 +46,10 @@ import {
   allowed,
   teamUsers,
   reportsOf,
-  accessSource,
-  directRule,
-  teamGrant,
   accessModes,
-  ancestry,
   requestRoute,
 } from "./organization.mjs";
+import { accessRows } from "./project-access.mjs";
 import "./admin.css";
 const sections = {
   Users: "Users",
@@ -111,10 +108,10 @@ function Person({ u, small }) {
     </span>
   );
 }
-function useChanges() {
+export function useChanges() {
   const { d, open, send } = use();
   const [error, setError] = useState("");
-  async function review(kind, key, value) {
+  async function review(kind, key, value, returnDialog = null) {
     const action = {
       op: "organization",
       kind,
@@ -130,7 +127,13 @@ function useChanges() {
       undefined,
       setError,
     );
-    if (plan) open("Review changes", { action, plan, revision: plan.revision });
+    if (plan)
+      open("Review changes", {
+        action,
+        plan,
+        revision: plan.revision,
+        returnDialog,
+      });
   }
   const warning = error && (
     <p className="orgWarning" role="alert">
@@ -264,7 +267,9 @@ export function ConfirmAdmin() {
         </p>
       )}
       <div className="row end">
-        <Btn onClick={() => show(null)}>Back to editing</Btn>
+        <Btn disabled={busy} onClick={() => show(modal.returnDialog || null)}>
+          Back to editing
+        </Btn>
         <Btn
           disabled={busy || !!error}
           className="primary"
@@ -1208,68 +1213,7 @@ function RuleEditor({ org, kind, target }) {
     who.startsWith("team:")
       ? pick(org.teams, who.slice(5))?.name
       : name(who.slice(5));
-  const modify = (p, who, mode) => {
-    const copy = { ...p, rules: { ...p.rules }, members: [...p.members] };
-    if (mode === "inherit") delete copy.rules[who];
-    else copy.rules[who] = mode;
-    if (who.startsWith("user:"))
-      copy.members = copy.members.filter((k) => k !== who.slice(5));
-    return copy;
-  };
-  const projects = d.projects.map((p) =>
-    projectMode
-      ? p.id !== target
-        ? p
-        : Object.entries(draft).reduce(
-            (result, [who, mode]) => modify(result, who, mode),
-            p,
-          )
-      : draft[p.id]
-        ? modify(p, subject, draft[p.id])
-        : p,
-  );
-  const byTeam = (p, who) => {
-    const branch = ancestry(projects, p);
-    const source = teamGrant(branch, who);
-    const members = teamUsers(org, pick(org.teams, who.slice(5)));
-    const count = members.filter(
-      (k) => accessSource(org, projects, p, k).ok,
-    ).length;
-    return {
-      ...source,
-      why: source.from ? "From " + source.from + " · " : "",
-      count,
-      total: members.length,
-    };
-  };
-  const rows = (
-    projectMode
-      ? [
-          ...personKeys(org).map((k) => "user:" + k),
-          ...org.teams.map((t) => "team:" + t.id),
-        ]
-      : projects.map((p) => p.id)
-  ).map((key) => {
-    const p = pick(projects, projectMode ? target : key),
-      who = projectMode ? key : subject,
-      team = who.startsWith("team:");
-    const effective = team
-      ? byTeam(p, who)
-      : accessSource(org, projects, p, who.slice(5));
-    const locked = !team && allowed(org, who.slice(5), "admin");
-    const base = directRule(pick(d.projects, p.id), who);
-    return {
-      key,
-      p,
-      who,
-      team,
-      effective,
-      locked,
-      base,
-      mode: draft[key] || base,
-      label: projectMode ? nameOf(who) : p.name,
-    };
-  });
+  const rows = accessRows(d, kind, target, draft);
   const filtered = rows.filter(
     (x) =>
       matches((projectMode ? x.label : x.p.path) + " " + x.effective.why, q) &&

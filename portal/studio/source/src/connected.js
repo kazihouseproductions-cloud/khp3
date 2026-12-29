@@ -84,16 +84,19 @@ function deskItemLog(i){
  const task=qFind(i),key=deskKey(qScope,i),linked=new Set()
  return db.messages.filter(m=>{
  if(!deskAllowed(m)||!humanMessage(m))return false
+ if(m.reference?.portalBoard&&m.reference.kind===qRoute&&m.reference.portalBoard!==portalTarget())return false
  if(linked.has(m.reply)||m.itemKey===key||m.reference?.scope===qScope&&(m.reference.id===i.id||m.reference.assetKey&&m.reference.assetKey===i.assetKey)||task&&taskIdsFor(m).includes(task.id)||m.mentions?.some(r=>r.scope===qScope&&(r.id===i.id||r.assetKey&&r.assetKey===i.assetKey))){linked.add(m.id);return true}
  return false
  })
 }
 function deskMessages(q,i){
  const channel=qChannel||deskThread(i),task=i&&qFind(i),key=i&&deskKey(qScope,i)
- const list=qDirect?db.messages.filter(m=>deskAllowed(m)&&m.direct?.includes(qDirect)&&humanMessage(m)):i?deskItemLog(i):db.messages.filter(m=>humanMessage(m)&&messageInChannel(m,channel))
+ const projectFeed=!qParams.has('localModule')&&channel===deskThread(null)
+ const list=qDirect?db.messages.filter(m=>deskAllowed(m)&&m.direct?.includes(qDirect)&&humanMessage(m)):i?deskItemLog(i):db.messages.filter(m=>!m.direct&&humanMessage(m)&&(projectFeed?m.channel!=='Item only':messageInChannel(m,channel)))
+ const audience=qParams.has('localModule')?'':qDirect?'Private message to '+qDirect:channel==='Item only'?'Item only · use Discussion to comment':'Visible to members of '+deskProject().title
  const channels=[...new Set([channel,...deskChannels()])]
  const nav='<div class="messageSwitch"><button aria-label="Previous thread" data-act="qsPrev">‹</button><button aria-label="Message home" data-act="qsHome">'+'⌂'+'</button><select id="qChan" aria-label="Post to thread">'+channels.map(d=>option(d,'# '+d,channel)).join('')+'</select><button aria-label="Next thread" data-act="qsNext">›</button></div>'
- return '<div class="qChat">'+nav+(i?'<div class="dsContext"><b>'+E(i.name)+'</b>'+btn('Threads','qsThreads','tab')+btn('Clear','qsUnfocus','textbtn')+'</div>':'')+(qLead(qScope)?'<select id="qPerson" aria-label="Direct message">'+option('','Channel message')+opts(db.people.filter(n=>n!==actor),qDirect)+'</select>':'')+'<div id="qLog" class="messageLog">'+chatHistory(list,false,false)+'</div>'+(qMoment?'<small>'+E(qMoment.name)+btn('×','qsClear','tab')+'</small>':'')+'<textarea id="qText" placeholder="Message · @ people  # threads  ! items  % tasks">'+E(qDraft)+'</textarea><div>'+(qRoute==='flow'?btn('Attach shot','qsAttach','tab'):'')+btn('Send','qsPost','primary')+'</div></div>'
+ return '<div class="qChat">'+nav+(audience?'<small class="portalAudience">'+E(audience)+'</small>':'')+(i?'<div class="dsContext"><b>'+E(i.name)+'</b>'+btn('Threads','qsThreads','tab')+btn('Clear','qsUnfocus','textbtn')+'</div>':'')+(qLead(qScope)?'<select id="qPerson" aria-label="Direct message">'+option('','Channel message')+opts(db.people.filter(n=>n!==actor),qDirect)+'</select>':'')+'<div id="qLog" class="messageLog">'+chatHistory(list.filter(m=>!m.reply),false,true)+'</div>'+(qMoment?'<small>'+E(qMoment.name)+btn('×','qsClear','tab')+'</small>':'')+'<textarea id="qText" placeholder="Message · @ people  # threads  ! items  % tasks">'+E(qDraft)+'</textarea><div>'+(qRoute==='flow'?btn('Attach shot','qsAttach','tab'):'')+btn('Send','qsPost','primary')+'</div></div>'
 }
 function deskRememberThread(item,name){if(window.qStudio.view)return;save(()=>{(db.itemThreads??={})[deskKey(qScope,item)]=name})}
 const deskKinds={'@':['Person','Department','Team'],'#':['Thread'],'!':['Cutroom','SceneFlow','Project','Folder'],'%':['Task']}
@@ -114,6 +117,7 @@ function deskTags(text=''){
  return results
 }
 function deskText(m){
+ if(m.portalCard)return m.portalCard.text
  const body=m.reference?(m.text||'').split(/\s+/).filter(s=>!s.startsWith(location.origin+'/?module=')&&!s.startsWith(location.origin+'/open-studio?')).join(' '):m.text||''
  return withoutTags35(body,m.mentions)
 }
@@ -167,6 +171,14 @@ function deskPickThreads(i){
  })
  f.querySelector('input').oninput=e=>f.querySelectorAll('.dsRoster label').forEach(el=>el.hidden=!el.textContent.toLowerCase().includes(e.target.value.toLowerCase()))
 }
+async function discussionPhotos(q,images){
+ const photos=[]
+ for(const f of images||[])if(f.src?.startsWith('data:image/')){
+ const blob=await (await fetch(f.src)).blob()
+ photos.push({url:await q.upload(blob),name:f.name,type:blob.type})
+ }
+ return photos
+}
 function deskBridge(q){
  q.bts59=(key,title,host,write)=>bts59(JSON.stringify([qScope,key]),title,qScope.slice(2),host,write&&!q.view)
  q.roll59=()=>db.bts59?.[tget(qScope.slice(2))?.btsKey59]
@@ -174,7 +186,11 @@ function deskBridge(q){
  tasks59(q,find)
  const boardItem=k=>String(k).startsWith('boardCard/')?{id:k,name:'Mood board',category:'Mood board'}:find(k)
  const jobInfo=t=>({level:t.level,team:t.team,project:root(t)?.title,dueDate:t.due,id:t.id,title:t.title,status:statusName(t),symbol:statusSymbol(t),owner:assigned(t).join(", "),creator:t.creator,due:t.due&&fmt(t.due),progress:t.status==='Complete'?100:completion(t)})
+ const sharedRoot=thread=>db.messages.find(m=>m.sourceDiscussion===thread&&!m.direct&&!m.reply&&
+   (!m.reference?.portalBoard||m.reference.portalBoard===portalTarget())&&canShareDiscussion(m.postChannels||[m.channel]))
  Object.assign(q,{
+ projectMessages:!qParams.has('localModule'),
+ sharedDiscussion:thread=>!qParams.has('localModule')&&!!sharedRoot(thread),
  liftMenu:(x,y,run)=>{
  const frame=document.querySelector('#qbCanvas iframe'),r=frame.getBoundingClientRect()
  const menu=pop({closest:()=>null,getBoundingClientRect:()=>({left:r.left+x,top:r.top+y,bottom:r.top+y})},'Timeline','<button class="tab">Lift from timeline</button>')
@@ -198,21 +214,27 @@ function deskBridge(q){
  linked.has(m)&&!m.sourceDiscussion||receive.some(n=>messageInChannel(m,n))&&(!m.sourceDiscussion||!item||m.itemKey!==deskKey(qScope,item))
  )||linked.has(m)&&m.direct&&!m.sourceDiscussion).map(m=>({id:m.id,text:[deskText(m),...(m.mentions||[]).map(r=>r.name),m.reference?.kind==='flow'&&cutLabel(m.reference)].filter(Boolean).join(' · '),by:m.by,channel:m.channel}))
  },
- discuss:async(k,body,id,images,routes)=>{
+ discuss:async(k,body,id,images,routes,card)=>{
  if(!boardItem(k))q.collect?.()
  const i=boardItem(k)
  if(q.view||!i||!id)return
- try{
- const photos=[]
- for(const f of images||[])if(f.src?.startsWith('data:image/')){
- const blob=await (await fetch(f.src)).blob()
- photos.push({url:await q.upload(blob),name:f.name,type:blob.type})
- }
  const names=routes||deskThreads(i).filter(n=>n!=='Item only')
- const channel=names[0]||'Item only'
- if(channel==='Item only'&&String(k).startsWith('boardCard/'))return
- await deliver({...msg(qFind(i)?.id||'',body.trim()||i.name,'Message',photos[0]),photos,sourceDiscussion:id,channel,postChannels:names,itemKey:deskKey(qScope,i),reference:{...i,kind:qRoute,scope:qScope}})
- }catch(e){note('Saved in Cutroom. Could not share with Qboard.')}
+ if(!canShareDiscussion(names))return
+ try{
+ const photos=await discussionPhotos(q,images)
+ const reference={...i,...card,kind:qRoute,scope:qScope}
+ await deliver({...msg(qFind(i)?.id||'',body.trim()||i.name,'Message',photos[0]),photos,sourceDiscussion:id,channel:names[0],postChannels:names,itemKey:deskKey(qScope,i),reference})
+ }catch{note('Saved in Cutroom. Could not share with Messages.')}
+ },
+ discussReply:async(thread,id,body,images)=>{
+ if(q.view||!id||qParams.has('localModule'))return
+ const root=sharedRoot(thread)
+ if(!root)return
+ try{
+ const photos=await discussionPhotos(q,images)
+ await deliver({...msg(root.task,body.trim()||'Shared a reference','Message',photos[0]),photos,
+   reply:root.id,sourceDiscussion:thread,itemKey:root.itemKey})
+ }catch{note('Saved in Cutroom. Could not share the reply with QBoard.')}
  },
  sendSelected:async()=>{q.collect?.();await q.flush?.();if(!q.data?.items||!qPicked.size)return note('Click a feedback, then Shift-click to select a range');deskAction('qsSendPicked','')},
  picked:qPicked,pick:(id,on)=>on?qPicked.add(id):qPicked.delete(id),moment:qNow,copyMoment:o=>navigator.clipboard.writeText(momentUrl(o)),sendMoment:deskSendMoment,
@@ -471,7 +493,7 @@ async function deskSyncItems(data,old){
 const deskOpened=Date.now()
 async function deskSyncMedia(data,old){
  const changes=(data.shots||[]).filter(c=>{const t=qFind(c);return t&&['name','owner','status','url','stage','length','start','offset','speed'].some(k=>c[k]!==t.origin[k])})
- const replies=data.items.flatMap(i=>(i.replies||[]).filter(r=>(r.authorId||r.author)===actor&&r.createdAt>=deskOpened&&!old?.items?.find(o=>o.id===i.id)?.replies?.some(p=>p.createdAt===r.createdAt)).map(r=>({i,r})))
+ const replies=data.items.filter(i=>i.status!=='draft').flatMap(i=>(i.replies||[]).filter(r=>(r.authorId||r.author)===actor&&r.createdAt>=deskOpened&&!old?.items?.find(o=>o.id===i.id)?.replies?.some(p=>p.createdAt===r.createdAt)).map(r=>({i,r})))
  if(!changes.length&&!replies.length)return
  const ok=await save(()=>{
  for(const c of changes){
@@ -496,6 +518,7 @@ function deskStandalone(s=''){return hub43(s)}
 function deskAction(a,v){
  const [s,id]=v.split('|'),q=window.qStudio,item=q&&deskFind(qFocus)
  switch(a){
+ case 'qsPortalCard':openPortalCard(v);break
  case 'qsFile42':new42('',v);break
  case 'qsAssociate':{
  const source=tget(v)

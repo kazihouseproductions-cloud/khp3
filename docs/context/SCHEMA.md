@@ -17,6 +17,12 @@ The handoff uses JavaScript modules and JSX. The new modules opt into TypeScript
 
 Read task-work.mjs for delivery and pending extension selection, calendar.mjs for ranges and seed.mjs for civil dates. Refer to model.mjs for complete service projections. Do not spread a complete view record into a mutation.
 
+## Resource and project access views
+
+Resource rows use kind, id, name, space and location. A File keeps its project and file ID. A Link or Note keeps its directory space and entry ID. A Library asset uses its source ID and folder. The merged list suppresses a duplicate source when a project copy is present. The Library filter still resolves to the source record.
+
+Access drafts map user:{id} or team:{id} to inherit, allow, tree, deny or exclude. The existing organization action carries kind projectAccess, the project id, version and value.rules. Preview supplies the impact, revision and review token for confirmation. The separate members action carries project and an array of direct member IDs. Read-only rows use only the visible participants and teams. Search text and the Users or Teams filter stay in the dialog.
+
 ## Example actions
 
 The following JSON examples use illustrative IDs and an example project phase. Actual IDs, phases and owners must come from the current view. The transport sends a single action per request.

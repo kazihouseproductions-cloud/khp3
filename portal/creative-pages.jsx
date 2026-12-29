@@ -1,4 +1,5 @@
 import { ProjectLocation } from "./project-navigation";
+import { cardThreads } from "./module-threads.mjs";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Palette,
@@ -1045,12 +1046,14 @@ export function LinkedEditor({ board }) {
       {
         type: "khp:revision",
         rev: d.contentRev,
+        threadRev: d.rev,
+        cardThreads: board.type === "Moodboard" ? cardThreads(d, board) : undefined,
         counts:
           board.type === "Moodboard" ? areaCounts(d, board.project) : undefined,
       },
       location.origin,
     );
-  }, [d.contentRev, board.project, board.type]);
+  }, [d.rev, board.id, board.project, board.type]);
   const params = new URLSearchParams({ as: id, board: board.id });
   const [destination] = useState(() => {
     const token = parseFrame(anchor);

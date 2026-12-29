@@ -25,7 +25,7 @@ Additional Portal features include WFH check-in and check-out, attendance reader
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Profile sign-in, password rotation and logout | Present | Present | Present | nas/ui/account | account.jsx, protected session | Retained |
 | 2 | Activation, invitation, suspension and staff administration | Present | Present | Present | nas/ui/account | account.jsx, admin.jsx | Retained |
-| 3 | Company roster, departments, roles, reporting and project membership | Present | Present | Present | company, organization | admin.jsx, space-people.jsx | Retained |
+| 3 | Company roster, departments, roles, reporting and project membership | Present | Present | Present | company, organization | admin.jsx, space-people.jsx | Projects → ⋯ → Edit access opens a searchable user and team list. Admins review rules and possible task handoffs. Other accounts see only permitted membership actions or View access. |
 | 4 | Company label and department identity | Partial | Partial | Present | company, revision | Admin and division settings, no company preferences | Display settings saves a studio label, team colors and workspace visibility across preview accounts. Members keep their own display preferences. |
 | 5 | Team positions, combined tool rights, division visibility | Present | Present | Present | positions62, organization | space-people.jsx, spaces.jsx | Retained |
 | 6 | Profiles, assignment notices, attendance and shift history | Present | Present | Present | directory, dash35, artwork | staff.jsx, space-office.jsx, Attendance | Retained |
@@ -47,7 +47,7 @@ Additional Portal features include WFH check-in and check-out, attendance reader
 | 17 | Personal dashboard, week drill-down, shifts and monthly output | Missing | Partial | Present | dash35, app | Separate calendar and profile | My tasks → My week shows shifts, owner and contributor assignments, handoffs and reviews. Borders separate the schedule, personal summary and output. Monthly output groups credited footage and hours by stage or level. |
 | 18 | Supervisor desk, team workload and cross-project queues | Partial | Present | Present | supervision, studioTools | My tasks review, Profile, Reports | Supervisor sits above Reports. It groups review, handoffs, tasks to plan, workload, team schedules and performance for eligible accounts. Reports and tasks open in their native routes. |
 | 19 | Module browser and direct tool launch | Partial | Present | Present | app, artwork, projects35, suite | Separate creative indexes | Modules replaces Creative tools. Browse General, projects and departments, create, search, filter, switch lists and icons, share, link and open the selected editor. General uses this browser. |
-| 20 | Resource library, linked documents, URLs and PDF reading | Partial | Present | Present | resources, reader, revision | Library and Files | Resources → Files and links searches visible materials, opens directory notes, creates links and reads PDFs using browser support. |
+| 20 | Resource library, linked documents, URLs and PDF reading | Partial | Present | Present | resources, reader, revision | Library and Files | Resources → All resources searches visible project files, links, notes and Library assets. The Library tab keeps source previews, folder filters and project linking. PDF reading uses browser support. |
 | 21 | Personal boards with folders, connected task cards, notes and dates | Missing | Partial | Present | mood, artwork | Project Moodboard only | Resources → Personal boards retains folders, links, edges, positions, notes and dates after reload. Download a personal backup to move it to another browser. |
 
 ## Tasks and scheduling
@@ -82,7 +82,7 @@ Additional Portal features include WFH check-in and check-out, attendance reader
 
 ## Modules and editors
 
-The expandable Modules section follows the QBoard 70.1 shortcut order. Script, Storyboard, Edit, Mood board, Sheets, Word, Slides, Studio inventory, Picture breakdown and Organizer are available directly. The type filter and New module dialog also include Cutroom and SceneFlow. Resources and Library remain in Workspace. Existing index and document links still open.
+The expandable Modules section follows the QBoard 70.1 shortcut order. Script, Storyboard, Edit, Mood board, Sheets, Word, Slides, Studio inventory, Picture breakdown and Organizer are available directly. The type filter and New module dialog also include Cutroom and SceneFlow. The Workspace sidebar has one Resources entry. Library lives inside Resources. Existing index and document links still open.
 
 Choose a location, select a tool, set the name and destination, then create the file. The editor opens in a new tab. A blocked pop-up exposes an explicit Open module link. Search matches names, the layout choice persists and Open directory keeps the selected project or department. The options button and right-click both expose details. General files support local comments, preview access roles and linking to a project or department. Project files use existing Portal boards and sharing. The General catalog and editor files are separate from Workspace data backups. Linking does not copy their contents to a shared service.
 

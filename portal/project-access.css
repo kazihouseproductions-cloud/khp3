@@ -1,0 +1,263 @@
+/* Project options use plain action rows with one boundary on each side of the list. */
+dialog:has(.projectMenu) {
+  width: min(432px, 94vw);
+  scrollbar-width: thin;
+}
+.projectMenuTop,
+.accessProject,
+.accessFooter,
+.accessGroups,
+.accessLock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.projectMenuTop,
+.accessProject {
+  justify-content: space-between;
+}
+.projectMenuTop .projectLocation,
+.accessProject .projectLocation {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  color: var(--muted);
+  font-size: 13px;
+}
+:is(.projectMenuTop, .accessProject) .projectLocation a:last-child {
+  color: var(--ink);
+  font-weight: 650;
+}
+.projectMenuTop .btn {
+  flex: none;
+}
+.projectActions {
+  display: grid;
+  padding: 8px 0;
+  margin: 15px 0;
+  border-block: 1px solid var(--line);
+}
+.projectActions button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 510;
+  padding: 7px 9px;
+  margin-inline: -9px;
+  border: 0;
+  box-shadow: none;
+}
+.projectActions button:first-child {
+  color: var(--action);
+  font-weight: 680;
+}
+.projectActions button svg {
+  color: var(--muted);
+  stroke-width: 1.8;
+}
+.projectActions button:first-child svg,
+.projectActions button:hover svg {
+  color: inherit;
+}
+.projectActions button:is(:hover, :focus-visible) {
+  color: var(--portal-deep);
+  background: var(--soft);
+  border-radius: 6px;
+}
+.projectQuiet .toggle {
+  width: 100%;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  font-size: 13.5px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.projectQuiet p {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 5px 0 0;
+  max-width: 43ch;
+}
+
+dialog:has(.projectAccess) {
+  width: min(580px, 95vw);
+  scrollbar-width: thin;
+}
+.accessProject {
+  margin-bottom: 16px;
+}
+.accessProject small,
+.accessLock {
+  flex-shrink: 0;
+}
+.accessSearch {
+  position: relative;
+  display: block;
+}
+.accessSearch svg {
+  position: absolute;
+  inset: 50% auto auto 12px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.accessSearch input[type="search"] {
+  width: 100%;
+  min-height: 39px;
+  padding-left: 37px;
+}
+.accessGroups {
+  margin-top: 6px;
+  gap: 21px;
+  border-bottom: 1px solid var(--line);
+}
+.accessGroups button {
+  padding: 11px 2px;
+  min-width: 30px;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 550;
+  border-bottom: 2px solid transparent;
+  text-align: center;
+}
+.accessGroups button[aria-pressed="true"] {
+  color: var(--action);
+  font-weight: 680;
+  border-color: currentColor;
+}
+.accessGroups button:hover {
+  color: var(--action);
+}
+.accessList {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  height: clamp(168px, calc(87dvh - 312px), 378px);
+  scroll-padding: 8px;
+}
+.accessRow {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 63px;
+  padding: 11px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.accessRow:last-child {
+  border-bottom: 0;
+}
+.accessTeam {
+  display: grid;
+  place-items: center;
+  color: var(--portal-deep);
+  background: var(--portal-selected);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  flex: none;
+}
+.accessName {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.accessName strong {
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 640;
+}
+.accessName small,
+.accessHint,
+.accessLock,
+.accessProject small,
+.accessFooter span {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.accessLock {
+  gap: 5px;
+}
+.accessRow select {
+  max-width: 42%;
+  width: 174px;
+  min-width: 0;
+  font-size: 13px;
+  min-height: 34px;
+  padding-block: 5px;
+}
+.accessRow.edited select {
+  background: var(--accent-soft);
+  color: var(--portal-deep);
+  font-weight: 600;
+}
+.accessRow input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: 5px;
+}
+.accessHint {
+  display: block;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+}
+.accessFooter {
+  margin-top: 18px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.accessFooter span {
+  margin-right: auto;
+  min-width: 0;
+}
+.accessFooter span:empty {
+  display: none;
+}
+@media (max-width: 520px) {
+  dialog:has(.projectAccess, .projectMenu) .modal {
+    padding-inline: 17px;
+    padding-bottom: 18px;
+  }
+  .projectActions button {
+    min-height: 40px;
+  }
+  .accessRow {
+    gap: 8px;
+    padding-inline: 2px;
+    flex-wrap: wrap;
+  }
+  .accessName {
+    flex: 1 1 120px;
+  }
+  .accessRow select {
+    font-size: 12px;
+    width: 144px;
+    max-width: 100%;
+    margin-left: auto;
+  }
+  .accessProject {
+    flex-wrap: wrap;
+    gap: 3px 10px;
+  }
+  .accessFooter span:not(:empty) {
+    flex-basis: 100%;
+  }
+  .accessFooter {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 365px) {
+  .accessRow select {
+    margin-left: 38px;
+    flex: 1 1 80%;
+    max-width: calc(100% - 38px);
+  }
+}

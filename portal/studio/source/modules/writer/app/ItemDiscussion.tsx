@@ -162,6 +162,25 @@ export function MessageTaskMarker({doc,message,readOnly}:{doc:Y.Doc;message:Boar
       {(task.fromMessage||task.title!==message.body)&&<span>{task.title}</span>}<small>Assigned to {task.assignee.name}</small><TaskDue value={task.dueDate}/></label>
   })}</>
 }
+export function BoardReplyComposer({doc,thread,me}:{doc:Y.Doc;thread:BoardThread;me:Writer}){
+  const q=parent.qStudio
+  function sharing(){
+    if(!q?.sharedDiscussion?.(thread.id))return false
+    if(thread.assetKey)return q.threads(thread.assetKey).some(name=>name!=='Item only')
+    const key=thread.imageId?'boardCard/image/'+thread.imageId:thread.boardCardId?'boardCard/'+thread.boardCardId:''
+    return !!key&&!!doc.getMap<string[]>('discussionRouting').get('out/'+key)?.length
+  }
+  const share=sharing()
+  return <>
+    {share&&<small>Replies also appear in project Messages.</small>}
+    <Composer doc={doc} me={me} threadId={thread.id} assetKey={thread.assetKey}
+      label="Reply" draftId={thread.id} reply submit={(body,refs,images,onStored)=>
+        replyToBoardThread(doc,thread.id,body,me,refs,images,id=>{
+          onStored?.(id)
+          if(share&&sharing())void q.discussReply(thread.id,id,body,images)
+        })}/>
+  </>
+}
 export function Conversation({doc,thread,me,readOnly}:{doc:Y.Doc;thread:BoardThread;me:Writer;readOnly:boolean}){
   return <section aria-label="Conversation" className="cut-conversation">
     <RecentMessages key={thread.id}>{[thread.root,...thread.replies].map(row=><div key={row.id}><Message doc={doc} message={row} me={me} readOnly={readOnly}/><MessageTaskMarker doc={doc} message={row} readOnly={readOnly}/></div>)}</RecentMessages>
@@ -169,10 +188,10 @@ export function Conversation({doc,thread,me,readOnly}:{doc:Y.Doc;thread:BoardThr
       {thread.resolved&&<small>Resolved</small>}
       {!readOnly&&<button type="button" title={thread.resolved?'Reopen thread':'Resolve thread'} aria-label={thread.resolved?'Reopen thread':'Resolve thread'} onClick={()=>resolveBoardThread(doc,thread.id,!thread.resolved)}>{thread.resolved?<CheckCheck size={16}/>:<Check size={16}/>}</button>}
     </div>
-    {!thread.resolved&&!readOnly&&<Composer doc={doc} me={me} threadId={thread.id} assetKey={thread.assetKey} label="Reply" draftId={thread.id} reply submit={(body,refs,images,onStored)=>replyToBoardThread(doc,thread.id,body,me,refs,images,onStored)}/>}
+    {!thread.resolved&&!readOnly&&<BoardReplyComposer doc={doc} me={me} thread={thread}/>}
   </section>
 }
-export function ScopeMessages({doc,scope,me,readOnly,label='Add a comment'}:{doc:Y.Doc;scope:ThreadScope;me:Writer;readOnly:boolean;label?:string}){
+export function ScopeMessages({doc,scope,me,readOnly,sourceCard,label='Add a comment'}:{doc:Y.Doc;sourceCard?:Record<string,string|boolean>;scope:ThreadScope;me:Writer;readOnly:boolean;label?:string}){
   useBoardChanges(doc)
   const assetKey=scope.kind==='asset'?scope.assetKey:''
   const key=assetKey||(scope.kind==='image'?'boardCard/image/'+scope.imageId:'')||(scope.kind==='project'&&scope.boardCardId?'boardCard/'+scope.boardCardId:'')
@@ -225,6 +244,7 @@ export function ScopeMessages({doc,scope,me,readOnly,label='Add a comment'}:{doc
   return <div ref={box} className="thread-scoped-list item-message-board" aria-label={title?'Discussion for '+presentationName(title):'Discussion'}>
     {key&&<div className="discussionRoutes">
      <RouteRow label="Post to" values={post} readOnly={readOnly} change={next=>routes.set('out/'+key,next)} manage={useItemRoutes?()=>q.editThreads(key):undefined}/>
+     <small>{!post.length?'Comments stay on this item.':q.projectMessages?'Posts are visible in project Messages.':'Posts stay in this module.'}</small>
      <RouteRow label="Receive from" values={receive} readOnly={readOnly} change={next=>routes.set('in/'+key,next)}/>
     </div>}
     {assetKey&&<ItemDiscussionSources {...sources}/>}
@@ -242,7 +262,7 @@ export function ScopeMessages({doc,scope,me,readOnly,label='Add a comment'}:{doc
     })}</RecentMessages>
     {!readOnly&&<Composer doc={doc} me={me} assetKey={scope.kind==='asset'?scope.assetKey:undefined}
       label="Message" draftId={JSON.stringify(scope)}
-      submit={(body,refs,images)=>{const id=postBoardThread(doc,scope,body,me,refs,images);if(id&&key)q.discuss(key,body,id,images,useItemRoutes?undefined:post);return id}}/>}
+      submit={(body,refs,images)=>{const id=postBoardThread(doc,scope,body,me,refs,images);if(id&&key)q.discuss(key,body,id,images,useItemRoutes?undefined:post,sourceCard);return id}}/>}
     {readOnly&&!rows.length&&<p className="threads-empty">No messages yet.</p>}
     {image&&<ImageViewer image={image} close={()=>setView('')}/>}
   </div>

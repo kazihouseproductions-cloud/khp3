@@ -22,9 +22,10 @@ portal/index.html
         Messages → Thread → MessageBody, MessageTools, Composer, CaptureMedia
         Calendar → useCalendarTools, schedule
         Modules → scopes, shortcuts, search, type filter, icon or list view
-        Resources → files, links, tool shortcuts, PersonalBoards, CompareImages
-        LibraryView, Creative, StoryIndex, DivisionsPage
+        Resources → resourceRows, LibraryView, tool shortcuts, PersonalBoards, CompareImages
+        Creative, StoryIndex, DivisionsPage
         Attendance, SyncPanel, Reports, Profile, Settings, Admin, Accounts
+      Dialog → ProjectOptions → ProjectAccess → ConfirmAdmin for administrator rule changes
       Dialog → NewModule, ModuleDetails, StandaloneActions, PlanTask, StageDecision, ReviewRequest and WorkspaceData
       ModuleStudio → same-origin Studio host → Writer or Flow editor
       PictureEditor or LinkedEditor → same-origin isolated editor frame
@@ -50,13 +51,20 @@ Hashes have a page, optional ID and tab, then optional subitem and anchor. Space
 | #/Calendar/{YYYY-MM-DD} | Optional selected date. Day, Week, Month and Year views, project and team filters, shoots and local markers |
 | #/Modules and #/Modules/{location}/{type} | modules.jsx. General, p:{project} or d:{team}. An omitted type or Overview shows all. The module rail becomes a location selector on mobile |
 | #/Module/{id} | module-store.jsx. Recheck the local file and account before mounting Studio. Closing returns to its location. A pasted URL does not grant access |
-| #/Resources/{view} | resource-desk.jsx. Files and links, Modules, Personal boards and Compare. Reuses EntryForm, project uploads, ProjectDiscussion and existing editor routes |
-| #/Library, #/Moodboard, #/Cutroom, #/Storyboard, #/SceneFlow | Tool indexes. Tool/project/board routes with optional selection enter an editor. Asset Browser redirects to Library |
+| #/Resources/{view} | resource-desk.jsx. All resources, Library, Modules, Personal boards and Compare. resource-rows.mjs merges projected files, links, notes and assets. LibraryView retains folder, type and destination filters. The project picker still supports inline linking |
+| #/Library and #/Asset%20Browser | deskRedirect replaces legacy bookmarks with #/Resources/Library without creating another history entry |
+| #/Moodboard, #/Cutroom, #/Storyboard, #/SceneFlow | Tool indexes. Tool/project/board routes with optional selection enter an editor |
 | #/Divisions/{id}/{tab} | spaces.jsx plus space-directory, space-people, space-production, space-office and space-shared. Includes Work calendar and Projects. Teams is a legacy alias |
 | #/Reports/{id}, #/Attendance, #/Profile, #/Settings | Request detail, punch review, self-service profile, security and preferences |
 | #/Admin, #/Accounts, #/Preview | Requires the admin projection, finance projection or local preview mode respectively |
 
 The shared project-navigation.jsx controls separate destinations. Selecting a task title opens its record. Selecting a project path segment opens that project’s Overview. Open board is the filled primary action on the project header and board list. The projectTrail helper follows accessible parent IDs and stops at a missing or repeated ID. Location links are siblings of record buttons and support keyboard activation and opening a new tab.
+
+## Project options and access
+
+The project list and overview use ProjectOptions in project-access.jsx. Its action list has a divider above and below. The primary access button opens a second native dialog. Existing Members shortcuts resolve to the same Edit access or View access dialog. The search field receives focus. The All, Users and Teams filters keep unsaved changes. A scrollable list leaves search and review actions visible.
+
+project-access.mjs computes the same draft rules for this dialog and the full Admin editor. Administrators use useChanges and ConfirmAdmin. Back to editing restores the original query, type filter and draft. Other roles see only the projected directory. Subproject sharing uses the existing membership action.
 
 ## Module navigation and editors
 

@@ -14,7 +14,7 @@ function ExistingConversation({doc,threadId,readOnly}:{doc:Y.Doc;threadId:string
   return thread?<Conversation doc={doc} me={me} thread={thread} readOnly={readOnly}/>:null
 }
 
-export function BoardCardFeedback({doc,scope,threadId,title,readOnly}:{doc:Y.Doc;scope?:ThreadScope;threadId?:string;title:string;readOnly:boolean}){
+export function BoardCardFeedback({doc,scope,threadId,title,readOnly,sourceCard}:{doc:Y.Doc;sourceCard?:Record<string,string|boolean>;scope?:ThreadScope;threadId?:string;title:string;readOnly:boolean}){
   const me=useContext(WriterContext),anchor=useRef<HTMLButtonElement>(null),panel=useRef<HTMLElement>(null)
   const [position,setPosition]=useState<{left:number;top:number}|null>(null)
   const opened=!!position
@@ -31,6 +31,6 @@ export function BoardCardFeedback({doc,scope,threadId,title,readOnly}:{doc:Y.Doc
   }}><MessageCircle size={14}/></button>
   {position&&createPortal(<section ref={panel} className="board-card-discussion" role="dialog" aria-label={'Discussion for '+title} style={position} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'){setPosition(null);anchor.current?.focus()}}}>
     <header><MessageCircle size={15}/><strong>{title}</strong><button type="button" title="Close discussion" aria-label="Close discussion" onClick={()=>{setPosition(null);anchor.current?.focus()}}><X size={15}/></button></header>
-    {threadId?<ExistingConversation doc={doc} threadId={threadId} readOnly={readOnly}/>:scope?<ScopeMessages doc={doc} scope={scope} me={me} readOnly={readOnly} label="Add feedback"/>:null}
+    {threadId?<ExistingConversation doc={doc} threadId={threadId} readOnly={readOnly}/>:scope?<ScopeMessages doc={doc} scope={scope} sourceCard={sourceCard} me={me} readOnly={readOnly} label="Add feedback"/>:null}
   </section>,document.body)}</>
 }

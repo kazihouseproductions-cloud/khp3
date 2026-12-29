@@ -11,6 +11,7 @@ export type ItemKind =
 export type Tool = "select" | "grab" | "connect" | "comment" | "rotate";
 
 export interface ThreadMessage {
+  projectPost?: boolean;
   attachments?: { id: string; name: string; url: string }[];
   id: string;
   author: string;

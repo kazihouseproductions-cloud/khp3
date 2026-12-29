@@ -50,13 +50,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { day } from "./seed.mjs";
-import {
-  can,
-  current,
-  destinations,
-  messageLinks,
-  messageTitle,
-} from "./model.mjs";
+import { current, destinations, messageLinks } from "./model.mjs";
+import { messageTitle } from "./message-preview.mjs";
 import { updates as signals, suggestions } from "./updates.mjs";
 import { searchPortal } from "./search.mjs";
 import {
@@ -128,6 +123,8 @@ import {
 } from "./account";
 import { ProjectPages, Notices, Alerts, Notifications } from "./project-pages";
 import { Admin, ConfirmAdmin } from "./admin";
+import { ProjectOptions, ProjectAccess } from "./project-access";
+import { canEditProjectAccess } from "./project-access.mjs";
 import { ShieldCheck, BookOpen } from "lucide-react";
 import {
   ProjectCreative,
@@ -140,7 +137,7 @@ import {
   ReferencePicker,
 } from "./creative-pages";
 import { tools, boardRef } from "./creative-links.mjs";
-import { LibraryView, ProjectLibrary, WorkCover } from "./production";
+import { ProjectLibrary, WorkCover } from "./production";
 import { canLinkAsset, filePlaces } from "./production.mjs";
 import { SourceButton } from "./creative-pages";
 import { PictureButton, PictureEditor } from "./picture";
@@ -163,7 +160,7 @@ import { pictureTasks } from "./picture.mjs";
 import { SyncPanel, ReaderForm } from "./reader-panel";
 import { Wallet } from "lucide-react";
 import { Accounts, EditProfile, JournalForm, StaffProfile } from "./staff";
-import { MessageTools, ThreadOptions, messageMatches } from "./message-tools";
+import { MessageTools, ThreadOptions, messageMatches, useModuleThreads } from "./message-tools";
 import {
   Gauge,
   LibraryBig,
@@ -229,7 +226,6 @@ const sections = {
   Taskboard: Columns3,
   Messages: MessageSquare,
   Calendar: CalendarDays,
-  Library: Images,
   Moodboard: Palette,
   Cutroom: BookOpen,
   Storyboard: Columns3,
@@ -249,7 +245,6 @@ const groups = [
     "Messages",
     "Calendar",
     "Resources",
-    "Library",
   ],
   ["Modules"],
   ["Studio", "Divisions", "Attendance", "Supervisor", "Reports"],
@@ -347,17 +342,8 @@ function App() {
     sub = "",
     anchor = "",
   ] = redirect || raw;
-  const page =
-    requested === "Asset Browser"
-      ? "Library"
-      : requested === "Teams"
-        ? "Divisions"
-        : requested;
-  const pid = page === "Library" ? "" : routeId;
-  useEffect(() => {
-    if (page === "Library" && location.hash !== "#/Library")
-      history.replaceState(null, "", "#/Library");
-  }, [page, route]);
+  const page = requested === "Teams" ? "Divisions" : requested;
+  const pid = routeId;
   const update = (data) =>
     setD((old) => (!old || data.rev >= old.rev ? data : old));
   useEffect(() => {
@@ -515,6 +501,11 @@ function App() {
     setMobile(false);
   }
   function open(type, props = {}) {
+    if (type === "Members") {
+      type = canEditProjectAccess(d, pick(d.projects, props.project))
+        ? "Edit access"
+        : "View access";
+    }
     if (type === "Task details") {
       const task = pick(d.tasks, props.task);
       if (!task) return say("Task unavailable.");
@@ -612,7 +603,6 @@ function App() {
     Messages: Messages,
     Notifications,
     Calendar: Calendar,
-    Library: LibraryView,
     Moodboard: Creative,
     Cutroom: Creative,
     Storyboard: tab === "Overview" ? StoryIndex : Missing,
@@ -627,7 +617,7 @@ function App() {
   const Screen =
     page === "Projects" && tab === "Task"
       ? TaskPage
-      : !["Library", "Cutroom"].includes(page) &&
+      : !["Resources", "Cutroom"].includes(page) &&
           ["Discussion", "File"].includes(tab)
         ? RecordPage
         : mods[page] || Directory;
@@ -2038,7 +2028,8 @@ function Thread({ ids, target, parent = undefined, full = false }) {
   const [toolsVisible, showTools] = useState(false),
     [query, find] = useState(""),
     [mode, filter] = useState("All");
-  const filtering = toolsVisible && (!!query || mode !== "All");
+  const modules = useModuleThreads(target, toolsVisible);
+  const filtering = toolsVisible && (!!query || mode !== "All" || modules.active);
   const project = pick(d.projects, target),
     room =
       project?.name ||
@@ -2061,7 +2052,10 @@ function Thread({ ids, target, parent = undefined, full = false }) {
         d.posts
           .filter(
             (m) =>
-              inConversation(m) && messageMatches(d, m, mode, query, local),
+              inConversation(m) &&
+              (!modules.active || modules.includes(m) ||
+                (m.parent && modules.includes(pick(d.posts, m.parent) || m))) &&
+              messageMatches(d, m, mode, query, local),
           )
           .map((m) => m.parent || m.id),
       )
@@ -2222,6 +2216,7 @@ function Thread({ ids, target, parent = undefined, full = false }) {
       {toolsVisible && (
         <ThreadOptions
           target={target}
+          modules={modules}
           mode={mode}
           setMode={filter}
           query={query}
@@ -3478,7 +3473,7 @@ function Dialog() {
       "Change password": SecurityForm,
       "Set password": SecurityForm,
       "Sign out": Logout,
-      "Project options": Options,
+      "Project options": ProjectOptions,
       "Request sync": ReaderForm,
       "Assign PIN": ReaderForm,
       "Edit assignment": ReaderForm,
@@ -3502,7 +3497,8 @@ function Dialog() {
       "Item details": EntryForm,
       "Add to directory": EntryForm,
       "Plan production tasks": Planner,
-      Members: Roster,
+      "Edit access": ProjectAccess,
+      "View access": ProjectAccess,
     }[m.type] || NewItem;
   if (
     (m.space && !d.spaces[m.space]) ||
@@ -3870,137 +3866,6 @@ function RestoreProject() {
         Restore project
       </Btn>
     </div>
-  );
-}
-function Options() {
-  const { modal: m, open, go, d, send } = use(),
-    key = m.project,
-    quiet = d.prefs.quiet || [],
-    on = quiet.includes(key);
-  return (
-    <div className="stack">
-      <div>
-        <Toggle
-          label="Direct alerts only"
-          on={on}
-          toggle={() =>
-            send(
-              {
-                op: "prefs",
-                value: {
-                  quiet: on ? quiet.filter((k) => k !== key) : [...quiet, key],
-                },
-              },
-              "Notification preference saved",
-            )
-          }
-        />
-        <p>
-          Keep mentions, replies to your posts, assignments, deadlines and
-          reviews. This setting applies to this project only.
-        </p>
-      </div>
-      {[
-        "Open board",
-        "Open project",
-        "New task",
-        "Upload",
-        "Members",
-        ...(manager
-          ? ["Project settings", "New subproject", "Manage phases"]
-          : []),
-        "Project expenses",
-        ...tools,
-      ].map((label) => (
-        <Btn
-          key={label}
-          className={label === "Open board" ? "primary openBoard" : ""}
-          icon={label === "Open board" ? Columns3 : null}
-          onClick={() =>
-            label === "Open project"
-              ? go("Projects", key)
-              : label === "Open board"
-                ? go("Taskboard", key)
-                : tools.includes(label)
-                  ? go(label, key)
-                  : open(label, { project: key, space: "p:" + key })
-          }
-        >
-          {label}
-        </Btn>
-      ))}
-    </div>
-  );
-}
-function Roster() {
-  const { modal, d, send, show, go } = use(),
-    p = pick(d.projects, modal.project),
-    [list, set] = useState(p?.members || []),
-    [query, find] = useState("");
-  const manage = d.admin || (d.rights.includes("share") && p?.parent);
-  if (!p) return <Missing />;
-  const members = Object.keys(people).filter(
-    (u) =>
-      people[u].active &&
-      matches([name(u), people[u].role, people[u].team].join(" "), query) &&
-      ((manage && d.contacts.includes(u)) || can(p, u)),
-  );
-  return (
-    <>
-      <p>
-        <ProjectLocation project={p.id} /> · Project membership
-      </p>
-      {d.admin && (
-        <Btn
-          icon={ShieldCheck}
-          onClick={() => go("Admin", "Access", "project:" + p.id)}
-        >
-          Manage access rules
-        </Btn>
-      )}
-      <input
-        type="search"
-        aria-label="Find a project member"
-        placeholder="Find by name, position or department"
-        value={query}
-        onChange={(e) => find(e.target.value)}
-      />
-      {!members.length && (
-        <Empty>No matching members. Try another name or position.</Empty>
-      )}
-      {members.map((u) => (
-        <label className="item" key={u}>
-          <Avatar u={u} />
-          {name(u)}
-          <small>{p.fixed?.[u] || people[u].role}</small>
-          <input
-            type="checkbox"
-            aria-label={name(u)}
-            disabled={!manage || !!p.fixed?.[u]}
-            checked={!manage || p.fixed?.[u] ? can(p, u) : list.includes(u)}
-            onChange={() =>
-              set(list.includes(u) ? list.filter((x) => x !== u) : [...list, u])
-            }
-          />
-        </label>
-      ))}
-      {manage && (
-        <Btn
-          className="primary"
-          onClick={async () => {
-            if (
-              await send(
-                { op: "members", members: list, project: p.id },
-                "Members saved",
-              )
-            )
-              show(null);
-          }}
-        >
-          Save members
-        </Btn>
-      )}
-    </>
   );
 }
 function NewItem() {

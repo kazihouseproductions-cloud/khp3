@@ -51,7 +51,7 @@ function qCreate(item,x={}){
  return task
 }
 async function qSync(data,old){
- const list=data.items.filter(i=>i.category==='Feedback'&&(qFind(i)||!i.clipId||qDue(i)))
+ const list=data.items.filter(i=>i.category==='Feedback'&&i.status!=='draft'&&(qFind(i)||!i.clipId||qDue(i)))
  const changes=list.filter(i=>{let t=qFind(i);return !t||t.origin.status!==i.status||t.origin.name!==i.name||t.origin.owner!==i.owner||t.origin.url!==i.url||t.origin.department!==i.department||t.origin.time!==i.time})
  const waiting=data.items.filter(i=>i.clipId&&i.category==='Feedback'&&i.status!=='draft'&&qMine(i)&&i.created&&!qFind(i)&&!qDue(i)&&qMode()==='After 1 hour'&&qScope.startsWith('p/')).map(i=>({scope:qScope,by:actor,item:i}))
  const pending=(db.feedbackQueue||[]).filter(r=>r.scope===qScope&&r.by===actor)
@@ -102,6 +102,7 @@ function flowSyncQueue67(sync,media,isBusy,report,schedule=setTimeout){
  }
 }
 function qRenderModule(){
+ syncPortalThreads()
  if(!Object.hasOwn(qKinds,qRoute)||!qScope||!qOn(qScope,qRoute)){document.body.innerHTML='<a href="/">Return to KHP Portal</a> · Module unavailable';return}
  if(qReady){if(JSON.stringify(window.qStudio.positionTabs)!==JSON.stringify(qLead(qScope)?null:position62(db,qScope,actor))){location.reload();return}window.qStudio.refresh?.();if(!window.qStudio.view&&qLevel(qScope,qRoute)!=='Edit'){location.reload();return}qSide();return}
  if(qLoading)return
@@ -251,7 +252,7 @@ if(qParams.get('hub')){page='Modules';qSelected=qParams.get('hub')}
 let qPeer=null,qFocus='',qPicked=new Set(),qDraft='',qMoment=null,qChannel='',qDirect=''
 const qMode=()=>localStorage.getItem('delivery:'+qScope+':'+actor)||'After 1 hour'
 const qMine=i=>(i.authorId||i.author)===actor
-const qDue=i=>qMine(i)&&i.status!=='draft'&&i.created&&(qMode()==='Immediately'||qMode()==='After 1 hour'&&Date.now()-i.created>=3600000)
+const qDue=i=>feedbackDue(i,actor,qMode())
 const qStatus=id=>{const t=qFind({id});return t&&{status:({'Submitted':'done',Approved:'approved',Complete:'complete'})[t.status]||'pending',assigneeId:t.owner||undefined}}
 function qIssue(i,x={},group='Shot'){
  const key=group==='Scene'?i.scene:group==='Shot'?i.clipId:null
@@ -345,6 +346,7 @@ function qLink(o){
  }
  if(o.shared36)return productionLink36(o);return qUrl(o.scope,o.kind,o.link||o.id)+(o.at!=null?'&at='+Number(o.at):'')+(o.rangeEnd>o.rangeStart?'&from='+Number(o.rangeStart)+'&to='+Number(o.rangeEnd):'')}
 function qAttachment(m){
+ if(m.portalCard)return btn('Moodboard · Open comment','qsPortalCard:'+m.id,'textbtn')
  const o=m.reference
  if(!o||!qOn(o.scope,o.kind))return ''
  if(o.shared36&&o.mode==='animatic')return '<div class="qRef"><a target="_blank" rel="noopener" href="'+E(qLink(o))+'">'+E(scopeName(o.scope)+' · '+o.name)+' ↗</a><button type="button" class="tab" data-anim44="'+E(JSON.stringify(o))+'">Preview</button><div></div></div>'
@@ -364,7 +366,7 @@ function qDraw(box,q,ts,items,pos){
  if(qPanel==='Tasks')html=deskTasks(ts,current)
  else if(qPanel==='Calendar'){const entries=ts.filter(t=>t.due&&!hiddenCalendars.has(t.calendarId||''));html=calendarTools35()+qCalendar(entries)+deskRows(entries.sort((a,b)=>a.due.localeCompare(b.due)))}
  else if(qPanel==='Team')html=deskSearch()
- else if(qPanel==='Task chat'&&tget(deskDetail))html='<div class="qChat">'+btn('‹ '+E(tget(deskDetail).title),'qsBackJob','textbtn')+'<div id="qLog" class="messageLog">'+chatHistory(taskMessages(deskDetail).filter(m=>deskAllowed(m)&&humanMessage(m)),false,false)+'</div><textarea id="qText" placeholder="Message about this task">'+E(qDraft)+'</textarea>'+btn('Send','qsPost','primary')+'</div>'
+ else if(qPanel==='Task chat'&&tget(deskDetail))html='<div class="qChat">'+btn('‹ '+E(tget(deskDetail).title),'qsBackJob','textbtn')+'<div id="qLog" class="messageLog">'+chatHistory(taskMessages(deskDetail).filter(m=>deskAllowed(m)&&humanMessage(m)&&!m.reply),false,true)+'</div><textarea id="qText" placeholder="Message about this task">'+E(qDraft)+'</textarea>'+btn('Send','qsPost','primary')+'</div>'
  else if(qPanel==='Messages')html=deskMessages(q,current)
  else if(qPanel==='Scene')html=deskScene()
  else if(qPanel==='Documents')html=deskDocs(qScope)
@@ -450,6 +452,12 @@ async function qMore(a,v){
  if(!qDraft.trim()&&!qMoment)return
  const m={...msg(qFind(item||{})?.id||'',qDraft.trim()||'','Message'),channel:qChannel||deskThread(item),reference:ref,mentions:deskTags(qDraft)}
  if(qDirect&&qLead(qScope))m.direct=[actor,qDirect];if(item)m.itemKey=deskKey(qScope,item);deskDest(m,item);routeMessage(m)
+ if(!qParams.has('localModule')&&!m.direct&&m.channel==='Item only')return note('Choose a project thread or use the item discussion.')
+ if(!m.reference&&!m.direct&&!qParams.has('localModule')&&portalTarget()){
+   const origin=currentPortalOrigin()
+   m.reference={...(origin||{id:'board',name:q.title,shared36:true}),kind:qRoute,scope:qScope}
+ }
+ m.reference=portalMessageReference(m.reference)
  if(await save(()=>db.messages.push(m))){qDraft='';qMoment=null;$('#qText')?.blur();qSide()}
  }
 }

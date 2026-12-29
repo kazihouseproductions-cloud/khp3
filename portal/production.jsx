@@ -12,7 +12,6 @@ import {
   Columns2,
   Play,
   Unlink,
-  Construction,
   Film,
   Pencil,
   BookOpen,
@@ -25,7 +24,6 @@ import {
   Field,
   Select,
   Tabs,
-  Heading,
   name,
   pick,
   pathOf,
@@ -577,7 +575,8 @@ export function ShotList({ b, choose, selected, addVersion }) {
                   {t.due && <small>Due {t.due}</small>}
                 </span>
                 <strong>
-                  <TaskSymbol task={t} small />{t.title}
+                  <TaskSymbol task={t} small />
+                  {t.title}
                   {t.review === "Changes requested" && (
                     <small>{deliveries(t).at(-1)?.decision?.note}</small>
                   )}
@@ -1008,7 +1007,7 @@ export function ConnectWork({ r, choices }) {
   );
 }
 
-export function LibraryView({ project, inline = false }) {
+export function LibraryView({ project = "", inline = false }) {
   const { d, open, send, busy, go } = use();
   const [q, find] = useViewSetting("librarySearch", ""),
     [folder, limit] = useViewSetting("libraryFolder", ""),
@@ -1029,44 +1028,23 @@ export function LibraryView({ project, inline = false }) {
   );
   if (d.deployed)
     return (
-      <>
-        {!inline && <Heading>Library</Heading>}
-        <section className="panel box stack">
-          <span className="prodPending">
-            <Construction size={16} /> Under construction
-          </span>
-          <h2>Shared asset library</h2>
-          <p>
-            NAS indexing is being prepared. You can already upload files, keep
-            versions and attach references inside each project.
-          </p>
-          <div>
-            <Btn
-              onClick={() =>
-                project ? go("Projects", project, "Files") : go("Projects")
-              }
-            >
-              {project ? "Open project files" : "Browse projects"}
-            </Btn>
-          </div>
-        </section>
-      </>
+      <div className="empty">
+        <p>
+          Library indexing is unavailable. Uploaded files are available in each
+          project.
+        </p>
+        <Btn
+          onClick={() =>
+            project ? go("Projects", project, "Files") : go("Resources")
+          }
+        >
+          {project ? "Open project files" : "All resources"}
+        </Btn>
+      </div>
     );
   const filters = (k) => [...new Set(available.map((x) => x[k]))].sort();
   return (
     <div className={"prodLibrary" + (inline ? " inline" : "")}>
-      {!inline && (
-        <Heading
-          sub="Browse sample assets and link them to a project."
-          actions={
-            <span className="prodPending">
-              <Construction size={15} /> NAS indexing · Under construction
-            </span>
-          }
-        >
-          Library
-        </Heading>
-      )}
       <div className="prodFilters">
         <input
           type="search"
@@ -1091,7 +1069,7 @@ export function LibraryView({ project, inline = false }) {
         />
       </div>
       <div className="between wrap">
-        <small>{plural(items.length, "asset")}</small>
+        <small>{plural(items.length, "sample asset")}</small>
         {!project && (
           <Select
             label="Destination project"

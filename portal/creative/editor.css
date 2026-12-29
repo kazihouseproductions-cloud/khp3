@@ -172,3 +172,30 @@
     display: none;
   }
 }
+.comment-tools .postDestination {
+  min-width: 0;
+  max-width: 146px;
+  color: #f3f5fa;
+  border: 1px solid #666;
+  background: #36383f;
+  border-radius: 6px;
+  padding: 3px 4px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.comment-thread .projectLabel {
+  color: #84ccff;
+  font-size: 11px;
+}
+.comment-thread .postError {
+  position: absolute;
+  width: 100%;
+  bottom: 100%;
+  color: white;
+  background: #9b2935;
+  padding: 6px;
+  font-size: 13px;
+  border-radius: 6px;
+}

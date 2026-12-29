@@ -26,7 +26,7 @@ export function BoardCard({
   onBreakdown,
   commentAuthor,
   focusComment,
-  sharedComments,
+  onPostProject,
   onPostComment,
   onExpandTable,
   onResize,
@@ -50,7 +50,7 @@ export function BoardCard({
   onBreakdown: () => void;
   commentAuthor: string;
   focusComment: boolean;
-  sharedComments: boolean;
+  onPostProject: (text:string, request:string) => Promise<void>;
   onPostComment: (text: string) => void;
   onExpandTable: (axis: "row" | "column") => void;
   onResize: (dx: number, dy: number) => void;
@@ -249,7 +249,7 @@ export function BoardCard({
           messages={item.messages}
           author={commentAuthor}
           focusComposer={focusComment}
-          shared={sharedComments}
+          onPostProject={onPostProject}
           disabled={locked}
           onPost={onPostComment}
         />

@@ -1,5 +1,6 @@
 import { day } from "./seed.mjs";
-import { messageTitle, messageLinks } from "./model.mjs";
+import { messageLinks } from "./model.mjs";
+import { messageTitle } from "./message-preview.mjs";
 import {
   commentIsForMe,
   mentionedUsers,

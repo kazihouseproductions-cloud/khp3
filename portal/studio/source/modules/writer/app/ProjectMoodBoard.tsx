@@ -768,7 +768,9 @@ function FreeformBoard({doc,directory,inspectScene,sceneFace,overview,scopeDepar
               {!readOnly&&<button title={c.kind==='folder'&&!shortcut?'Remove folder from this board':c.kind==='frame'?'Remove frame and keep cards':'Remove from this board'} aria-label={'Remove '+name+' from board'} onClick={()=>remove([c.id])}><Trash2 size={14}/></button>}</div>
             <div className="pm-side-actions" data-board-control="">
               <ArtReaction doc={doc} imageId={c.presentation==='sticker'?(c.imageId||c.key||c.id):image?.id||c.id} name={name} readOnly={readOnly}/>
-              {image&&c.kind==='reference'?<BoardCardFeedback doc={doc} title={name} readOnly={readOnly} scope={{kind:'image',imageId:image.id,sceneId:c.scopeScene}}/>:<BoardCardFeedback doc={doc} title={c.kind==='note'?c.text||'Note':name} readOnly={readOnly} scope={asset?{kind:'asset',assetKey:asset.key}:{kind:'project',boardCardId:c.id}}/>}
+              <BoardCardFeedback doc={doc} title={c.kind==='note'?c.text||'Note':name} readOnly={readOnly}
+                sourceCard={{shared36:true,card:c.id,board:baseFolder.startsWith('desk/')?baseFolder.slice(5):'main',folder,boardMode:overview||'Freeform',name:name||'Mood board'}}
+                scope={image&&c.kind==='reference'?{kind:'image',imageId:image.id,sceneId:c.scopeScene}:asset?{kind:'asset',assetKey:asset.key}:{kind:'project',boardCardId:c.id}}/>
             </div>
             {c.kind==='reference'&&c.key===documentBoardKey?<ClipPreview doc={doc} id={c.imageId} readOnly={readOnly}/>:c.presentation==='sticker'?<BoardTextSticker doc={doc} asset={asset} image={c.kind==='reference'?image:undefined} name={name} scene={c.scopeScene} readOnly={readOnly}
               open={()=>{if(c.kind==='reference'&&image)inspectImage(image,c.scopeScene);else if(asset)open(asset.key,c.scopeScene)}}/>:

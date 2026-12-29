@@ -42,7 +42,7 @@ await build({
     sourcefile: "studio-host.js",
     resolveDir: root,
   },
-  bundle: process.argv.includes("--web-demo"),
+  bundle: true,
   inject: process.argv.includes("--web-demo")
     ? [resolve(root, "../demo-client.mjs")]
     : [],

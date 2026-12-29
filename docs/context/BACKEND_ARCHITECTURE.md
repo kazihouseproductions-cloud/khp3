@@ -48,6 +48,12 @@ Only supported Portal operations go over the network. Grouped capture, promotion
 
 Moving a range past its old deadline uses the extension operation first. A changed start requires a second task edit with the returned content revision. For a requested extension the local proposal carries the request ID and original start. The follow-up runs only in a workspace with that proposal, when approval matches it. A conflict or missing proposal can leave the new deadline with the old start. Verify both dates. There is no distributed transaction.
 
+## Resources and project access
+
+Resources combines the signed-in projection of files, space entries and available Library items. The view uses existing media URLs and the useAsset action. A project filter includes only applicable references. The protected service still has no NAS index. No separate asset listing endpoint was added.
+
+Project options uses the same access rules as Admin. An administrator previews an organization action of kind projectAccess, reviews affected accounts and task handoffs, then confirms against the reviewed revision. A non-admin with share can update direct membership of a visible subproject through members. Admin-managed and inherited grants are locked there. Team membership and department visibility alone do not confer project access. The server remains authoritative.
+
 ## Module storage boundary
 
 For a project or an eligible department, the picker sends the existing board action with the selected space, parent and tool. The returned board opens through the Portal editor URL. Project files use the existing directory permissions, membership and Studio APIs. Copy link omits the preview identity. A URL is not a grant.

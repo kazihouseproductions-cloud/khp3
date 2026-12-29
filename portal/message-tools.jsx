@@ -4,11 +4,44 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bookmark, Star, Camera, X, Mic, Crop, Pencil } from "lucide-react";
 import { use, pick, name, Btn, Select, matches } from "./shared";
-import { messageLinks, messageTitle, audience } from "./model.mjs";
+import { messageLinks, audience } from "./model.mjs";
+import { messageTitle } from "./message-preview.mjs";
+import { projectPosts, connectThreads, threadTopics, threadMatches } from "./module-threads.mjs";
 import { Find } from "./desk-local";
 import { routeMatches } from "./qboard-model.mjs";
 
-export function ThreadOptions({ target, mode, setMode, query, find }) {
+// Read project thread names only while the person is using the filters.
+// The same original post can belong to several threads without being copied.
+export function useModuleThreads(target, enabled) {
+  const { d } = use();
+  const [kind, setKind] = useState("");
+  const [topic, setTopic] = useState("");
+  const [index, setIndex] = useState(new Map());
+  const project = d.projects.some(p => p.id === target);
+  useEffect(() => {
+    if (!enabled || !project) return;
+    let active = true;
+    const query = new URLSearchParams({ project: target, as: d.user });
+    fetch("/studio-api/state?" + query, { cache: "no-store" })
+      .then(r => r.ok ? r.json() : null)
+      .then(result => {
+        if (!active || !result?.data) return;
+        const rows = connectThreads(result.data, projectPosts(d, target));
+        setIndex(new Map(Array.from(rows, ([id, m]) => [id, threadTopics(m)])));
+      })
+      .catch(() => { if (active) setIndex(new Map()); });
+    return () => { active = false; };
+  }, [enabled, project, target, d.posts, d.user]);
+  const topics = [...new Set([...index.values()].flat())].sort();
+  const selected = topics.includes(topic) ? topic : "";
+  return {
+    kind, setKind, topic: selected, setTopic, topics,
+    active: Boolean(kind || selected),
+    includes: m => threadMatches(m, kind) && (!selected || index.get(m.id)?.includes(selected)),
+  };
+}
+
+export function ThreadOptions({ target, mode, setMode, query, find, modules }) {
   const {
       d,
       desk: { local, put },
@@ -48,6 +81,13 @@ export function ThreadOptions({ target, mode, setMode, query, find }) {
     <div className="threadTools">
       <div className="deskBar">
         <Find label="Search messages" value={query} set={find} />
+        <Select label="Linked module" first="All modules"
+          options={["Cutroom", "SceneFlow", "Moodboard"]}
+          value={modules.kind} onChange={modules.setKind} />
+        {!!modules.topics.length && (
+          <Select label="Editor thread" first="All editor threads"
+            options={modules.topics} value={modules.topic} onChange={modules.setTopic} />
+        )}
         <Select
           label="Show messages"
           options={["All", "Attachments", "Saved", "Watching", "Reactions"]}

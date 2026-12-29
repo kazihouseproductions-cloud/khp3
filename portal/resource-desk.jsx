@@ -6,6 +6,9 @@ import {
   ArrowLeft,
   Plus,
   Upload,
+  Link2,
+  StickyNote,
+  MessageSquare,
   MoreHorizontal,
   GripHorizontal,
 } from "lucide-react";
@@ -13,12 +16,12 @@ import {
   use,
   id,
   pick,
+  FileSymbol,
   Field,
   Heading,
   Btn,
   Empty,
   Select,
-  Tabs,
   dates,
   name,
   imgFile,
@@ -27,6 +30,8 @@ import {
   matches,
   useViewSetting,
 } from "./shared";
+import { LibraryView } from "./production";
+import { resourceRows } from "./resource-rows.mjs";
 import { boardRoute } from "./space-directory";
 import { shortcuts } from "./spaces.mjs";
 
@@ -36,45 +41,21 @@ import { DeskUndo, Find } from "./desk-local";
 
 export function Resources() {
   const { d, pid, go, open } = use();
-  const pages = ["Files and links", "Modules", "Personal boards", "Compare"];
+  const pages = [
+    "All resources",
+    "Library",
+    "Modules",
+    "Personal boards",
+    "Compare",
+  ];
   const view = pages.includes(pid) ? pid : pages[0];
+  const shortLabels = { "All resources": "All", "Personal boards": "Boards" };
   const [project, set] = useViewSetting("resourcesProject", ""),
     [query, find] = useViewSetting("resourcesQuery", ""),
     [type, filter] = useViewSetting("resourcesType", "");
   const space = "p:" + project;
-  const entries = Object.entries(d.spaces).flatMap(([key, s]) =>
-    s.entries
-      .filter((r) => ["Link", "Note"].includes(r.kind))
-      .map((r) => ({
-        ...r,
-        space: key,
-        location: pick(
-          key.startsWith("p:") ? d.projects : d.teams,
-          key.slice(2),
-        )?.name,
-      })),
-  );
-  const resources = [
-    ...d.files.map((f) => ({
-      kind: "File",
-      id: f.id,
-      name: f.name,
-      space: "p:" + f.project,
-      location: pathOf(d, f.project),
-      text: d.tasks
-        .filter((t) => t.file === f.id)
-        .map((t) => t.title)
-        .join(" "),
-      url: "",
-    })),
-    ...entries,
-  ];
-  const rows = resources.filter(
-    (x) =>
-      (!project || x.space === space) &&
-      (!type || x.kind === type) &&
-      matches([x.name, x.text, x.location, x.url].join(" "), query),
-  );
+  const rows =
+    view === "All resources" ? resourceRows(d, project, type, query) : [];
   const modules = d.boards.filter(
     (b) =>
       (!project || b.project === project) &&
@@ -96,7 +77,7 @@ export function Resources() {
         actions={
           view === "Personal boards" ? (
             <DeskUndo />
-          ) : view === "Files and links" && target ? (
+          ) : view === "All resources" && target ? (
             <>
               <Btn icon={Upload} onClick={() => add("Upload")}>
                 Upload
@@ -114,8 +95,34 @@ export function Resources() {
       >
         Resources
       </Heading>
-      <Tabs values={pages} active={view} set={(v) => go("Resources", v)} />
-      {view === "Personal boards" ? (
+      <div
+        className="tabs resourceTabs"
+        role="group"
+        aria-label="Resource views"
+      >
+        {pages.map((page) => (
+          <button
+            key={page}
+            type="button"
+            className={view === page ? "active" : ""}
+            aria-pressed={view === page}
+            aria-label={page}
+            onClick={() => go("Resources", page)}
+          >
+            {shortLabels[page] ? (
+              <>
+                <span className="resourceLong">{page}</span>
+                <span className="resourceShort">{shortLabels[page]}</span>
+              </>
+            ) : (
+              page
+            )}
+          </button>
+        ))}
+      </div>
+      {view === "Library" ? (
+        <LibraryView />
+      ) : view === "Personal boards" ? (
         <PersonalBoards />
       ) : view === "Compare" ? (
         <CompareImages />
@@ -126,7 +133,7 @@ export function Resources() {
               label={
                 view === "Modules"
                   ? "Find a module"
-                  : "Find files, links or tasks"
+                  : "Find files, links or library assets"
               }
               value={query}
               set={find}
@@ -134,18 +141,23 @@ export function Resources() {
             <Select
               label="Resource project"
               options={d.projects.map((p) => [p.id, p.path])}
-              first="All projects and divisions"
+              first="All locations"
               value={project}
               onChange={set}
             />
             <Select
               label="Resource type"
               value={type}
-              first={view === "Modules" ? "All tools" : "All resources"}
+              first={view === "Modules" ? "All tools" : "All types"}
               options={
                 view === "Modules"
                   ? Object.keys(shortcuts)
-                  : ["File", "Link", "Note"]
+                  : [
+                      "File",
+                      "Link",
+                      "Note",
+                      ...(d.deployed ? [] : ["Library asset"]),
+                    ]
               }
               onChange={filter}
             />
@@ -201,15 +213,30 @@ export function Resources() {
           ) : (
             <>
               {rows.map((r) => (
-                <div key={r.space + r.id} className="deskLine">
-                  {r.kind === "File" && imgFile(r) && (
+                <div key={r.space + r.id} className="deskLine resourceRow">
+                  {(r.kind === "File" || r.kind === "Library asset") &&
+                  imgFile(r) ? (
                     <img
                       width="52"
                       height="40"
                       alt=""
                       loading="lazy"
-                      src={fileUrl(pick(d.files, r.id)) + "&width=360"}
+                      src={
+                        fileUrl(
+                          pick(r.kind === "File" ? d.files : d.library, r.id),
+                        ) + "&width=360"
+                      }
                     />
+                  ) : (
+                    <div className="resourceIcon" aria-hidden="true">
+                      {r.kind === "Link" ? (
+                        <Link2 size={18} />
+                      ) : r.kind === "Note" ? (
+                        <StickyNote size={18} />
+                      ) : (
+                        <FileSymbol file={r} />
+                      )}
+                    </div>
                   )}
                   <span className="locationRow">
                     <button
@@ -217,10 +244,12 @@ export function Resources() {
                       onClick={() =>
                         r.kind === "File"
                           ? open("File details", { file: r.id })
-                          : open("Item details", {
-                              space: r.space,
-                              entry: r.id,
-                            })
+                          : r.kind === "Library asset"
+                            ? open("File details", { asset: r.id, project })
+                            : open("Item details", {
+                                space: r.space,
+                                entry: r.id,
+                              })
                       }
                     >
                       {r.name}
@@ -241,6 +270,8 @@ export function Resources() {
                   )}
                   {r.kind === "File" && (
                     <Btn
+                      className="ghost"
+                      icon={MessageSquare}
                       onClick={() =>
                         open("Project discussion", {
                           project: r.space.slice(2),
@@ -257,7 +288,7 @@ export function Resources() {
                   )}
                 </div>
               ))}
-              {!rows.length && <Empty>No matching files, links or notes</Empty>}
+              {!rows.length && <Empty>No matching resources</Empty>}
             </>
           )}
         </>

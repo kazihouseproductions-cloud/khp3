@@ -4,8 +4,8 @@ import {FramedPhoto} from './PhotoPresentation'
 import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react'
 import type * as Y from 'yjs'
 import {Bell,AtSign,ListTodo,CheckCheck,Inbox,Settings2,ChevronLeft,PanelLeftOpen,PanelRightOpen,Minimize2,Maximize2,X,Hash,Image as Picture,MessageSquare,MessagesSquare,Reply,Search,Upload} from 'lucide-react'
-import {boardActivity,boardThread,discussionImage,markBoardRead,postBoardThread,replyToBoardThread,threadsForScope,type BoardActivity} from './threadBoardData'
-import {Conversation,Composer,Message,MessageTaskMarker,MessageNavigation,MessageTime,ScopeMessages,useBoardChanges} from './ItemDiscussion'
+import {boardActivity,boardThread,discussionImage,markBoardRead,postBoardThread,threadsForScope,type BoardActivity} from './threadBoardData'
+import {Conversation,Composer,BoardReplyComposer,Message,MessageTaskMarker,MessageNavigation,MessageTime,ScopeMessages,useBoardChanges} from './ItemDiscussion'
 import {MessageTasks} from './MessageTasks'
 import {GroupEditor,MessageChannels,type MessageLane} from './MessageChannels'
 import {groupLabel,hashtags,joinGroup,joinedAt} from './messageGroups'
@@ -161,7 +161,7 @@ export function ChatEvent({doc,me,event,readOnly,selected,onOpen,onImage,onItem,
     </div>
     {replying&&thread&&<div className="chat-inline-replies" ref={editor} aria-label="Replies">
       <RecentMessages label="Earlier replies">{thread.replies.map(row=><div key={row.id}><Message doc={doc} message={row} me={me} readOnly={readOnly}/><MessageTaskMarker doc={doc} message={row} readOnly={readOnly}/></div>)}
-      </RecentMessages>{editing&&<Composer key={thread.id} doc={doc} me={me} threadId={thread.id} draftId={thread.id} label="Reply" reply submit={(body,refs,images,onStored)=>replyToBoardThread(doc,thread.id,body,me,refs,images,onStored)}/>}
+      </RecentMessages>{editing&&<BoardReplyComposer key={thread.id} doc={doc} me={me} thread={thread}/>}
     </div>}
   </div>
 }

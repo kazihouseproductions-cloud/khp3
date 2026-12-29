@@ -14,6 +14,7 @@ import {
 import { visibleStoryboard } from "../production.mjs";
 export { visibleStoryboard };
 import { studioParams, studioRoute } from "./routes.mjs";
+import { projectPosts } from "../module-threads.mjs";
 import "./pages.css";
 
 export function StoryIndex() {
@@ -148,7 +149,13 @@ export function storyPage(
   });
 }
 export function StudioFrame({ frame, board, point }) {
-  const { page, sub, anchor, go, update, say, p, tab } = use();
+  const { page, sub, anchor, go, update, say, p, tab, d } = use();
+  function sendThreads() {
+    frame.current?.contentWindow?.postMessage({
+      type: "khp:threads", project: p.id, posts: projectPosts(d, p.id),
+    }, location.origin);
+  }
+  useEffect(sendThreads, [d.posts, p.id]);
   const [src] = useState(
     () =>
       "/studio?" +
@@ -173,13 +180,20 @@ export function StudioFrame({ frame, board, point }) {
         e.origin !== location.origin
       )
         return;
-      if (!["khp:navigate", "khp:task"].includes(e.data?.type)) return;
+      if (!["khp:navigate", "khp:task", "khp:card"].includes(e.data?.type)) return;
       try {
         const res = await fetch(endpoint);
         if (!res.ok) throw Error();
         const next = await res.json();
         if (!frame.current) return;
         update(next);
+        if (e.data.type === "khp:card") {
+          const { board, card } = e.data;
+          if (/^[\w-]+$/.test(card) && next.boards.some(b =>
+            b.project === p.id && b.type === "Moodboard" && b.id === board))
+            return go("Moodboard", p.id, board, card);
+          return say("This board is unavailable.");
+        }
         if (e.data.type === "khp:task") {
           const task = next.tasks.find(
             (t) =>
@@ -215,6 +229,7 @@ export function StudioFrame({ frame, board, point }) {
       className="khEditor"
       title={page + " · " + board.name}
       ref={frame}
+      onLoad={sendThreads}
       src={src}
     />
   );

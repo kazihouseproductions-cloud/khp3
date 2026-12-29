@@ -1,3 +1,4 @@
+import { connectThreads, prepareMessage, canShareDiscussion, feedbackDue } from "../module-threads.mjs";
 // This code runs inside the editor host, in the same scope as the v72 docks.
 // Do not expose the source site's account switcher or replace the Portal shell.
 const portalProjectId = qParams.get("project"),
@@ -6,6 +7,35 @@ const selectedDesk = {
   script: qParams.get("script") || "",
   flow: qParams.get("flow") || "",
 };
+let portalPosts = [];
+function syncPortalThreads() {
+  if (!qParams.has("localModule") && db?.messages)
+    connectThreads(db, portalPosts);
+}
+window.addEventListener("message", (event) => {
+  if (event.origin !== location.origin || event.source !== window.parent ||
+      qParams.has("localModule") || event.data?.type !== "khp:threads" ||
+      event.data.project !== portalProjectId || !Array.isArray(event.data.posts)) return;
+  portalPosts = event.data.posts;
+  syncPortalThreads();
+  if (qReady && $('#replyBox'))
+    updateLog($('#replyLog'), chatHistory(threadItems(activeThread),false,false));
+  if (qReady && (qPanel === "Messages" || qPanel === "Task chat") &&
+      !document.querySelector("#qbSide :focus")) qSide();
+});
+function portalMessageReference(ref) {
+  if (!ref || qParams.has("localModule")) return ref;
+  return { ...ref, portalBoard: ref.portalBoard ||
+    selectedDesk[ref.kind === "writer" ? "script" : "flow"] };
+}
+async function openPortalCard(id) {
+  const source = db.messages.find(m => m.id === id && !m.direct)?.portalCard;
+  if (!source || qParams.has("localModule")) return;
+  try {
+    await settlePortal();
+    tellPortal({ type: "khp:card", board: source.board, card: source.card });
+  } catch (error) { note(error.message); }
+}
 // Project requests retain the existing same-origin transport. Standalone
 // modules exchange their document with the authenticated parent tab instead.
 function studioFetch(path, init = {}) {

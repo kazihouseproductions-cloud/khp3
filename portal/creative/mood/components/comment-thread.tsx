@@ -7,19 +7,24 @@ const emojis = ["😀", "👍", "❤️", "🎉", "👀", "✅"];
 export function CommentThread({
   messages,
   author,
-  shared,
+  onPostProject,
   disabled,
   focusComposer,
   onPost,
 }: {
   messages: ThreadMessage[];
   author: string;
-  shared: boolean;
+  onPostProject: (text:string, request:string) => Promise<void>;
   disabled: boolean;
   focusComposer: boolean;
   onPost: (text: string) => void;
 }) {
   const [draft, setDraft] = useState("");
+  // Sharing is a choice by the current author, even on a previously shared card.
+  const [project, setProject] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const attempt = useRef<{text:string, id:string} | null>(null);
   const [picker, setPicker] = useState<"emoji" | "image" | null>(null);
   const [imageUrl, setImageUrl] = useState("");
   const list = useRef<HTMLOListElement>(null);
@@ -30,14 +35,27 @@ export function CommentThread({
   useEffect(() => {
     if (messages.length && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [messages.length]);
-  const canCompose = Boolean(author.trim() && !disabled);
+  const canCompose = Boolean(author.trim() && !disabled && !sending);
   const canPost = canCompose && Boolean(draft.trim());
   const imageLink = safeLink(imageUrl);
-  function post() {
-    if (canPost) {
-      onPost(draft.trim());
+  async function post() {
+    if (!canPost) return;
+    const text = draft.trim();
+    setError("");
+    try {
+      if (project) {
+        setSending(true);
+        if (attempt.current?.text !== text)
+          attempt.current = { text, id: crypto.randomUUID() };
+        await onPostProject(text, attempt.current.id);
+      } else onPost(text);
+      attempt.current = null;
       setDraft("");
       setPicker(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not post. Try again.");
+    } finally {
+      setSending(false);
     }
   }
   function insert(text: string) {
@@ -59,13 +77,7 @@ export function CommentThread({
       {messages.length > 0 && (
         <h3 className="comment-thread-heading">
           <MessageSquare size={16} />
-          <span
-            title={
-              shared
-                ? "Posted replies stay in Workspace Messages when you undo a canvas edit."
-                : undefined
-            }
-          >
+          <span title="Only project posts appear in Messages.">
             Conversation
           </span>
           <span className="thread-count">{messages.length}</span>
@@ -87,6 +99,7 @@ export function CommentThread({
               <div className="message-content">
                 <div className="message-meta">
                   <strong>{message.author}</strong>
+                  {message.projectPost && <span className="projectLabel">Project</span>}
                   <time dateTime={new Date(message.createdAt).toISOString()}>
                     {new Intl.DateTimeFormat("en-GB", {
                       hour: "2-digit",
@@ -146,6 +159,7 @@ export function CommentThread({
             }
           }}
         />
+        {error && <span className="postError" role="alert">{error}</span>}
         <div className="comment-tools">
           <button
             type="button"
@@ -175,6 +189,12 @@ export function CommentThread({
           >
             <ImageIcon size={14} />
           </button>
+          <select aria-label="Post to" className="postDestination" disabled={!canCompose}
+            value={project ? "project" : "board"}
+            onChange={e => { setProject(e.target.value === "project"); setError(""); }}>
+            <option value="board">Board only</option>
+            <option value="project">Project Messages</option>
+          </select>
           <button
             type="submit"
             className="comment-send"

@@ -48,8 +48,10 @@ function composer(id,label,attachments=false,tasks){
  return '<form id="'+id+'" class="composer singleComposer"><div class="photoPreview" hidden><img alt="Selected photo"><span class="filePreview"></span><button aria-label="Remove photo" type="button">×</button></div><div class="pickedTask" hidden></div><div class="inputBar"><div class="composeTools">'+tools+link+'</div><textarea rows="1" id="'+textId+'" name="body" enterkeyhint="send" aria-label="'+E(label)+'" placeholder="'+E(label)+'…"></textarea><button type="submit" class="sendBtn" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 4 18 8-18 8 3-7 9-1-9-1z" fill="currentColor"/></svg></button></div>'+(attachments?'<small id="mediaStatus"></small>':'')+'</form>';
 }
 async function deliver(message){
+ if(!qParams.has('localModule'))message=prepareMessage(message,db.messages)
  message.mentions=deskTags(message.text);routeMessage(message);
  if(!message.reference||message.reference.kind==='writer')message.reference=await qResolve(message.text)||message.reference
+ if(message.reference)message.reference=portalMessageReference(message.reference)
  let response;
  for(let attempt=0;attempt<2;attempt++){
  try{response=await portalRequest('/api/message',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(message)});if(response.ok)break;if(response.status<500)break}catch(e){if(attempt===1)throw Error('Couldn’t send. Your draft is ready to retry.')}

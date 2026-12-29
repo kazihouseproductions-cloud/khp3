@@ -938,6 +938,149 @@ try {
       "Modules, editor reload, sharing, revocation, directory link, project Sheets and fonts passed",
     );
   }
+  {
+    await visit("Projects");
+    assert.equal(
+      await page
+        .locator(".navscroll")
+        .getByRole("button", { name: "Library", exact: true })
+        .count(),
+      0,
+    );
+    await click("Resources");
+    await page.locator(".resourceRow").first().waitFor();
+    const searchFiles = field("Find files, links or library assets");
+    await searchFiles.fill("Characters/Alif");
+    const sourceAsset = page
+      .locator(".resourceRow")
+      .getByRole("button", { name: "Alif source.blend", exact: true });
+    await sourceAsset.click();
+    await dialog
+      .getByText("Alif source.blend", { exact: true })
+      .first()
+      .waitFor();
+    await close();
+    await visit("Asset%20Browser");
+    await page.waitForURL("**#/Resources/Library");
+    await field("Library folder").selectOption("Characters/Alif");
+    await field("Library type").selectOption("Design");
+    assert.equal(await page.locator(".prodShelf article").count(), 1);
+    await visit("Library");
+    await page.waitForURL("**#/Resources/Library");
+    await field("Search Library").fill("missing asset");
+    await text("No matching assets.");
+    const options = async () => {
+      await click("Actions for Dream Stage");
+      await dialog.locator(".projectActions").waitFor();
+      assert.deepEqual(
+        await dialog.locator(".projectActions").evaluate((el) => {
+          const s = getComputedStyle(el);
+          return [
+            s.borderTopWidth,
+            s.borderBottomWidth,
+            Array.from(el.querySelectorAll("button")).every(
+              (b) =>
+                getComputedStyle(b).borderWidth === "0px" &&
+                getComputedStyle(b).boxShadow === "none",
+            ),
+          ];
+        }),
+        ["1px", "1px", true],
+      );
+      await click("Edit access");
+      await dialog.locator(".accessList").waitFor();
+    };
+    await visit("Projects");
+    await options();
+    const accessSearch = field("Search users and teams");
+    assert.equal(
+      await accessSearch.evaluate((el) => el === document.activeElement),
+      true,
+    );
+    assert.equal(await dialog.getByLabel("Rule for Tariq Hasan").count(), 0);
+    assert.equal(
+      await dialog.getByRole("button", { name: "Review changes" }).isDisabled(),
+      true,
+    );
+    await accessSearch.fill("missing user");
+    await text("No matching users or teams.");
+    await accessSearch.fill("paint");
+    await click("Teams");
+    const teamAccess = field("Rule for Paint");
+    assert.equal(await dialog.getByRole("listitem").count(), 1);
+    await teamAccess.selectOption("allow");
+    await click("Users");
+    await accessSearch.fill("LINA");
+    assert.equal(await dialog.getByRole("listitem").count(), 1);
+    await field("Rule for Lina Karim").selectOption("deny");
+    await click("Review changes");
+    await click("Back to editing");
+    assert.equal(await accessSearch.inputValue(), "LINA");
+    assert.equal(await field("Rule for Lina Karim").inputValue(), "deny");
+    await click("Review changes");
+    await click("Confirm changes");
+    await dialog.waitFor({ state: "hidden" });
+    const getProject = async (id) =>
+      (await state()).projects.find((p) => p.id === id);
+    const changed = await getProject("stage");
+    assert.equal(changed.rules["team:Paint"], "allow");
+    assert.equal(changed.rules["user:lk"], "deny");
+    assert.equal(changed.participants.includes("lk"), false);
+    await options();
+    await teamAccess.selectOption("inherit");
+    await field("Rule for Lina Karim").selectOption("inherit");
+    await click("Review changes");
+    await click("Confirm changes");
+    await dialog.waitFor({ state: "hidden" });
+    await visit("Admin/Access/project:stage");
+    assert.equal(await field("Rule for Paint").inputValue(), "inherit");
+    await visit("Admin/Access/team:Paint");
+    assert.equal(await field("Rule for Dream Stage").inputValue(), "inherit");
+    await visit("Projects/head", "aa");
+    await click("Project options");
+    await click("Edit access");
+    await accessSearch.fill("lina");
+    const direct = field("Access for Lina Karim");
+    await direct.check();
+    await click("Save access");
+    await dialog.waitFor({ state: "hidden" });
+    assert.ok((await getProject("head")).members.includes("lk"));
+    await click("Project options");
+    await click("Edit access");
+    await direct.uncheck();
+    await click("Save access");
+    await dialog.waitFor({ state: "hidden" });
+    assert.ok(!(await getProject("head")).members.includes("lk"));
+    await visit("Projects/paint", "lk");
+    await click("Project options");
+    await click("View access");
+    await accessSearch.fill("Paint");
+    await click("Teams");
+    await dialog.getByRole("listitem").first().waitFor();
+    assert.equal(
+      await dialog.locator("select,input[type=checkbox]").count(),
+      0,
+    );
+    await close();
+    await page.setViewportSize({ width: 320, height: 720 });
+    await visit("Projects");
+    await options();
+    assert.equal(
+      await dialog.evaluate((el) => el.scrollWidth - el.clientWidth),
+      0,
+    );
+    await close();
+    await visit("Resources");
+    const resourceViews = page.getByRole("group", { name: "Resource views" });
+    assert.equal(await resourceViews.getByRole("button").count(), 5);
+    assert.equal(
+      await resourceViews.evaluate((el) => el.scrollWidth - el.clientWidth),
+      0,
+    );
+    console.log(
+      "Combined Resources, legacy links, project action list, access search, team and individual changes, membership and read-only access passed",
+    );
+  }
   for (const width of [375, 768, 1320]) {
     await page.setViewportSize({ width, height: 800 });
     for (const route of [
@@ -954,6 +1097,8 @@ try {
       "Modules",
       "Modules/p:head",
       "Projects/stage/Directory",
+      "Resources",
+      "Resources/Library",
       "Resources/Modules",
       "Resources/Personal%20boards",
       "Resources/Compare",

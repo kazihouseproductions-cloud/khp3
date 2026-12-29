@@ -1,4 +1,6 @@
 import { ProjectLocation } from "./project-navigation";
+import { cardSource } from "./module-threads.mjs";
+import { messageTitle } from "./message-preview.mjs";
 import { describe, sourceRoute, refKey, tools } from "./creative-links.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -30,7 +32,6 @@ import {
 } from "./shared";
 import {
   messageLinks,
-  messageTitle,
   destinations,
   audience,
 } from "./model.mjs";
@@ -59,8 +60,9 @@ function linkText(d, ref) {
 }
 function MessageBody({ message: m, task = undefined }) {
   const { d, open, go } = use();
+  const card = cardSource(m);
   const parts = mentionTokens(
-    m.text,
+    card?.text ?? m.text,
     audience(d.projects, m.project, d.teams),
     people,
   );
@@ -100,6 +102,8 @@ function MessageBody({ message: m, task = undefined }) {
       {links.length > 0 && (
         <div className="references">
           {links.map((ref, i) => {
+            if (ref.kind === "Moodboard" && card?.board === ref.id)
+              ref = { ...ref, card: card.card };
             const Icon = linkIcons[ref.kind],
               item = linkRecord(d, ref),
               studio = m.studioSource?.board === ref.id ? m.studioSource : null;
@@ -126,7 +130,7 @@ function MessageBody({ message: m, task = undefined }) {
                     : ref.kind === "File"
                       ? ""
                       : (studio?.label || ref.kind) + " · "}
-                  {studio?.title || linkText(d, ref)}
+                  {card && ref.card ? item.name + " · Open comment" : studio?.title || linkText(d, ref)}
                 </span>
               </button>
             );

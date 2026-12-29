@@ -45,6 +45,7 @@ function remind(){
 }
 function afterRender(){document.querySelectorAll('[data-foldgroup]').forEach(d=>d.open=!foldedGroups.has(d.dataset.foldgroup));bindPanelTools();if($('#boardComposer'))bindProjectBoard();if(page==='Resources'||page==='Projects'&&projectPanel==='Resources')bindResources(page==='Resources'?libraryProject:selectedProject,$('#view'));paintPeek();updateBell();if(page==='Team feed')bindChat();if(page==='Calendar'){if(calendarMode==='Month')bindMonth();else bindBarDrag();bindCalendarTools()}}
 function refreshLive(){
+ if(qRoute)syncPortalThreads()
  if($('#stageLog'))updateLog($('#stageLog'),chatHistory(taskMessages($('#stageLog').dataset.stepid),false));
  if($('.railList')&&railTab==='Recent tasks')$('.railList').innerHTML=recentTalks();
  if($('#compareWall'))return;
