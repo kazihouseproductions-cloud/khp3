@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Archive, Trash2, Columns3, Search, X } from "lucide-react";
+import { Plus, Archive, Trash2, Search, X } from "lucide-react";
 import {
   use,
   id,
@@ -126,7 +126,7 @@ export function SmallSearch({ value, set, placeholder = "Search" }) {
   );
 }
 export function TaskPane({ ctx, TaskList, compact = false }) {
-  const { d, go, open, sub } = use();
+  const { d, open, sub } = use();
   const [filter, choose] = useViewSetting(
       "tasks-" + ctx.key,
       !compact && sub === "To plan" ? "To plan" : "All tasks",
@@ -157,15 +157,6 @@ export function TaskPane({ ctx, TaskList, compact = false }) {
           Tasks <em>{tasks.length}</em>
         </h2>
         <div className="row">
-          {!ctx.division && (
-            <Btn
-              className="ghost green"
-              icon={Columns3}
-              onClick={() => go("Taskboard", ctx.target.id)}
-            >
-              Open board
-            </Btn>
-          )}
           {ctx.division &&
             ctx.projects.some((p) =>
               p.participants.some(

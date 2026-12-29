@@ -1,4 +1,5 @@
 // @ts-check
+import { ProjectLocation } from "./project-navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bookmark, Star, Camera, X, Mic, Crop, Pencil } from "lucide-react";
@@ -84,8 +85,8 @@ export function ThreadOptions({ target, mode, setMode, query, find }) {
         <summary>Members and alerts · {members.length}</summary>
         <p>{members.map(name).join(", ")}</p>
         <p>
-          Show matching unread messages on your dashboard. Private messages stay
-          in their original conversation.
+          Show matching unread messages in My week. Private messages stay in
+          their original conversation.
         </p>
         <div className="deskBar">
           <input
@@ -98,7 +99,7 @@ export function ThreadOptions({ target, mode, setMode, query, find }) {
           {!target.startsWith("dm:") && (
             <Select
               label="Also list matches under"
-              first="Dashboard only"
+              first="My week only"
               options={destinations}
               value={destination}
               onChange={route}
@@ -169,7 +170,7 @@ export function ThreadOptions({ target, mode, setMode, query, find }) {
             <div className="between" key={r.id}>
               <span>
                 {r.contains || "All messages"} →{" "}
-                {pick(d.projects, r.destination)?.path}
+                <ProjectLocation project={r.destination} />
               </span>
               {lead && (
                 <Btn onClick={() => put("routes", r.id, null, "remove route")}>
@@ -581,8 +582,8 @@ function CaptureMedia({ project, close, attach }) {
           <Btn label="Close capture" icon={X} onClick={close} />
         </div>
         <p>
-          Attachments will be stored in {project.path} when you send the
-          message. Check the image for private information.
+          Attachments will be stored in <ProjectLocation project={project.id} />{" "}
+          when you send the message. Check the image for private information.
         </p>
         <fieldset className="stack" disabled={loading}>
           <div className="row wrap">

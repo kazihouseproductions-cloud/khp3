@@ -99,3 +99,127 @@ body {
 .sf-studio * {
   scrollbar-color: #bbbfca transparent;
 }
+
+/* Portal chrome only. Keep screenplay, document, artwork and timeline content at author settings. */
+:root {
+  --font-sans: "DM Sans", Inter, system-ui, sans-serif;
+  --sans: var(--font-sans);
+  --ink: #19233b;
+  --text: #37425d;
+  --muted: #5f6980;
+  --line: #dfe3ed;
+  --green: #5146ce;
+  --sage: #eae9ff;
+  --bg: #f2f4fa;
+  --sf-teal: #5146ce;
+  --sf-text: #19233b;
+  --sf-line: #dfe3ed;
+  --sf-muted: #5f6980;
+  --sf-soft: #efefff;
+}
+body,
+button,
+input,
+select,
+textarea,
+.st-studio,
+.sf-studio {
+  font-family: var(--font-sans);
+}
+body .studio,
+body .sf-studio {
+  background: #f5f7fb;
+  color: var(--ink);
+}
+body
+  #editor
+  .studio
+  .workspace
+  :is(.inspector, .sidebar, .workspace-dock, .td-sidebar, .td-bottom),
+body #editor .studio .statusbar,
+body #editor .studio .window-controls {
+  background: #f8f9fc;
+  border-color: var(--line);
+  color: #37425d;
+}
+body #editor .studio .window-controls .topbar :is(button, summary),
+body #editor .studio .nav-heading {
+  color: #37425d;
+}
+body #editor .studio .tools-panel {
+  --tp-bg: #f5f7fb;
+  --tp-paper: white;
+  --tp-ink: var(--ink);
+  --tp-muted: var(--muted);
+  --tp-line: var(--line);
+  --tp-olive: var(--green);
+  --tp-tint: var(--sage);
+}
+body #editor .studio .td-workspace {
+  --doc-line: var(--line);
+  --doc-ink: var(--ink);
+  --doc-muted: var(--muted);
+  background: #f5f7fb;
+}
+body #editor .studio .window-divider {
+  background: var(--line);
+}
+body #editor .studio .tabs {
+  background: white;
+}
+body #editor .studio :is(.tabs button, .nav-bottom button, .td-list-head) {
+  color: var(--muted);
+}
+body #editor .studio .scene-heading-band:not([data-colored]) {
+  --scene-tint: #a8b3d4;
+}
+body
+  #editor
+  .studio
+  :is(
+    .scene-row.active,
+    .td-list-item[data-current="true"] .td-list-line,
+    .td-doc-link[aria-current="page"]
+  ) {
+  background: var(--sage);
+  color: #4036a9;
+}
+body #editor .studio .scene-row.active .seq {
+  color: #4036a9;
+}
+body #editor .studio .tabs button.selected::after,
+body #editor .studio .scene-row.active::before {
+  background: var(--green);
+}
+body #editor .studio .tabs button.selected,
+body #editor .studio .tabs button.active,
+body #editor .studio .tabs button[aria-selected="true"] {
+  color: var(--green);
+  border-color: var(--green);
+}
+body
+  #editor
+  .studio
+  .sidebar
+  :is(button.active, .selected, [aria-selected="true"]) {
+  background: var(--sage);
+  color: #4036a9;
+}
+body .st-studio {
+  --st-edge: var(--line);
+  --st-green: #5146ce;
+  color: var(--ink);
+}
+body .st-studio .st-bar button[aria-pressed="true"] {
+  background: var(--sage) !important;
+  color: #4036a9 !important;
+}
+body
+  :is(.studio .nav-heading, .st-studio .st-bar, .sf-studio .sf-header)
+  :is(button, summary, select) {
+  font-family: var(--font-sans);
+  font-weight: 570;
+}
+body :is(button, a, input, select, summary):focus-visible {
+  outline-color: #6153d9;
+}

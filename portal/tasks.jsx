@@ -61,6 +61,7 @@ import {
   users,
   useViewSetting,
 } from "./shared";
+import { ProjectLocation, OpenBoard } from "./project-navigation";
 import { TaskSymbol } from "./task-symbol";
 import "./tasks.css";
 
@@ -735,13 +736,7 @@ export function TaskPage() {
           <span>{prev || p.name + " tasks"}</span>
         </button>
         <div className="row">
-          <Btn
-            className="ghost"
-            icon={Columns3}
-            onClick={() => go("Taskboard", p.id)}
-          >
-            Open board
-          </Btn>
+          <OpenBoard project={p.id} />
           <Btn
             icon={Link2}
             className="ghost"
@@ -772,14 +767,10 @@ export function TaskPage() {
           {t.title}
         </h1>
         <div className="row wrap">
-          <button
-            className="inlineAction"
-            title={p.path}
-            onClick={() => go("Projects", p.id)}
-          >
+          <span className="row taskLocation">
             <Folder size={14} />
-            {p.path}
-          </button>
+            <ProjectLocation project={p.id} />
+          </span>
           <span className="metaSep" />
           <Badge value={t.phase} />
           {t.review && t.review !== t.phase && <Badge value={t.review} />}
@@ -1219,9 +1210,13 @@ export function DeliveryForm() {
           ) : (
             <>
               <small>
-                {mode === "New revision"
-                  ? "Save as " + f.name + " · v" + (f.versions.length + 1)
-                  : "Save in " + pick(d.projects, t.project).path + " / Files"}
+                {mode === "New revision" ? (
+                  "Save as " + f.name + " · v" + (f.versions.length + 1)
+                ) : (
+                  <>
+                    Save in <ProjectLocation project={t.project} /> / Files
+                  </>
+                )}
               </small>
               <input
                 type="file"

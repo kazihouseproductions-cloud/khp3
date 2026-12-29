@@ -5,17 +5,18 @@
   font-display: swap;
 }
 :root {
-  --portal-type: Inter, "Segoe UI", sans-serif;
+  --portal-type: "DM Sans", Inter, "Segoe UI", sans-serif;
+  --portal-display: "Plus Jakarta Sans", "DM Sans", Inter, sans-serif;
   --font-inter: Inter;
-  --portal-purple: #8a819b;
-  --portal-action: #675978;
-  --portal-deep: #514361;
-  --portal-indigo: #515e79;
+  --portal-purple: #7168c9;
+  --portal-action: #5146ce;
+  --portal-deep: #4036a9;
+  --portal-indigo: #495779;
   --portal-rose: #aa7086;
   --portal-yellow: #e5c888;
-  --portal-selected: #eae7ee;
-  --portal-soft: #f5f4f7;
-  --portal-ring: #988eaa;
+  --portal-selected: #eae9ff;
+  --portal-soft: #f2f4fa;
+  --portal-ring: #6153d9;
   font-family: var(--portal-type);
   accent-color: var(--portal-action);
 }

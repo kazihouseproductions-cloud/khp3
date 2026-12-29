@@ -1,7 +1,7 @@
 .qbModule {
-  font-family: Inter, system-ui, sans-serif;
-  --accent: #675a76;
-  --brand: #675a76;
+  font-family: "DM Sans", Inter, system-ui, sans-serif;
+  --accent: #5146ce;
+  --brand: #5146ce;
 }
 @font-face {
   font-family: Inter;
@@ -10,8 +10,8 @@
 }
 .qbModule .qbTop {
   background: #fff;
-  color: #322f3a;
-  border-bottom: 1px solid #e5e2e9;
+  color: #19233b;
+  border-bottom: 1px solid #dfe3ed;
   padding-inline: 12px;
   gap: 7px;
   min-height: 46px;
@@ -28,7 +28,7 @@
   padding: 6px;
   font-size: 13px;
   font-weight: 700;
-  color: #675a76;
+  color: #5146ce;
   cursor: pointer;
 }
 .qbModule .qbTop .tab,
@@ -36,7 +36,8 @@
   height: 31px;
   min-height: 30px;
   font:
-    500 12px Inter,
+    560 12.5px "DM Sans",
+    Inter,
     system-ui;
   border-radius: 7px;
   flex-shrink: 0;
@@ -45,8 +46,8 @@
 .qbModule .qbTop select {
   max-width: 108px;
   cursor: pointer;
-  border: 1px solid #e4e0e8;
-  color: #574965;
+  border: 1px solid #dfe3ed;
+  color: #45506a;
   background: #faf9fb;
 }
 .qbModule .qbTop .portalClose {
@@ -55,12 +56,12 @@
   position: sticky;
   right: 0;
   background: #fff;
-  color: #51445b;
+  color: #4036a9;
 }
 .qbModule .qbTop .tab:hover,
 .qbModule .qbTop .tab[aria-pressed="true"] {
-  background: #efebf4;
-  color: #51445b;
+  background: #eae9ff;
+  color: #4036a9;
 }
 .qbModule .qbTop > span:not(.qbIcon) {
   min-width: 45px;
@@ -102,4 +103,24 @@
   .qbModule .qbTop .qbIcon {
     display: none;
   }
+}
+
+.qbModule .qbTop .portalHome,
+.qbModule .qbTop > strong {
+  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-weight: 740;
+  letter-spacing: -0.03em;
+}
+.qbModule .qbTop #qbSave {
+  color: #5f6980;
+}
+.qbModule .qbTop .qbIcon.writer {
+  background: #5146ce;
+}
+.qbModule .qbTop .qbIcon.flow {
+  background: #3061a4;
+}
+.qbModule .qbTop :is(button, select):focus-visible {
+  outline: 2px solid #6153d9;
+  outline-offset: -2px;
 }

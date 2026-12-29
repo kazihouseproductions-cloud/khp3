@@ -8,6 +8,8 @@ PortalEntry in portal/account.jsx reads the active account. In protected mode th
 
 The service returns a view of records for the active user. shared.jsx installs people, me and the manage capability from that view. The frontend derives choices from visible projects, participants, boards and files. Admin and finance screens use separate projections. On session expiry the app returns to the account flow. The signed-in view remains the authority for every read and write, including when a link was saved in this tab.
 
+My week and My performance use the current account. The Supervisor route and sidebar check the manage capability, reviewer flag or a visible summary for another person. A member filter can only select an ID present in the current summaries and people list. Opening a project location uses the existing Projects route. The task symbol is derived locally after the existing move operation. These views need no additional endpoints.
+
 ## Observed Portal routes
 
 | Client request | Purpose and response |
@@ -46,13 +48,21 @@ Only supported Portal operations go over the network. Grouped capture, promotion
 
 Moving a range past its old deadline uses the extension operation first. A changed start requires a second task edit with the returned content revision. For a requested extension the local proposal carries the request ID and original start. The follow-up runs only in a workspace with that proposal, when approval matches it. A conflict or missing proposal can leave the new deadline with the old start. Verify both dates. There is no distributed transaction.
 
+## Module storage boundary
+
+For a project or an eligible department, the picker sends the existing board action with the selected space, parent and tool. The returned board opens through the Portal editor URL. Project files use the existing directory permissions, membership and Studio APIs. Copy link omits the preview identity. A URL is not a grant.
+
+General files and the department fallback use local IndexedDB and the existing Studio UI. The local frame exchanges state, module revisions, messages, copies and media with its parent in the same origin. It does not submit standalone documents to the project APIs. The parent checks the current role before each request. Preview grants work between sample accounts in the same browser profile. Protected sessions isolate accounts. Linking a file changes its directory listing only. It does not upload it, change project membership or confer project permissions.
+
+A future standalone service would need durable document IDs, ownership, scoped listing, a project or department link, revision checks, role grants, comments, media storage, export and revocation. None of those new operations is registered on the server. The local records are outside project backups and the Workspace data export. Clearing site data removes them.
+
 ## Deferred shared contracts
 
 The following names describe proposed data, with no implemented endpoint or hidden network fallback. Before a shared implementation, define the write permission, server validation, scope, actor, revision, conflict response and audit trail for each record. Discard inaccessible references on every read. Add a migration policy for local drafts only with user consent.
 
 | Matrix rows | Current frontend behavior | Proposed server record or operation |
 | --- | --- | --- |
-| 4 | Studio name, department colors and dashboard preferences across preview accounts | Organization settings with validated department IDs and visibility policy |
+| 4 | Studio name, department colors and workspace visibility across preview accounts | Organization settings with validated department IDs and visibility policy |
 | 8, 32 | Optimistic browser history, selective undo and redo, supported phase and date actions, one ledger reversal and conditional start after extension | Reversible operation receipts with actor, revision and previous values. An atomic range edit with deadline review |
 | 17, 25, 26 | Real primary assignment plus project plans, subtasks, contributors, stage credits and handoffs | Project plan, parent and cycle validation, stage and credit events, roster history and responsibility transfer |
 | 21, 31 | Personal boards, calendars, reminders, dismissals and a downloadable personal file | Per-account documents, validated references, scheduling with time zone and delivery receipts |

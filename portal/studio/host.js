@@ -6,6 +6,37 @@ const selectedDesk = {
   script: qParams.get("script") || "",
   flow: qParams.get("flow") || "",
 };
+// Project requests retain the existing same-origin transport. Standalone
+// modules exchange their document with the authenticated parent tab instead.
+function studioFetch(path, init = {}) {
+  if (!qParams.has("localModule")) return fetch(path, init);
+  const url = new URL(path, location.origin);
+  const api = url.pathname.split("/").at(-1);
+  const kind = url.searchParams.get("kind");
+  const body =
+    init.body instanceof Blob
+      ? init.body
+      : init.body
+        ? JSON.parse(init.body)
+        : null;
+  return new Promise((resolve, reject) => {
+    const { port1, port2 } = new MessageChannel();
+    const timer = setTimeout(() => {
+      port1.close();
+      reject(Error("Reopen this module to reconnect."));
+    }, 45000);
+    port1.onmessage = ({ data }) => {
+      clearTimeout(timer);
+      port1.close();
+      resolve(Response.json(data.result, { status: data.status }));
+    };
+    window.parent.postMessage(
+      { type: "khp:module", api, kind, body },
+      location.origin,
+      [port2],
+    );
+  });
+}
 function portalApi(path, query = {}) {
   const args = new URLSearchParams(query);
   for (const [key, val] of Object.entries({
@@ -23,7 +54,7 @@ async function portalRequest(path, init = {}) {
     q.set("kind", qRoute);
     if (init.body?.name) q.set("filename", init.body.name);
   }
-  const r = await fetch(portalApi(url.pathname.slice(5), q), {
+  const r = await studioFetch(portalApi(url.pathname.slice(5), q), {
     ...init,
     headers: { ...init.headers, "x-portal-studio": "1" },
   });
@@ -40,7 +71,7 @@ async function portalRequest(path, init = {}) {
   return r;
 }
 async function portalModule(scope, kind, body, compact) {
-  const r = await fetch(
+  const r = await studioFetch(
     portalApi("module", { scope, kind }),
     body
       ? {
@@ -107,7 +138,7 @@ async function portalCopy(title, kind, update, empty = false) {
     : kind === "writer" && update
       ? { ...update, items: [] }
       : structuredClone(q.data);
-  const r = await fetch(portalApi("copy", { kind }), {
+  const r = await studioFetch(portalApi("copy", { kind }), {
     method: "POST",
     headers: { "content-type": "application/json", "x-portal-studio": "1" },
     body: JSON.stringify({ title, data }),
@@ -179,7 +210,7 @@ function portalControls(q) {
       location.origin,
     );
     path.searchParams.set("script", script);
-    const r = await fetch(path, { cache: "no-store" });
+    const r = await studioFetch(path, { cache: "no-store" });
     if (!r.ok) throw Error("This screenplay is unavailable.");
     return (await r.json()).data?.update;
   };
@@ -250,7 +281,7 @@ function portalControls(q) {
     try {
       await settlePortal();
       if (!portalTarget()) {
-        const r = await fetch(portalApi("ensure", { kind: qRoute }), {
+        const r = await studioFetch(portalApi("ensure", { kind: qRoute }), {
           method: "POST",
           headers: { "x-portal-studio": "1" },
           body: "{}",
@@ -273,13 +304,20 @@ function portalControls(q) {
       note(e.message);
     }
   };
-  add(
-    "From project",
-    "From project",
-    () => projectButton("From project"),
-    "portalInsert",
-  );
-  add("Links", "Project links", () => projectButton("Links"), "portalLinks");
+  if (!qParams.has("localModule")) {
+    add(
+      "From project",
+      "From project",
+      () => projectButton("From project"),
+      "portalInsert",
+    );
+    add("Links", "Project links", () => projectButton("Links"), "portalLinks");
+  } else {
+    const home = document.querySelector(".portalHome");
+    if (home) home.title = "Back to Modules";
+    q.link = () =>
+      location.origin + "/#/Module/" + encodeURIComponent(portalProjectId);
+  }
   add(
     "×",
     "Close " +

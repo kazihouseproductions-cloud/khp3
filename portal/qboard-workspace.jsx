@@ -1,4 +1,5 @@
 // @ts-check
+import { ProjectLocation } from "./project-navigation";
 import { useState } from "react";
 import { use, Btn, Select, Field, id, dates, time, manager } from "./shared";
 import { download } from "./desk-data.mjs";
@@ -175,9 +176,11 @@ export function WorkspaceData() {
         {review && (
           <div className="stack qbInset">
             <strong>
-              {review.personal
-                ? "My workspace"
-                : projects.find((p) => p.id === project)?.path}
+              {review.personal ? (
+                "My workspace"
+              ) : (
+                <ProjectLocation project={project} />
+              )}
             </strong>
             <small>
               {review.changes.length} new · {review.skipped.length} skipped

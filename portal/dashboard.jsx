@@ -6,7 +6,6 @@ import {
   Download,
   Settings2,
   Database,
-  Plus,
 } from "lucide-react";
 import {
   use,
@@ -14,6 +13,7 @@ import {
   manager,
   pick,
   name,
+  plural,
   dates,
   Btn,
   Heading,
@@ -22,9 +22,9 @@ import {
   Select,
   Empty,
   Avatar,
-  pathOf,
   useViewSetting,
 } from "./shared";
+import { ProjectLocation } from "./project-navigation";
 import { TaskSymbol } from "./task-symbol";
 import { day } from "./seed.mjs";
 import { addDays, weeksFor, intersects } from "./calendar.mjs";
@@ -68,7 +68,7 @@ function adjustedAverage(d, local, person) {
       .map((t) => scoreRow(t, local.scores?.[t.id])),
   );
 }
-function Agenda({ person }) {
+function Agenda({ person, team = false }) {
   const {
     d,
     go,
@@ -220,10 +220,22 @@ function Agenda({ person }) {
             <p key={i}>{s}</p>
           ))}
           <div className="deskStats">
-            <button onClick={() => go("My tasks", "Sheet", person)}>
+            <button
+              onClick={() =>
+                team
+                  ? go("Supervisor", "Workload", person)
+                  : go("My tasks", "Sheet", person)
+              }
+            >
               <strong>{work.length}</strong>Active tasks
             </button>
-            <button onClick={() => go("Dashboard", "Delivery", person)}>
+            <button
+              onClick={() =>
+                team
+                  ? go("Supervisor", "Performance", person)
+                  : go("My tasks", "Performance")
+              }
+            >
               <strong>{adjustedAverage(d, local, person)}</strong>Delivery score
             </button>
           </div>
@@ -303,65 +315,81 @@ function Agenda({ person }) {
   );
 }
 function WorkLinks({ tasks, empty = "No matching tasks" }) {
-  const { d, go } = use();
+  const { go } = use();
   return tasks.length ? (
     tasks.map((t) => (
-      <button
-        key={t.id}
-        className="deskLine dashboardTask"
-        onClick={() => go(...taskRoute(t))}
-      >
+      <div key={t.id} className="deskLine dashboardTask locationRow">
         <TaskSymbol task={t} />
         <span>
-          {t.title}
+          <button className="recordLink" onClick={() => go(...taskRoute(t))}>
+            {t.title}
+          </button>
           <small>
-            {pathOf(d, t.project)} · {name(t.owner)}
+            <ProjectLocation project={t.project} /> · {name(t.owner)}
           </small>
         </span>
         <span className="dashboardPhase">{t.review || t.phase}</span>
         <time>{dates(t.due)}</time>
-      </button>
+      </div>
     ))
   ) : (
     <Empty>{empty}</Empty>
   );
 }
-function Supervisor() {
+function Queues({ filter, choose, person, people }) {
   const {
     d,
     go,
     desk: { local },
   } = use();
-  const [filter, choose] = useViewSetting("queue", "Review");
-  const [person, set] = useViewSetting("loadPerson", "");
-  const people = teamIds(d);
+  const extension = (t) => {
+    const request = pendingExtension(t);
+    return request && request.by !== id;
+  };
   const queue = d.tasks.filter(
     (t) =>
       (!person || responsible(t, local.plans?.[t.id], person)) &&
       (filter === "Review"
-        ? manager &&
-          (t.review === "Submitted" ||
-            (pendingExtension(t)?.by && pendingExtension(t).by !== id))
+        ? manager && (t.review === "Submitted" || extension(t))
         : filter === "Handoffs"
           ? local.plans?.[t.id]?.handoff
           : filter === "To plan"
             ? unplanned(d, t)
             : !isDone(d, t)),
   );
+  const extensions = filter === "Review" ? queue.filter(extension) : [];
+  const deliveriesToReview =
+    filter === "Review" ? queue.filter((t) => !extension(t)) : [];
   const reports = d.reports.filter((r) => nextActor(r) === id);
   return (
-    <div className="deskSplit">
+    <div className={people.length ? "deskSplit" : "deskSection"}>
       <section>
         <div className="deskBar">
-          <Tabs
-            values={["Review", "Handoffs", "To plan", "Workload"]}
-            active={filter}
-            set={choose}
-          />
-          <PersonFilter values={people} value={person} set={set} />
+          <h2>{filter === "Review" ? "Review queue" : filter}</h2>
+          {people.length > 1 && (
+            <PersonFilter
+              values={people}
+              value={person}
+              set={(k) => choose(filter, k)}
+            />
+          )}
         </div>
         {filter === "Review" && <ReviewQueue />}
-        <WorkLinks tasks={queue} empty="No assignments in this queue" />
+        {extensions.length > 0 && (
+          <>
+            <h3>Extension requests</h3>
+            <WorkLinks tasks={extensions} />
+          </>
+        )}
+        {deliveriesToReview.length > 0 && (
+          <>
+            <h3>Deliveries to review</h3>
+            <WorkLinks tasks={deliveriesToReview} />
+          </>
+        )}
+        {(filter !== "Review" || !queue.length) && (
+          <WorkLinks tasks={queue} empty="No assignments in this queue" />
+        )}
         {filter === "Review" && !!reports.length && (
           <>
             <h2 className="dashboardDivider">Requests awaiting you</h2>
@@ -377,32 +405,32 @@ function Supervisor() {
           </>
         )}
       </section>
-      <section className="deskSide">
-        <h2>Team workload</h2>
-        {people.map((k) => (
-          <button
-            key={k}
-            className="deskLine"
-            aria-pressed={person === k}
-            onClick={() => {
-              choose("Workload");
-              set(person === k ? "" : k);
-            }}
-          >
-            <Avatar u={k} />
-            <span>
-              {name(k)}
-              <small>{d.summaries[k].shift?.state || "Remote"}</small>
-            </span>
-            <strong>{assignments(d, k, local).length}</strong>
-          </button>
-        ))}
-      </section>
+      {people.length > 0 && (
+        <section className="deskSide">
+          <h2>Team workload</h2>
+          {people.map((k) => (
+            <button
+              key={k}
+              className="deskLine"
+              aria-pressed={person === k}
+              onClick={() => {
+                choose("Workload", person === k ? "" : k);
+              }}
+            >
+              <Avatar u={k} />
+              <span>
+                {name(k)}
+                <small>{d.summaries[k].shift?.state || "Remote"}</small>
+              </span>
+              <strong>{assignments(d, k, local).length}</strong>
+            </button>
+          ))}
+        </section>
+      )}
     </div>
   );
 }
-
-function Delivery({ person }) {
+function Delivery({ person, personal = false }) {
   const {
     d,
     open,
@@ -457,14 +485,16 @@ function Delivery({ person }) {
         <section>
           <div className="deskBar">
             <h2>Delivery history</h2>
-            <label className="row">
-              <input
-                type="checkbox"
-                checked={preview}
-                onChange={(e) => setPreview(e.target.checked)}
-              />
-              Include adjustments
-            </label>
+            {!personal && (
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={preview}
+                  onChange={(e) => setPreview(e.target.checked)}
+                />
+                Include adjustments
+              </label>
+            )}
             <Btn icon={Download} onClick={exportScores} disabled={!rows.length}>
               Export equations
             </Btn>
@@ -515,7 +545,8 @@ function Delivery({ person }) {
                   <span>
                     {t.title}
                     <small>
-                      {dates(values.at(-1).date)} · {values.length} attempts
+                      {dates(values.at(-1).date)} ·{" "}
+                      {plural(values.length, "attempt")}
                     </small>
                   </span>
                   <meter
@@ -525,7 +556,7 @@ function Delivery({ person }) {
                   />
                   <b>{final == null ? "—" : final + "%"}</b>
                 </button>
-                {(manager || canReview) && (
+                {!personal && (manager || canReview) && (
                   <Btn onClick={() => open("Adjust score", { task: t.id })}>
                     Adjust
                   </Btn>
@@ -538,51 +569,87 @@ function Delivery({ person }) {
             counted attempts.
           </p>
         </section>
-        <section className="deskSide">
-          {local.visibility?.team !== false && members.length > 1 && (
-            <>
-              <h2>Team comparison</h2>
-              {members.map((k) => (
-                <button
-                  key={k}
-                  className="deskLine"
-                  aria-pressed={person === k}
-                  onClick={() => go("Dashboard", "Delivery", k)}
-                >
-                  <span>{name(k)}</span>
-                  <b>
-                    {preview
-                      ? adjustedAverage(d, local, k)
-                      : d.summaries[k].average}
-                  </b>
-                </button>
+        {personal ? (
+          <PersonalPerformance rows={rows} completed={scoped.length} />
+        ) : (
+          <section className="deskSide">
+            {local.visibility?.team !== false && members.length > 1 && (
+              <>
+                <h2>Team comparison</h2>
+                {members.map((k) => (
+                  <button
+                    key={k}
+                    className="deskLine"
+                    aria-pressed={person === k}
+                    onClick={() => go("Supervisor", "Performance", k)}
+                  >
+                    <span>{name(k)}</span>
+                    <b>
+                      {preview
+                        ? adjustedAverage(d, local, k)
+                        : d.summaries[k].average}
+                    </b>
+                  </button>
+                ))}
+              </>
+            )}
+            <h3>Performance notes</h3>
+            {canReview && (
+              <Btn onClick={() => open("Rate performance", { person })}>
+                Add rating
+              </Btn>
+            )}
+            <p>Adjustments apply to QBoard reports in this browser.</p>
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={history}
+                onChange={(e) => setHistory(e.target.checked)}
+              />
+              Show private ratings ({ratings.length})
+            </label>
+            {history &&
+              ratings.map((r) => (
+                <p key={r.at}>
+                  {dates(r.at)} · {r.score}/100 · {r.note}
+                </p>
               ))}
-            </>
-          )}
-          <h3>Performance notes</h3>
-          {canReview && (
-            <Btn onClick={() => open("Rate performance", { person })}>
-              Add rating
-            </Btn>
-          )}
-          <p>Adjustments apply to QBoard reports in this browser.</p>
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={history}
-              onChange={(e) => setHistory(e.target.checked)}
-            />
-            Show private ratings ({ratings.length})
-          </label>
-          {history &&
-            ratings.map((r) => (
-              <p key={r.at}>
-                {dates(r.at)} · {r.score}/100 · {r.note}
-              </p>
-            ))}
-        </section>
+          </section>
+        )}
       </div>
     </>
+  );
+}
+
+function PersonalPerformance({ rows, completed }) {
+  const attempts = rows.flatMap((row) => row.values).filter((a) => !a.excluded);
+  const onTime = attempts.filter((a) => a.value >= 100).length;
+  return (
+    <section className="deskSide performanceSummary">
+      <h2>My results</h2>
+      <dl>
+        <div>
+          <dt>Delivery score</dt>
+          <dd>{averageScore(rows)}</dd>
+        </div>
+        <div>
+          <dt>Completed tasks</dt>
+          <dd>{completed}</dd>
+        </div>
+        <div>
+          <dt>Tasks with a dated delivery</dt>
+          <dd>{rows.length}</dd>
+        </div>
+        <div>
+          <dt>On time or early</dt>
+          <dd>{attempts.length ? onTime + " of " + attempts.length : "—"}</dd>
+        </div>
+      </dl>
+      <small>
+        Scores use your recorded delivery dates. The on-time total counts
+        included submissions.
+      </small>
+    </section>
   );
 }
 
@@ -742,77 +809,94 @@ export function ScoreForm() {
   );
 }
 
-export function Dashboard() {
+export function WorkspaceActions({ undo = true }) {
+  const { open } = use();
+  return (
+    <div className="row workspaceActions">
+      {undo && <DeskUndo />}
+      <Btn
+        icon={Database}
+        label="Workspace data"
+        onClick={() => open("Workspace data")}
+      >
+        <span className="qbDataLabel">Workspace data</span>
+      </Btn>
+      <Btn
+        icon={Settings2}
+        label="Display settings"
+        onClick={() => open("Display settings")}
+      />
+    </div>
+  );
+}
+
+export function MyWeek() {
+  return <Agenda person={id} />;
+}
+export function MyPerformance() {
+  return <Delivery person={id} personal />;
+}
+
+export function Supervisor() {
   const {
     d,
     pid,
     tab,
     go,
-    open,
     desk: { local },
   } = use();
-  const members = local.visibility?.people === false ? [id] : teamIds(d),
-    person = members.includes(tab) ? tab : id;
-  const values = [
-    "Week",
-    "Delivery",
-    ...(manager || d.reviewer || members.length > 1 ? ["Supervisor"] : []),
+  const people = local.visibility?.people === false ? [] : teamIds(d);
+  const selected = people.includes(tab) ? tab : "";
+  const person = selected || people.find((k) => k !== id) || id;
+  const views = [
+    "Review",
+    "Handoffs",
+    "To plan",
+    "Workload",
+    ...(people.some((k) => k !== id) ? ["Team week", "Performance"] : []),
   ];
-  const view = values.includes(pid) ? pid : "Week";
+  const requested =
+    pid === "Week" ? "Team week" : pid === "Plan" ? "To plan" : pid;
+  const section = views.includes(requested) ? requested : "Review";
+  const team = section === "Team week" || section === "Performance";
+  const change = (value, member = team ? "" : selected) => {
+    const route =
+      value === "Team week" ? "Week" : value === "To plan" ? "Plan" : value;
+    if (value === "Team week" || value === "Performance")
+      go("Supervisor", route, member || person);
+    else if (member) go("Supervisor", route, member);
+    else if (value === "Review") go("Supervisor");
+    else go("Supervisor", route);
+  };
   return (
     <>
-      <Heading
-        sub={local.company}
-        actions={
-          <>
-            <DeskUndo />
-            <Btn
-              icon={Database}
-              label="Workspace data"
-              onClick={() => open("Workspace data")}
-            >
-              <span className="qbDataLabel">Workspace data</span>
-            </Btn>
-            <Btn
-              icon={Settings2}
-              label="Display settings"
-              onClick={() => open("Display settings")}
-            />
-            {!!d.projects.length && (
-              <Btn
-                icon={Plus}
-                className="primary"
-                onClick={() => open("New task")}
-              >
-                New task
-              </Btn>
-            )}
-          </>
-        }
-      >
-        Dashboard
+      <Heading sub={local.company} actions={<WorkspaceActions />}>
+        Supervisor
       </Heading>
-      <div className="deskBar">
-        <Tabs
-          values={values}
-          active={view}
-          set={(v) => go("Dashboard", v, person)}
-        />
-        {members.length > 1 && view !== "Supervisor" && (
+      <div className="deskBar workspaceTabs">
+        <Tabs values={views} active={section} set={change} />
+        {team && (
           <Select
-            label="View dashboard for"
+            label="View team member"
             value={person}
-            options={members.map((k) => [k, name(k)])}
-            onChange={(k) => go("Dashboard", view, k)}
+            options={people.map((k) => [k, name(k)])}
+            onChange={(k) => go("Supervisor", pid, k)}
           />
         )}
       </div>
-      {view === "Week" ? (
-        <Agenda person={person} />
-      ) : view === "Delivery" ? (
-        <Delivery person={person} />
+      {team ? (
+        section === "Team week" ? (
+          <Agenda person={person} team />
+        ) : (
+          <Delivery person={person} />
+        )
       ) : (
-        <Supervisor />
+        <Queues
+          filter={section}
+          choose={change}
+          people={people}
+          person={selected}
+        />
       )}
     </>
   );

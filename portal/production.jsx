@@ -1,3 +1,4 @@
+import { ProjectLocation } from "./project-navigation";
 import React, { useState, useRef, useEffect } from "react";
 import {
   ArrowUpRight,
@@ -1185,10 +1186,12 @@ export function LibraryView({ project, inline = false }) {
   );
 }
 export function ProjectLibrary() {
-  const { modal, d } = use();
+  const { modal } = use();
   return (
     <>
-      <p className="prodHint">{pathOf(d, modal.project)} · Local samples</p>
+      <p className="prodHint">
+        <ProjectLocation project={modal.project} /> · Local samples
+      </p>
       <LibraryView inline project={modal.project} />
     </>
   );

@@ -191,9 +191,7 @@ export function Reports() {
           <Btn
             className="ghost green"
             icon={ArrowRight}
-            onClick={() =>
-              manager ? go("My tasks", "Review") : go("My tasks")
-            }
+            onClick={() => (manager ? go("Supervisor") : go("My tasks"))}
           >
             {manager ? "Review queue" : "My tasks"}
           </Btn>

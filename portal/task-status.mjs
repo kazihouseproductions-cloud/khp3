@@ -5,7 +5,14 @@
  * @param {string|undefined} done @param {string} today */
 export function taskStatus(task, done, today) {
   if (done && task.phase === done) return "Complete";
-  const state = (task.review || task.phase || "").trim().toLowerCase();
+  // Portal preserves existing dates and reviews across moves. Explicit planning
+  // and active phases determine their own icon before schedule inference.
+  const phase = (task.phase || "").trim().toLowerCase();
+  if (phase === "in progress") return "In progress";
+  if (["assigned", "to do", "backlog"].includes(phase))
+    return task.due && task.owner ? "Assigned" : "To plan";
+  if (["to plan", "unplanned"].includes(phase)) return "To plan";
+  const state = (task.review || phase).trim().toLowerCase();
   if (state === "approved") return "Approved";
   if (["submitted", "in review", "review", "awaiting review"].includes(state))
     return "In review";
@@ -15,13 +22,8 @@ export function taskStatus(task, done, today) {
     )
   )
     return "Needs revision";
-  if (!task.due || !task.owner || ["to plan", "unplanned"].includes(state))
-    return "To plan";
-  if (
-    (task.start && task.start > today) ||
-    ["assigned", "to do", "backlog"].includes(state)
-  )
-    return "Assigned";
+  if (!task.due || !task.owner) return "To plan";
+  if (task.start && task.start > today) return "Assigned";
   return "In progress";
 }
 

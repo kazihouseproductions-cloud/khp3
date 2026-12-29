@@ -17,6 +17,7 @@ import {
   unique,
   useViewSetting,
 } from "./shared";
+import { ProjectLocation } from "./project-navigation";
 import { TaskSymbol } from "./task-symbol";
 import { taskStatus } from "./task-status.mjs";
 
@@ -102,29 +103,36 @@ export function UnassignedDrafts() {
       </div>
       {drafts.map((draft) => (
         <div key={draft.id} className="deskLine">
-          <button
-            type="button"
-            className="draftLink"
-            aria-label={"Assign " + draft.title}
-            disabled={busy || !d.projects.length}
-            onClick={() =>
-              open("New task", {
-                draftId: draft.id,
-                title: draft.title,
-                description: draft.description,
-                start: draft.start,
-                date: draft.due,
-                project:
-                  draft.project || d.projects.find((p) => p.phases.length)?.id,
-              })
-            }
-          >
-            <strong>{draft.title}</strong>
+          <span className="draftLink locationRow">
+            <button
+              type="button"
+              className="recordLink"
+              aria-label={"Assign " + draft.title}
+              disabled={busy || !d.projects.length}
+              onClick={() =>
+                open("New task", {
+                  draftId: draft.id,
+                  title: draft.title,
+                  description: draft.description,
+                  start: draft.start,
+                  date: draft.due,
+                  project:
+                    draft.project ||
+                    d.projects.find((p) => p.phases.length)?.id,
+                })
+              }
+            >
+              <strong>{draft.title}</strong>
+            </button>
             <small>
-              {draft.project ? pathOf(d, draft.project) : "Choose a project"} ·{" "}
-              {dates(draft.due)}
+              {draft.project ? (
+                <ProjectLocation project={draft.project} />
+              ) : (
+                "Choose a project"
+              )}{" "}
+              · {dates(draft.due)}
             </small>
-          </button>
+          </span>
           <Btn
             label={"Discard " + draft.title}
             disabled={busy}
@@ -252,7 +260,8 @@ export function Capture() {
       <fieldset disabled={saving || busy} className="stack">
         {parent ? (
           <p>
-            Adding tasks under {parent.title} in {p?.path}
+            Adding tasks under {parent.title} in{" "}
+            <ProjectLocation project={p?.id} />
           </p>
         ) : (
           <Field label="Project">
@@ -1142,6 +1151,8 @@ export function TaskSheet() {
                               )}
                             </span>
                           </button>
+                        ) : k === "Project" ? (
+                          <ProjectLocation project={t.project} />
                         ) : k === "Phase" && edit ? (
                           <select
                             aria-label={"Phase for " + t.title}

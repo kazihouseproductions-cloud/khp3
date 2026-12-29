@@ -1,3 +1,4 @@
+import { ProjectLocation } from "./project-navigation";
 import {
   Search,
   ChevronRight,
@@ -204,6 +205,7 @@ export function NotificationItem({ r, full = false }) {
   const who = r.by && name(r.by);
   const timeLabel = r.at ? since(r.at) : "";
   const location = locationOf(d, r);
+  const project = pick(d.projects, r.project);
   const Icon =
     icons[r.kind] ||
     (r.post ? MessageCircle : r.task ? CheckSquare : BadgeCheck);
@@ -216,22 +218,12 @@ export function NotificationItem({ r, full = false }) {
     else if (r.request) go("Reports", r.request);
   }
   return (
-    <button
+    <div
       className={
-        "item alert" + (full ? " inboxItem" : "") + (unread ? " isUnread" : "")
+        "item alert locationRow" +
+        (full ? " inboxItem" : "") +
+        (unread ? " isUnread" : "")
       }
-      onClick={visit}
-      aria-label={[
-        unread ? "Unread" : "Read",
-        r.kind,
-        r.text,
-        location,
-        who,
-        timeLabel,
-        r.action && "Needs action",
-      ]
-        .filter(Boolean)
-        .join(" · ")}
     >
       {who ? (
         <Avatar u={r.by} s={full ? 30 : 25} />
@@ -239,8 +231,33 @@ export function NotificationItem({ r, full = false }) {
         <Icon size={full ? 24 : 20} />
       )}
       <span className="noticeText">
-        <small className="alertPath">{location}</small>
-        <strong>{r.kind}</strong> · {r.text}
+        <small className="alertPath">
+          {project ? (
+            <>
+              <ProjectLocation project={project.id} />
+              {location.slice(project.path.length)}
+            </>
+          ) : (
+            location
+          )}
+        </small>
+        <button
+          className="recordLink"
+          onClick={visit}
+          aria-label={[
+            unread ? "Unread" : "Read",
+            r.kind,
+            r.text,
+            location,
+            who,
+            timeLabel,
+            r.action && "Needs action",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        >
+          <strong>{r.kind}</strong> · {r.text}
+        </button>
         <small>
           {[
             who,
@@ -254,7 +271,7 @@ export function NotificationItem({ r, full = false }) {
       </span>
       {unread && <i aria-hidden="true" className="dot" />}
       {full && <ChevronRight className="inboxArrow" size={16} />}
-    </button>
+    </div>
   );
 }
 

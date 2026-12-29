@@ -1,3 +1,4 @@
+import { ProjectLocation } from "./project-navigation";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Palette,
@@ -27,7 +28,6 @@ import {
   Select,
   name,
   since,
-  pathOf,
   fileUrl,
   plural,
   Field,
@@ -170,9 +170,13 @@ export function ReferencePicker({ project, value, onChange, task, owner }) {
             <div>
               {label}
               <small>
-                {r.kind === "File"
-                  ? pathOf(d, file.project) + " · v" + r.version
-                  : r.kind}
+                {r.kind === "File" ? (
+                  <>
+                    <ProjectLocation project={file.project} /> · v{r.version}
+                  </>
+                ) : (
+                  r.kind
+                )}
                 {restricted && " · Assignee has no access"}
               </small>
             </div>
@@ -359,17 +363,23 @@ export function ProjectCreative({ boards }) {
                     : plural(b.shots.length, "shot");
               return (
                 <div className="workRow" key={b.id}>
-                  <button
-                    className="workName"
-                    onClick={() => go(...sourceRoute(d, boardRef(b)))}
-                  >
-                    <strong>{b.name}</strong>
+                  <div className="workName locationRow">
+                    <button
+                      className="recordLink"
+                      onClick={() => go(...sourceRoute(d, boardRef(b)))}
+                    >
+                      <strong>{b.name}</strong>
+                    </button>
                     <small>
-                      {b.project !== p.id && pathOf(d, b.project) + " · "}
+                      {b.project !== p.id && (
+                        <>
+                          <ProjectLocation project={b.project} /> ·{" "}
+                        </>
+                      )}
                       {info} ·{" "}
                       {b.updated ? "Edited " + since(b.updated) : name(b.owner)}
                     </small>
-                  </button>
+                  </div>
                   <Btn
                     icon={kind === "SceneFlow" ? Clapperboard : Link2}
                     className="ghost"
@@ -414,29 +424,35 @@ export function SourceButton({ r }) {
   const { d, go, open } = use();
   const { file, label } = describe(d, r);
   return (
-    <button
-      className="sourceButton"
-      type="button"
-      title={"Open in " + r.kind}
-      onClick={() =>
-        r.kind === "File"
-          ? open("File details", { file: r.id, v: r.version })
-          : go(...sourceRoute(d, r))
-      }
-    >
+    <div className="sourceButton locationRow">
       <CreativeIcon kind={r.kind} size={17} />
       <span>
-        {label}
+        <button
+          className="recordLink"
+          type="button"
+          title={"Open in " + r.kind}
+          onClick={() =>
+            r.kind === "File"
+              ? open("File details", { file: r.id, v: r.version })
+              : go(...sourceRoute(d, r))
+          }
+        >
+          {label}
+        </button>
         <small>
-          {r.kind === "File"
-            ? pathOf(d, file?.project) + " · v" + r.version
-            : r.feedback
-              ? "SceneFlow feedback"
-              : r.kind}
+          {r.kind === "File" ? (
+            <>
+              <ProjectLocation project={file?.project} /> · v{r.version}
+            </>
+          ) : r.feedback ? (
+            "SceneFlow feedback"
+          ) : (
+            r.kind
+          )}
         </small>
       </span>
       <ArrowUpRight size={14} />
-    </button>
+    </div>
   );
 }
 
@@ -705,13 +721,16 @@ export function ProjectDiscussion() {
   );
   return (
     <div className="stack projectTalk">
-      <button
-        className="inlineAction"
-        onClick={() => go("Projects", m.project, "Thread")}
-      >
-        <MessageSquare size={15} />
-        {pathOf(d, m.project)} · Thread
-      </button>
+      <div className="row">
+        <ProjectLocation project={m.project} />
+        <button
+          className="inlineAction"
+          onClick={() => go("Projects", m.project, "Thread")}
+        >
+          <MessageSquare size={15} />
+          Thread
+        </button>
+      </div>
       {posts.slice(-3).map((x) => (
         <div key={x.id} className="workPost">
           <small>
@@ -785,13 +804,10 @@ export function ProjectLinks() {
   const archived = locateFrame(b, r).archived;
   return (
     <div className="stack workHub">
-      <button
-        className="inlineAction"
-        onClick={() => go("Projects", b.project, "Creative")}
-      >
+      <span className="row">
         <Folder size={16} />
-        {pathOf(d, b.project)}
-      </button>
+        <ProjectLocation project={b.project} />
+      </span>
       <Tabs
         active={view}
         values={sections}
@@ -1143,7 +1159,7 @@ export function SceneForm() {
       }}
     >
       <small>
-        {pathOf(d, b.project)} / {b.name}
+        <ProjectLocation project={b.project} /> / {b.name}
       </small>
       <Field label="Scene heading">
         <input
@@ -1190,7 +1206,13 @@ export function CutroomPending() {
     return (
       <>
         <Heading
-          sub={p?.path || "Scripts shared with your projects"}
+          sub={
+            p ? (
+              <ProjectLocation project={p.id} />
+            ) : (
+              "Scripts shared with your projects"
+            )
+          }
           actions={
             <span className="prodPending">
               <Construction size={15} /> Under construction
@@ -1226,15 +1248,18 @@ export function CutroomPending() {
           {scripts.map((b) => (
             <div key={b.id} className="workRow">
               <CreativeIcon kind="Cutroom" size={18} />
-              <button
-                className="workName"
-                onClick={() => go("Cutroom", b.project, b.id)}
-              >
-                <strong>{b.name}</strong>
+              <div className="workName locationRow">
+                <button
+                  className="recordLink"
+                  onClick={() => go("Cutroom", b.project, b.id)}
+                >
+                  <strong>{b.name}</strong>
+                </button>
                 <small>
-                  {pathOf(d, b.project)} · {plural(b.scenes.length, "scene")}
+                  <ProjectLocation project={b.project} /> ·{" "}
+                  {plural(b.scenes.length, "scene")}
                 </small>
-              </button>
+              </div>
               <Btn
                 icon={Link2}
                 className="ghost"
@@ -1325,13 +1350,10 @@ export function ScriptPage() {
           </>
         }
         sub={
-          <button
-            className="inlineAction"
-            onClick={() => go("Projects", p.id, "Creative")}
-          >
+          <span className="row">
             <Folder size={15} />
-            {p.path}
-          </button>
+            <ProjectLocation project={p.id} />
+          </span>
         }
       >
         {b.name}

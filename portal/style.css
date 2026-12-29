@@ -4,12 +4,12 @@
 }
 :root {
   font-family: var(--portal-type);
-  color: #25252d;
-  background: #fafafb;
-  --ink: #25252d;
+  color: #19233b;
+  background: #f8f9fc;
+  --ink: #19233b;
   --action: var(--portal-action);
-  --line: #e6e5e9;
-  --muted: #6f6a7d;
+  --line: #dfe3ed;
+  --muted: #5f6980;
   --soft: var(--portal-soft);
   --white: #fff;
   --shadow: 0 1px 3px #152c2106;
@@ -99,7 +99,7 @@ small {
   display: block;
 }
 p {
-  color: #585268;
+  color: #525d74;
   font-size: 13px;
   line-height: 1.6;
   margin: 6px 0;
@@ -626,7 +626,7 @@ main {
 .scheduleTools,
 .scheduleFilter,
 .viewSwitch,
-.dayAgenda > button {
+.dayAgenda > .agendaEntry {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -866,25 +866,25 @@ main {
 .miniMonth button.now:after {
   background: white;
 }
-.dayAgenda > button {
+.dayAgenda > .agendaEntry {
   flex-wrap: nowrap;
   width: 100%;
   padding: 14px 18px;
   min-width: 0;
 }
-.dayAgenda > button + button {
+.dayAgenda > .agendaEntry + .agendaEntry {
   border-top: 1px solid var(--line);
 }
-.dayAgenda > button > div {
+.dayAgenda > .agendaEntry > div {
   border-left: 3px solid var(--accent);
   padding-left: 11px;
   margin-right: auto;
   overflow-wrap: anywhere;
 }
-.dayAgenda > button small {
+.dayAgenda > .agendaEntry small {
   margin-top: 4px;
 }
-.dayAgenda > button:hover {
+.dayAgenda > .agendaEntry:hover {
   background: #fafafb;
 }
 @media (max-width: 720px) {
@@ -946,11 +946,11 @@ main {
     font-size: 11px;
     margin-left: 1px;
   }
-  .dayAgenda > button {
+  .dayAgenda > .agendaEntry {
     gap: 5px;
     padding: 12px 9px;
   }
-  .dayAgenda > button > div {
+  .dayAgenda > .agendaEntry > div {
     font-size: 12px;
     padding-left: 7px;
   }

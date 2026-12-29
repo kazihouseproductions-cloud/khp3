@@ -1,4 +1,5 @@
 // @ts-check
+import { ProjectLocation } from "./project-navigation";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -162,12 +163,17 @@ export function Resources() {
             <>
               {modules.map((b) => (
                 <div className="deskLine" key={b.id}>
-                  <button onClick={() => go(...boardRoute(b, type || b.type))}>
-                    {b.name}
+                  <span className="locationRow">
+                    <button
+                      className="recordLink"
+                      onClick={() => go(...boardRoute(b, type || b.type))}
+                    >
+                      {b.name}
+                    </button>
                     <small>
-                      {pathOf(d, b.project)} · {b.type}
+                      <ProjectLocation project={b.project} /> · {b.type}
                     </small>
-                  </button>
+                  </span>
                   <select
                     aria-label={"Open " + b.name + " in"}
                     value=""
@@ -205,18 +211,29 @@ export function Resources() {
                       src={fileUrl(pick(d.files, r.id)) + "&width=360"}
                     />
                   )}
-                  <button
-                    onClick={() =>
-                      r.kind === "File"
-                        ? open("File details", { file: r.id })
-                        : open("Item details", { space: r.space, entry: r.id })
-                    }
-                  >
-                    {r.name}
+                  <span className="locationRow">
+                    <button
+                      className="recordLink"
+                      onClick={() =>
+                        r.kind === "File"
+                          ? open("File details", { file: r.id })
+                          : open("Item details", {
+                              space: r.space,
+                              entry: r.id,
+                            })
+                      }
+                    >
+                      {r.name}
+                    </button>
                     <small>
-                      {r.location} · {r.kind}
+                      {r.space.startsWith("p:") ? (
+                        <ProjectLocation project={r.space.slice(2)} />
+                      ) : (
+                        r.location
+                      )}{" "}
+                      · {r.kind}
                     </small>
-                  </button>
+                  </span>
                   {r.kind === "Link" && safeLink(r.url) && (
                     <a href={safeLink(r.url)} target="_blank" rel="noreferrer">
                       Open link <ArrowUpRight size={14} />

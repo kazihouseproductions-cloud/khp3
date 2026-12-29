@@ -13,9 +13,9 @@ QBoard names refer to src/*.js unless a NAS, editor or shared module is named. P
 | Missing | 5 | 0 | 0 |
 | Out of scope (backend-only) | 3 | 3 | 3 |
 
-The current frontend column counts a workflow when it can be performed in the preview, including through the browser data layer. The 16 rows marked Partial in the first port now have a browser implementation. For end-to-end shared operation, 42 groups use the existing contract and 16 still have dependencies or limits described in [Backend architecture](BACKEND_ARCHITECTURE.md). The three service-only groups were excluded throughout. See [Testing](TESTING.md) for the checks actually run.
+The current frontend column counts a workflow when it can be performed in the preview, including through the browser data layer. The 16 rows marked Partial in the first port now have a browser implementation. The original 42 shared workflows use existing contracts. The 16 follow-up groups still have dependencies or limits described in [Backend architecture](BACKEND_ARCHITECTURE.md). The additional General file option in row 19 also stays in browser storage. The three service-only groups were excluded throughout. See [Testing](TESTING.md) for the checks actually run.
 
-Dashboard → Workspace data provides personal backup and restore, reviewed project plan transfer, QBoard task list import and undo history. The preview shares project records between eligible sample accounts using the same origin and browser profile. Personal records stay under the active account. Protected mode isolates each account. Clearing site data removes local edits. Use sample data in the preview.
+My tasks → Workspace data provides personal backup and restore, reviewed project plan transfer, QBoard task list import and undo history. The preview shares project records between eligible sample accounts using the same origin and browser profile. Personal records stay under the active account. Protected mode isolates each account. Clearing site data removes local edits. Use sample data in the preview.
 
 Additional Portal features include WFH check-in and check-out, attendance reader exceptions and PIN assignment, private leave and equipment requests, a restricted accounts journal, a full notifications inbox, preview personas and administration with an impact review. Portal's own permission model applies even where the reference exposes a shared workspace.
 
@@ -26,7 +26,7 @@ Additional Portal features include WFH check-in and check-out, attendance reader
 | 1 | Profile sign-in, password rotation and logout | Present | Present | Present | nas/ui/account | account.jsx, protected session | Retained |
 | 2 | Activation, invitation, suspension and staff administration | Present | Present | Present | nas/ui/account | account.jsx, admin.jsx | Retained |
 | 3 | Company roster, departments, roles, reporting and project membership | Present | Present | Present | company, organization | admin.jsx, space-people.jsx | Retained |
-| 4 | Company label and department identity | Partial | Partial | Present | company, revision | Admin and division settings, no company preferences | Display settings saves a studio label, team colors and dashboard visibility across preview accounts. Members keep their own display preferences. |
+| 4 | Company label and department identity | Partial | Partial | Present | company, revision | Admin and division settings, no company preferences | Display settings saves a studio label, team colors and workspace visibility across preview accounts. Members keep their own display preferences. |
 | 5 | Team positions, combined tool rights, division visibility | Present | Present | Present | positions62, organization | space-people.jsx, spaces.jsx | Retained |
 | 6 | Profiles, assignment notices, attendance and shift history | Present | Present | Present | directory, dash35, artwork | staff.jsx, space-office.jsx, Attendance | Retained |
 | 7 | Revision polling, conflicts, reconnect and session expiry | Present | Present | Present | app, suite | App, PortalEntry, studio/host.js | Retained |
@@ -36,7 +36,7 @@ Additional Portal features include WFH check-in and check-out, attendance reader
 
 | # | QBoard workflow | Before | First port | Current frontend | QBoard source | Portal at audit | Delivered surface or boundary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 9 | Project tree, series, season and episode generation, archive and restore | Present | Present | Present | connected, projects35 | ProjectSetup, Directory, RestoreProject | Retained |
+| 9 | Project tree, series, season and episode generation, archive and restore | Present | Present | Present | connected, projects35 | ProjectSetup, Directory, RestoreProject | Project locations link to each accessible project overview. Open board is the primary project action. |
 | 10 | Linked and personal panels, visibility, resize, reorder, fold and reset | Present | Present | Present | panels, projects35 | project-panels.jsx | Retained |
 | 11 | Folders, files, shortcuts, drag, move, breadcrumbs and permissions | Present | Present | Present | projects35, files | DirectoryPane and Files | Retained |
 | 12 | Department and project teams, org chart cards, connections, zoom and fit | Present | Present | Present | projects35, organization | ChartPane, TeamForm | Retained |
@@ -44,9 +44,9 @@ Additional Portal features include WFH check-in and check-out, attendance reader
 | 14 | Progress by division, team, member, leaf task and episode | Present | Present | Present | panels, projects35 | ProgressPane and EpisodePane | Retained |
 | 15 | Production breakdown, column preferences, bulk planning and shot list | Present | Present | Present | projects35, connected | SheetPane, Planner | Retained |
 | 16 | Gallery, behind-the-scenes uploads, covers and project player | Present | Present | Present | connected, studio36 | GalleryPane, Player, ProjectSetup | Retained |
-| 17 | Personal dashboard, week drill-down, shifts and monthly output | Missing | Partial | Present | dash35, app | Separate calendar and profile | Dashboard → Week shows shifts, owner and contributor assignments, handoffs and reviews. Borders separate the schedule, staff summary and output. Delivery and Supervisor use the same section boundaries. Monthly output groups credited footage and hours by stage or level. |
-| 18 | Supervisor desk, team workload and cross-project queues | Partial | Present | Present | supervision, studioTools | My tasks review, Profile, Reports | Dashboard → Supervisor groups workload, review and unplanned work. Reports and tasks open in their native routes. |
-| 19 | Module browser and direct tool launch | Partial | Present | Present | projects35 | Separate creative indexes | Resources → Modules launches the selected document and tool via boardRoute. |
+| 17 | Personal dashboard, week drill-down, shifts and monthly output | Missing | Partial | Present | dash35, app | Separate calendar and profile | My tasks → My week shows shifts, owner and contributor assignments, handoffs and reviews. Borders separate the schedule, personal summary and output. Monthly output groups credited footage and hours by stage or level. |
+| 18 | Supervisor desk, team workload and cross-project queues | Partial | Present | Present | supervision, studioTools | My tasks review, Profile, Reports | Supervisor sits above Reports. It groups review, handoffs, tasks to plan, workload, team schedules and performance for eligible accounts. Reports and tasks open in their native routes. |
+| 19 | Module browser and direct tool launch | Partial | Present | Present | app, artwork, projects35, suite | Separate creative indexes | Modules replaces Creative tools. Browse General, projects and departments, create, search, filter, switch lists and icons, share, link and open the selected editor. General uses this browser. |
 | 20 | Resource library, linked documents, URLs and PDF reading | Partial | Present | Present | resources, reader, revision | Library and Files | Resources → Files and links searches visible materials, opens directory notes, creates links and reads PDFs using browser support. |
 | 21 | Personal boards with folders, connected task cards, notes and dates | Missing | Partial | Present | mood, artwork | Project Moodboard only | Resources → Personal boards retains folders, links, edges, positions, notes and dates after reload. Download a personal backup to move it to another browser. |
 
@@ -54,7 +54,7 @@ Additional Portal features include WFH check-in and check-out, attendance reader
 
 | # | QBoard workflow | Before | First port | Current frontend | QBoard source | Portal at audit | Delivered surface or boundary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 22 | My tasks, priority, task detail, board lanes and project filters | Present | Present | Present | app, workspace, studio | Personal, Boards, TaskPage | Task lists, board cards, the sheet, linked work, details, calendar and dashboard use QBoard status symbols. The configured finish phase takes precedence over review status. |
+| 22 | My tasks, priority, task detail, board lanes and project filters | Present | Present | Present | app, workspace, studio | Personal, Boards, TaskPage | Task lists, boards, the sheet, linked work, details, calendar and weekly views share QBoard symbols. In progress displays a circle even for a future start. The configured finish phase displays a star. |
 | 23 | Task sheet with search, scope, sorting, columns and inline edits | Partial | Present | Present | studio, revision | TaskList and production sheet | My tasks → Sheet filters by scope, owner, phase and project. Save filters and sort order, reorder columns and export visible fields. Edit phase, owner or dates. |
 | 24 | Quick capture, dictation, unplanned work, people and dates | Partial | Partial | Present | planning, conversation | TaskForm, To plan | Quick capture supports dictation, dates and batches. Authors and project leads can triage project drafts. Assignment consumes the draft after confirmation. |
 | 25 | Nested assignments, multi-person routing, manual and calculated progress | Partial | Partial | Present | app, artwork, planning | Checklist, primary owner and picture assignments | Add nested tasks, contributors and a stage owner. Task details and the sheet show manual or rolled-up progress and totals. Contributor filters extend to calendars and workload. |
@@ -73,14 +73,20 @@ Additional Portal features include WFH check-in and check-out, attendance reader
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 34 | Direct, project and division conversations, replies, mentions and drafts | Present | Present | Present | chat, conversation, studioFeed | Messages, Thread, Composer | Retained |
 | 35 | Read markers, notifications, task activity and linked references | Present | Present | Present | desk, chat35, studioFeed | project-pages.jsx, TaskPage | Retained |
-| 36 | Favorite channels, alerts, matching rules and thread subscriptions | Partial | Partial | Present | organization, revision, chat35 | Preferences and project notices | Star a conversation, watch a thread or match text. The dashboard and notification list surface unread matches. Project routes show original posts to members of both projects. |
+| 36 | Favorite channels, alerts, matching rules and thread subscriptions | Partial | Partial | Present | organization, revision, chat35 | Preferences and project notices | Star a conversation, watch a thread or match text. My week and the notification list surface unread matches. Project routes show original posts to members of both projects. |
 | 37 | Conversation assets, bookmarks, search and reactions | Partial | Partial | Present | directory, interactions, conversation | Links and files | Search and filter by assets, content or saved posts. Bookmarks remain personal. Participants see reaction totals, with one current choice per account. |
 | 38 | Voice, sketch, photo and video messages | Partial | Present | Present | interactions, chat35, workflow | Composer uploads | Use Add recording or sketch, paste or upload. Files post to an eligible shared project through Composer. |
 | 39 | Image comparison, votes and comments | Partial | Partial | Present | studio, artwork | Shot comparison and file discussions | Resources → Compare shows version images, vote totals and shared comments. A member can withdraw a vote. Votes are scoped to a file version. |
 | 40 | Screen region feedback and destination selection | Missing | Present | Present | panels | No capture tool | Send feedback selects a recipient. Capture and crop in the media dialog, then attach and send using the chosen conversation. |
 | 41 | Project picture areas, grouping, task links and estimates | Present | Present | Present | connected, writer/Picture59 | picture.jsx, Studio | Retained |
 
-## Creative tools
+## Modules and editors
+
+The expandable Modules section follows the QBoard 70.1 shortcut order. Script, Storyboard, Edit, Mood board, Sheets, Word, Slides, Studio inventory, Picture breakdown and Organizer are available directly. The type filter and New module dialog also include Cutroom and SceneFlow. Resources and Library remain in Workspace. Existing index and document links still open.
+
+Choose a location, select a tool, set the name and destination, then create the file. The editor opens in a new tab. A blocked pop-up exposes an explicit Open module link. Search matches names, the layout choice persists and Open directory keeps the selected project or department. The options button and right-click both expose details. General files support local comments, preview access roles and linking to a project or department. Project files use existing Portal boards and sharing. The General catalog and editor files are separate from Workspace data backups. Linking does not copy their contents to a shared service.
+
+Rows 42–53 refer to the existing Studio and Portal editors reached through these entry points. The frontend counts describe these workflows, including the browser implementation of row 19. They do not imply identical editor versions or NAS storage.
 
 | # | QBoard workflow | Before | First port | Current frontend | QBoard source | Portal at audit | Delivered surface or boundary |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -104,8 +110,8 @@ Additional Portal features include WFH check-in and check-out, attendance reader
 | 54 | Shift planning, absences, lead comments and grouped work week | Present | Present | Present | artwork, office | WorkWeek, MemberInfo | Retained |
 | 55 | Expenses, receipts, budget requests and manager review | Present | Present | Present | office, studio | Expenses and Studio | Retained |
 | 56 | Labor, pay rates, budget access and ledger undo | Partial | Partial | Present | office | Restricted Accounts and project costs | Project expenses handles labor and ledger undo. Managers save rates, inspect priced and unpriced labor, set limits and grant or revoke read access to totals without exposing rates or receipts. |
-| 57 | Delivery scores, comparisons, history and equation export | Partial | Present | Present | studioTools, dash35 | Profile averages and delivery history | Dashboard → Delivery shows attempts, comparison, date trend and an equation workbook. Portal delivery dates supply the score. |
-| 58 | Performance ratings, score overrides, forgiveness and visibility | Missing | Partial | Present | studioTools | Automatic results only | Review delivery attempts, exclude an attempt, override a score or record a rating with a reason. Adjustments retain history. Team comparisons and dashboard visibility respect workspace settings. |
+| 57 | Delivery scores, comparisons, history and equation export | Partial | Present | Present | studioTools, dash35 | Profile averages and delivery history | My tasks → My performance shows the signed-in user’s delivery score, completed and dated tasks, on-time submissions, trends and workbook export. Supervisor → Performance provides comparisons. |
+| 58 | Performance ratings, score overrides, forgiveness and visibility | Missing | Partial | Present | studioTools | Automatic results only | Review delivery attempts, exclude an attempt, override a score or record a rating with a reason. Adjustments retain history. Team comparisons and member selection respect workspace visibility settings. |
 
 ## Operations
 

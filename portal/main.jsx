@@ -171,7 +171,19 @@ import {
   ListPlus,
   MessageSquarePlus,
 } from "lucide-react";
-import { Dashboard, ScoreForm } from "./dashboard";
+import {
+  Supervisor,
+  MyWeek,
+  MyPerformance,
+  WorkspaceActions,
+  ScoreForm,
+} from "./dashboard";
+import { ProjectLocation, OpenBoard } from "./project-navigation";
+import {
+  canSupervise,
+  deskRedirect,
+  projectTrail,
+} from "./workspace-navigation.mjs";
 import { ReviewRequest } from "./qboard-flow";
 import { WorkspaceData } from "./qboard-workspace";
 import { responsible, alertsFor } from "./qboard-model.mjs";
@@ -198,9 +210,17 @@ import {
   ChangeRequest,
 } from "./task-sheet";
 import { validDay } from "./task-work.mjs";
+import { ModuleNav, Modules, NewModule, ModuleDetails } from "./modules";
+import {
+  useModuleCatalog,
+  ModuleStudio,
+  mountLocalEditor,
+} from "./module-store";
+import "./type/install";
 import "./workspace.css";
+import "./appearance.css";
 const sections = {
-  Dashboard: Gauge,
+  Supervisor: Gauge,
   Resources: LibraryBig,
   Accounts: Wallet,
   Admin: ShieldCheck,
@@ -224,22 +244,15 @@ const groups = [
   [
     "Workspace",
     "Projects",
-    "Dashboard",
     "My tasks",
     "Taskboard",
     "Messages",
     "Calendar",
-  ],
-  [
-    "Creative tools",
     "Resources",
     "Library",
-    "Moodboard",
-    "Cutroom",
-    "Storyboard",
-    "SceneFlow",
   ],
-  ["Studio", "Divisions", "Attendance", "Reports"],
+  ["Modules"],
+  ["Studio", "Divisions", "Attendance", "Supervisor", "Reports"],
 ];
 function closeBoard(fallback) {
   if (history.state?.boardOrigin) history.back();
@@ -272,13 +285,17 @@ function App() {
     [now, tick] = useState(Date.now());
   const locking = useRef(false);
   const desk = useDesk(say, d);
+  const modules = useModuleCatalog(d);
   const [attempt, retry] = useState(0);
   const menuRef = useRef(null);
   useEffect(() => {
     if (!mobile) return;
     const trigger = document.activeElement;
     const menu = menuRef.current;
-    menu?.querySelector(".selected, .navitem")?.focus();
+    (
+      menu?.querySelector('[aria-current="page"]') ||
+      menu?.querySelector(".navitem")
+    )?.focus();
     function wrap(event) {
       if (event.key !== "Tab" || !menu) return;
       const items = Array.from(menu.querySelectorAll("button:not(:disabled)"));
@@ -298,26 +315,38 @@ function App() {
       if (trigger instanceof HTMLElement) trigger.focus();
     };
   }, [mobile]);
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!d || modal || mobile) return;
-    const frame = requestAnimationFrame(() =>
-      document.querySelector("main")?.focus({ preventScroll: true }),
-    );
-    return () => cancelAnimationFrame(frame);
+    // Move focus as the route commits. A later animation frame could steal it
+    // from a link or field the user has already started interacting with.
+    const main = document.querySelector("main");
+    if (main && !main.contains(document.activeElement))
+      main.focus({ preventScroll: true });
   }, [route]);
   // Per-tab navigation state. Keep conversations independent of the active thread.
   const chatList = useRef({ top: 0, query: "", selected: "" });
   const [inboxVisit, refreshInbox] = useState(0);
   const lookup = usePortalSearch(d, go);
+  const raw = decodePath(route.replace(/^#\/?/, ""))
+    .split("/")
+    .map((x) => x || undefined);
+  const redirect = deskRedirect(raw[0], raw[1], raw[2], id);
+  const canonical = redirect
+    ? "#/" + redirect.map(encodeURIComponent).join("/")
+    : "";
+  useEffect(() => {
+    if (canonical && location.hash !== canonical) {
+      history.replaceState(history.state, "", canonical);
+      setRoute(canonical);
+    }
+  }, [canonical, route]);
   const [
     requested = "Projects",
     routeId = "",
     tab = "Overview",
     sub = "",
     anchor = "",
-  ] = decodePath(route.replace(/^#\/?/, ""))
-    .split("/")
-    .map((x) => x || undefined);
+  ] = redirect || raw;
   const page =
     requested === "Asset Browser"
       ? "Library"
@@ -558,12 +587,22 @@ function App() {
       </div>
     );
   installDirectory(d);
-  const p = page === "Divisions" ? undefined : pick(d.projects, pid),
+  const supervisor = canSupervise(d);
+  const p = [
+      "Divisions",
+      "My tasks",
+      "Supervisor",
+      "Modules",
+      "Module",
+    ].includes(page)
+      ? undefined
+      : pick(d.projects, pid),
     unread = d.posts.filter(
       (m) => m.author !== id && !d.read.includes(m.id) && commentIsForMe(d, m),
     );
   const mods = {
-    Dashboard,
+    Modules,
+    Supervisor: supervisor ? Supervisor : Missing,
     Resources,
     Accounts: d.finance ? Accounts : Missing,
     Admin: d.admin ? Admin : Missing,
@@ -593,6 +632,7 @@ function App() {
         ? RecordPage
         : mods[page] || Directory;
   const nav = (label) => {
+    if (label === "Supervisor" && !supervisor) return null;
     let Icon = sections[label] || Menu;
     const hasAlert =
       label === "Projects"
@@ -611,7 +651,7 @@ function App() {
             .length
         : label === "Reports"
           ? d.reports.filter((r) => nextActor(r) === id).length
-          : label === "My tasks" && manager
+          : label === "Supervisor" && manager
             ? d.tasks.filter(
                 (t) =>
                   t.review === "Submitted" ||
@@ -667,6 +707,7 @@ function App() {
         feed,
         chatList,
         desk,
+        modules,
         update,
         closeBoard,
         open,
@@ -690,7 +731,7 @@ function App() {
     >
       <div
         className={
-          editorBoard
+          editorBoard || page === "Module"
             ? "editorHost"
             : "app " +
               (shrink ? "narrow " : "") +
@@ -698,7 +739,9 @@ function App() {
               (d.prefs.compact ? "compact" : "")
         }
       >
-        {editorBoard ? (
+        {page === "Module" ? (
+          <ModuleStudio key={pid} />
+        ) : editorBoard ? (
           <LinkedEditor key={route} board={editorBoard} />
         ) : (
           <>
@@ -715,19 +758,51 @@ function App() {
                 aria-label="KHP PORTAL v0.1alpha · Projects"
                 onClick={() => go("Projects")}
               >
-                <strong>KHP PORTAL</strong>
+                <svg
+                  className="portalBrand"
+                  viewBox="0 0 30 30"
+                  width="29"
+                  height="29"
+                  aria-hidden="true"
+                >
+                  <rect
+                    x="0"
+                    y="0"
+                    width="30"
+                    height="30"
+                    rx="8"
+                    fill="currentColor"
+                  />
+                  <path
+                    fill="white"
+                    d="M7 6.8h4.5v16.4H7zm5.9 8.3 6.3-8.3h5.1L18 15.1l6.3 8.1H19z"
+                  />
+                </svg>
+                <strong>KHP Portal</strong>
                 {d.browserDemo ? (
-                  <span title="Sample data. Changes stay in this browser.">Demo</span>
-                ) : desk.local.company && <span>{desk.local.company}</span>}
-                <b>KHP</b>
+                  <span title="Sample data. Changes stay in this browser.">
+                    Demo
+                  </span>
+                ) : (
+                  desk.local.company && <span>{desk.local.company}</span>
+                )}
               </button>
               <div className="navscroll">
-                {groups.map(([k, ...items]) => (
-                  <div className="group" key={k}>
-                    <small>{k}</small>
-                    {items.map(nav)}
-                  </div>
-                ))}
+                {groups.map(([k, ...items]) =>
+                  k === "Modules" ? (
+                    <React.Fragment key={k}>
+                      <ModuleNav
+                        shrink={shrink && !mobile}
+                        close={() => setMobile(false)}
+                      />
+                    </React.Fragment>
+                  ) : (
+                    <div className="group" key={k}>
+                      <small>{k}</small>
+                      {items.map(nav)}
+                    </div>
+                  ),
+                )}
               </div>
               <div className="asidefoot">
                 {d.finance && nav("Accounts")}
@@ -771,22 +846,17 @@ function App() {
                     </>
                   )}
                   {p &&
-                    p.path.split(" / ").map((n, i, ar) => {
-                      const dest = d.projects.find(
-                        (x) => x.path === ar.slice(0, i + 1).join(" / "),
-                      );
-                      return (
-                        <React.Fragment key={i}>
-                          <ChevronRight size={14} />
-                          <button
-                            disabled={!dest}
-                            onClick={() => go(page, dest.id)}
-                          >
-                            {n}
-                          </button>
-                        </React.Fragment>
-                      );
-                    })}
+                    projectTrail(d.projects, p.id).map((dest) => (
+                      <React.Fragment key={dest.id}>
+                        <ChevronRight size={14} />
+                        <button
+                          title={"Open " + dest.name + " overview"}
+                          onClick={() => go("Projects", dest.id)}
+                        >
+                          {dest.name}
+                        </button>
+                      </React.Fragment>
+                    ))}
                 </div>
                 {lookup.field}
                 {me.mode !== "Remote" && (
@@ -853,7 +923,8 @@ function App() {
               {lookup.results}
               {d.temporaryDemo && (
                 <div role="alert" className="warning">
-                  Browser storage is unavailable. Demo changes last until reload.
+                  Browser storage is unavailable. Demo changes last until
+                  reload.
                 </div>
               )}
               {desk.pending && (
@@ -876,11 +947,13 @@ function App() {
                 <div className="content">
                   <Screen
                     key={
-                      Screen === Messages
-                        ? "Messages"
-                        : Screen === Notifications
-                          ? "Notifications" + inboxVisit
-                          : page + pid + tab + sub + anchor
+                      Screen === Modules
+                        ? "Modules" + pid
+                        : Screen === Messages
+                          ? "Messages"
+                          : Screen === Notifications
+                            ? "Notifications" + inboxVisit
+                            : page + pid + tab + sub + anchor
                     }
                   />
                 </div>
@@ -997,10 +1070,7 @@ function Directory() {
     .filter((p) => list.some((x) => x.parent === p.id))
     .map((p) => p.id);
   const folded = branches.some((k) => collapsed.includes(k));
-  const visit = (p) =>
-    filter === "To plan"
-      ? go("Projects", p.id, "Tasks", "To plan")
-      : go("Projects", p.id);
+  const visit = (p) => go("Projects", p.id);
   function render(p, depth = 0) {
     const { tasks, done, latest } = counts(d, p),
       children = list.filter((x) => x.parent === p.id),
@@ -1023,21 +1093,25 @@ function Directory() {
                 !!children.length &&
                 (on ? <ChevronDown size={15} /> : <ChevronRight size={15} />)}
             </button>
-            <button
-              className="row dirname"
-              title={p.path}
-              onClick={() => visit(p)}
-            >
+            <div className="row dirname locationRow">
               {d.spaces["p:" + p.id].settings.symbol || (
                 <FolderIcon k={p.id} expanded={on} />
               )}
               <span>
-                {p.name}
+                <button
+                  className="recordLink"
+                  title={p.path}
+                  onClick={() => visit(p)}
+                >
+                  {p.name}
+                </button>
                 {p.parent && (!tree || !pick(list, p.parent)) && (
-                  <small>{p.path}</small>
+                  <small>
+                    <ProjectLocation project={p.id} />
+                  </small>
                 )}
               </span>
-            </button>
+            </div>
           </div>
           <button
             className={filter === "To plan" ? "green spPlanCount" : "progress"}
@@ -1105,26 +1179,37 @@ function Directory() {
   if (sort) filtered.sort((a, b) => a.name.localeCompare(b.name));
   function card(p) {
     const { tasks, done } = counts(d, p);
-    const parent = p.path.split(" / ").slice(0, -1).join(" / ");
+    const parent = pick(d.projects, p.parent);
     const own = tasks.filter(
       (t) => t.owner === id && t.phase !== pick(d.projects, t.project)?.done,
     ).length;
     return (
       <article className="projectCard" key={p.id}>
-        <button className="projectLink" title={p.path} onClick={() => visit(p)}>
+        <div className="projectLink locationRow">
           <FolderIcon k={p.id} />
           <span>
-            <strong>{p.name}</strong>
+            <strong>
+              <button
+                className="recordLink"
+                title={p.path}
+                onClick={() => visit(p)}
+              >
+                {p.name}
+              </button>
+            </strong>
             <small>
-              {parent ||
-                (own
-                  ? plural(own, "task") + " for you"
-                  : tasks.length
-                    ? done + " of " + plural(tasks.length, "task") + " complete"
-                    : "No tasks yet")}
+              {parent ? (
+                <ProjectLocation project={parent.id} />
+              ) : own ? (
+                plural(own, "task") + " for you"
+              ) : tasks.length ? (
+                done + " of " + plural(tasks.length, "task") + " complete"
+              ) : (
+                "No tasks yet"
+              )}
             </small>
           </span>
-        </button>
+        </div>
         <Notices project={p} direct />
         {grid && <ProjectPages project={p} />}
         {grid && <StarBtn project={p.id} />}
@@ -1355,12 +1440,12 @@ function Project() {
               Upload
             </Btn>
             <Btn
-              className="primary"
               icon={Plus}
               onClick={() => open("New task", { project: p.id })}
             >
               New task
             </Btn>
+            <OpenBoard project={p.id} />
             <Btn
               icon={MoreHorizontal}
               label="Project options"
@@ -1369,20 +1454,13 @@ function Project() {
           </>
         }
       >
-        {settings.symbol} {p.name}
+        {settings.symbol}{" "}
+        {overview ? p.name : <ProjectLocation project={p.id} short />}
         <StarBtn project={p.id} />
       </Heading>
       <div className="dirbar spNav">
         <ProjectPages project={p} tabs />
-        {["Thread", "Files"].includes(tab) && (
-          <Btn
-            icon={Columns3}
-            className="ghost green"
-            onClick={() => go("Taskboard", p.id)}
-          >
-            Open board
-          </Btn>
-        )}
+
         <div className="row projectControls">
           {overview && (
             <Btn
@@ -1641,17 +1719,23 @@ function TaskList({ items, showPath = true }) {
           >
             <TaskSymbol task={t} />
           </button>
-          <button
-            className="tasktitle"
-            onClick={() => open("Task details", { task: t.id })}
-          >
-            {feed.some(
-              (x) => x.task === t.id && !x.comment && !d.read.includes(x.id),
-            ) && <i className="freshTask" title="Unread task update" />}
-            {t.title}
-            {showPath && <small>{project.path}</small>}
+          <div className="tasktitle locationRow">
+            <button
+              className="recordLink"
+              onClick={() => open("Task details", { task: t.id })}
+            >
+              {feed.some(
+                (x) => x.task === t.id && !x.comment && !d.read.includes(x.id),
+              ) && <i className="freshTask" title="Unread task update" />}
+              {t.title}
+            </button>
+            {showPath && (
+              <small>
+                <ProjectLocation project={t.project} />
+              </small>
+            )}
             {t.blocked && <small className="red">Blocked · {t.blocked}</small>}
-          </button>
+          </div>
           <TaskSignals t={t} />
           <Badge value={t.phase} />
           <span className="date">
@@ -1668,7 +1752,7 @@ function TaskList({ items, showPath = true }) {
 
 function Boards() {
   const boardContext = use();
-  const { d, p, pid, go, open, send } = boardContext,
+  const { d, p, pid, go, open } = boardContext,
     [mine, set] = useViewSetting("mine", false),
     [q, find] = useViewSetting("taskSearch", "");
   if (pid && !p) return <Missing />;
@@ -1696,7 +1780,7 @@ function Boards() {
           </Btn>
         }
       >
-        {p?.name || "Taskboard"}
+        {p ? <ProjectLocation project={p.id} short /> : "Taskboard"}
       </Heading>
       <div className="toolbar">
         <Select
@@ -1726,14 +1810,16 @@ function Boards() {
         return (
           <section key={pr.id} className="board">
             <div className="between wrap">
-              <button className="row" onClick={() => go("Projects", pr.id)}>
+              <div className="row boardLocation">
                 <FolderIcon k={pr.id} />
-                <h3>{pr.path}</h3>
+                <h3>
+                  <ProjectLocation project={pr.id} />
+                </h3>
                 <em>
                   {items.filter((x) => x.phase === pr.done).length}/
                   {items.length}
                 </em>
-              </button>
+              </div>
               <div className="row">
                 {manager && (
                   <Btn
@@ -1749,9 +1835,7 @@ function Boards() {
                     Close board
                   </Btn>
                 ) : (
-                  <Btn icon={Columns3} onClick={() => go("Taskboard", pr.id)}>
-                    Open board
-                  </Btn>
+                  <OpenBoard project={pr.id} />
                 )}
               </div>
             </div>
@@ -1839,27 +1923,25 @@ function Boards() {
 }
 function Personal() {
   const {
-      d,
-      open,
-      pid,
-      desk: { local },
-    } = use(),
-    [selected, set] = useViewSetting(
-      "personal",
-      pid === "Sheet"
-        ? "Sheet"
-        : manager && pid === "Review"
-          ? "Review queue"
-          : "Active",
-    );
-  const tab = !manager && selected === "Review queue" ? "Active" : selected;
-  const tasks = d.tasks.filter((t) =>
-    tab === "Review queue"
-      ? t.review === "Submitted" ||
-        (pendingExtension(t) && pendingExtension(t).by !== id)
-      : responsible(t, local.plans?.[t.id], id) &&
-        (tab === "Completed") ===
-          (pick(d.projects, t.project).done === t.phase),
+    d,
+    pid,
+    open,
+    go,
+    desk: { local },
+  } = use();
+  const destinations = {
+    Active: "",
+    "My week": "Week",
+    "My performance": "Performance",
+    Completed: "Completed",
+    Sheet: "Sheet",
+  };
+  const tab =
+    Object.keys(destinations).find((k) => destinations[k] === pid) || "Active";
+  const tasks = d.tasks.filter(
+    (t) =>
+      responsible(t, local.plans?.[t.id], id) &&
+      (tab === "Completed") === (pick(d.projects, t.project).done === t.phase),
   );
   const groups = {
     "Changes requested": (t) => t.review === "Changes requested",
@@ -1876,8 +1958,12 @@ function Personal() {
         actions={
           <>
             {!!d.projects.length && (
-              <Btn icon={FileInput} onClick={() => open("Cutroom task file")}>
-                Import or export
+              <Btn
+                icon={FileInput}
+                label="Import or export"
+                onClick={() => open("Cutroom task file")}
+              >
+                <span className="qbDataLabel">Import or export</span>
               </Btn>
             )}
             <Btn icon={ListPlus} onClick={() => open("Quick capture")}>
@@ -1897,33 +1983,28 @@ function Personal() {
       >
         My tasks
       </Heading>
-      <UnassignedDrafts />
-      <Tabs
-        active={tab}
-        set={set}
-        values={[
-          "Active",
-          "Completed",
-          ...(manager ? ["Review queue"] : []),
-          "Sheet",
-        ]}
-      />
-      {tab === "Sheet" ? (
+
+      <div className="deskBar workspaceTabs">
+        <Tabs
+          active={tab}
+          set={(v) =>
+            destinations[v] ? go("My tasks", destinations[v]) : go("My tasks")
+          }
+          values={Object.keys(destinations)}
+        />
+        <WorkspaceActions undo={tab !== "Sheet"} />
+      </div>
+      {(tab === "Active" || tab === "Sheet") && <UnassignedDrafts />}
+      {tab === "My week" ? (
+        <MyWeek />
+      ) : tab === "My performance" ? (
+        <MyPerformance />
+      ) : tab === "Sheet" ? (
         <TaskSheet />
       ) : (
         <div className="personalRows">
           {Object.entries(
-            tab === "Active"
-              ? groups
-              : tab === "Review queue"
-                ? {
-                    "Extension requests": (t) =>
-                      !!pendingExtension(t) && pendingExtension(t).by !== id,
-                    "Deliveries to review": (t) =>
-                      t.review === "Submitted" &&
-                      (!pendingExtension(t) || pendingExtension(t).by === id),
-                  }
-                : { [tab]: () => true },
+            tab === "Active" ? groups : { [tab]: () => true },
           ).map(([k, fn]) => {
             const items = tasks
               .filter(fn)
@@ -2028,7 +2109,11 @@ function Thread({ ids, target, parent = undefined, full = false }) {
             {unread.includes(m) && <i className="dot" />}
             <MessageTools message={m} />
           </div>
-          {ids.length > 1 && !nested && <small>{pathOf(d, m.project)}</small>}
+          {ids.length > 1 && !nested && (
+            <small>
+              <ProjectLocation project={m.project} />
+            </small>
+          )}
           <MessageBody message={m} />
           {!nested && !parent && (
             <div className="replyActions">
@@ -2080,8 +2165,13 @@ function Thread({ ids, target, parent = undefined, full = false }) {
           )}
           <h2>{parent ? "Discussion" : full ? room : "Main thread"}</h2>
           <small>
-            {project?.path ||
-              (target.startsWith("dm:") ? "Direct message" : "Team channel")}
+            {project ? (
+              <ProjectLocation project={project.id} />
+            ) : target.startsWith("dm:") ? (
+              "Direct message"
+            ) : (
+              "Team channel"
+            )}
           </small>
         </div>
         <div className="row">
@@ -2096,12 +2186,7 @@ function Thread({ ids, target, parent = undefined, full = false }) {
           )}
           {full && project && (
             <>
-              <Btn
-                className="ghost"
-                label="Open board"
-                icon={Columns3}
-                onClick={() => go("Taskboard", target)}
-              />
+              <OpenBoard project={target} />
               <Btn
                 icon={FolderOpen}
                 className="ghost"
@@ -2726,19 +2811,24 @@ function Calendar({ ctx = undefined } = {}) {
       ) : mode === "Day" ? (
         <section className="panel dayAgenda">
           {list.map((t) => (
-            <button
+            <div
+              className="agendaEntry locationRow"
               key={t.id}
-              {...options.draggable(t)}
-              onClick={() => detail(t)}
               style={{ "--accent": options.accent(t, tones, tone(t.project)) }}
             >
               <div>
-                <strong>
-                  {t.phase !== "Shoot" && <TaskSymbol task={t} small />}
-                  {t.title}
-                </strong>
+                <button
+                  className="recordLink"
+                  {...options.draggable(t)}
+                  onClick={() => detail(t)}
+                >
+                  <strong>
+                    {t.phase !== "Shoot" && <TaskSymbol task={t} small />}
+                    {t.title}
+                  </strong>
+                </button>
                 <small>
-                  {pathOf(d, t.project)} · {range(t)}
+                  <ProjectLocation project={t.project} /> · {range(t)}
                 </small>
               </div>
               <Badge value={t.phase} />
@@ -2747,7 +2837,7 @@ function Calendar({ ctx = undefined } = {}) {
               ) : (
                 <Clapperboard size={18} />
               )}
-            </button>
+            </div>
           ))}
           {!list.length && <Empty>No scheduled work on this day.</Empty>}
         </section>
@@ -3037,13 +3127,15 @@ function Creative() {
     <>
       <Heading
         sub={
-          pid
-            ? pathOf(d, pid)
-            : mood
-              ? "Reference boards across your projects"
-              : script
-                ? "Scripts, scenes and breakdowns across your projects"
-                : "Shots and reviews across your projects"
+          pid ? (
+            <ProjectLocation project={pid} />
+          ) : mood ? (
+            "Reference boards across your projects"
+          ) : script ? (
+            "Scripts, scenes and breakdowns across your projects"
+          ) : (
+            "Shots and reviews across your projects"
+          )
         }
         actions={
           <Btn
@@ -3165,13 +3257,10 @@ function Creative() {
                 </button>
               )}
               <div className="between">
-                <button
-                  className="link"
-                  onClick={() => go("Projects", b.project, "Creative")}
-                >
+                <span className="row">
                   <Folder size={14} />
-                  {pathOf(d, b.project)}
-                </button>
+                  <ProjectLocation project={b.project} />
+                </span>
                 <Btn
                   icon={Link2}
                   className="ghost"
@@ -3408,6 +3497,8 @@ function Dialog() {
       "Division settings": ProjectSetup,
       "New team": TeamForm,
       "Edit team": TeamForm,
+      "New module": NewModule,
+      "Module details": ModuleDetails,
       "Item details": EntryForm,
       "Add to directory": EntryForm,
       "Plan production tasks": Planner,
@@ -3423,9 +3514,12 @@ function Dialog() {
   return (
     <dialog
       className={
-        ["Project links", "Link from Library", "Cutroom task file"].includes(
-          m.type,
-        )
+        [
+          "Project links",
+          "Link from Library",
+          "Cutroom task file",
+          "New module",
+        ].includes(m.type)
           ? "prodDialog"
           : undefined
       }
@@ -3807,6 +3901,7 @@ function Options() {
         </p>
       </div>
       {[
+        "Open board",
         "Open project",
         "New task",
         "Upload",
@@ -3815,11 +3910,12 @@ function Options() {
           ? ["Project settings", "New subproject", "Manage phases"]
           : []),
         "Project expenses",
-        "Open board",
         ...tools,
       ].map((label) => (
         <Btn
           key={label}
+          className={label === "Open board" ? "primary openBoard" : ""}
+          icon={label === "Open board" ? Columns3 : null}
           onClick={() =>
             label === "Open project"
               ? go("Projects", key)
@@ -3851,7 +3947,9 @@ function Roster() {
   );
   return (
     <>
-      <p>{p.path} · Project membership</p>
+      <p>
+        <ProjectLocation project={p.id} /> · Project membership
+      </p>
       {d.admin && (
         <Btn
           icon={ShieldCheck}
@@ -3970,7 +4068,10 @@ function Phases() {
   };
   return (
     <div className="stack">
-      <p>{p.path} · Select the phase that counts toward completion.</p>
+      <p>
+        <ProjectLocation project={p.id} /> · Select the phase that counts toward
+        completion.
+      </p>
       {rows.map(({ key, name }, i) => (
         <div className="row" key={key}>
           <input
@@ -4156,7 +4257,9 @@ function TaskForm() {
           m.references?.length ||
           m.parentTask ||
           desk.local.drafts?.[m.draftId]?.plan ? (
-            <strong>{p.path}</strong>
+            <strong>
+              <ProjectLocation project={p.id} />
+            </strong>
           ) : (
             <Select
               options={projectChoices.map((x) => [x.id, x.path])}
@@ -4425,7 +4528,7 @@ function UploadForm() {
   return (
     <div className="stack">
       <p>
-        {pathOf(d, m.project)}{" "}
+        <ProjectLocation project={m.project} />{" "}
         {m.file ? " · New revision of " + pick(d.files, m.file).name : ""}
       </p>
       <input
@@ -4481,7 +4584,7 @@ function Preview() {
     <div className="stack">
       <div>
         <h2>{f.name}</h2>
-        <p>{path}</p>
+        <p>{m.file ? <ProjectLocation project={f.project} /> : path}</p>
         {f.asset && (
           <small>From Library · {pick(d.library, f.asset)?.folder}</small>
         )}
@@ -4669,8 +4772,9 @@ function Preview() {
     </div>
   );
 }
-createRoot(document.querySelector("#root")).render(
-  <PortalEntry>
-    <App />
-  </PortalEntry>,
-);
+if (!mountLocalEditor())
+  createRoot(document.querySelector("#root")).render(
+    <PortalEntry>
+      <App />
+    </PortalEntry>,
+  );

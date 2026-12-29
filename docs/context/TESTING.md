@@ -8,7 +8,7 @@ Use the KHP-PORTAL root with Node 24. The handoff has separate root and portal d
 | --- | --- |
 | npm run lint | Existing ESLint checks on the Portal, Studio, creative and script globs |
 | npm test | Node test runner over portal/*.test.mjs. npm run test:portal is an alias |
-| node --test portal/desk.test.mjs portal/qboard.test.mjs | Frontend unit and workflow tests with synthetic users, projects, posts and files |
+| node --test portal/desk.test.mjs portal/qboard.test.mjs portal/modules.test.mjs | Frontend unit and workflow tests with synthetic users, projects, posts and files |
 | npm run test:http | Isolated session and HTTP tests using the source build |
 | npm run test:preview | HTTP tests using the portable preview |
 | npm run test:service | Protected service smoke test with a disposable service store |
@@ -23,7 +23,7 @@ The browser suite needs Playwright available through Node module resolution or N
 Use the TypeScript 5.9.3 CLI. For PowerShell, set $tsc to the absolute path of an existing typescript/lib/tsc.js. If the tsc command is on PATH, replace the first two tokens of each command with tsc. The first check covers the new runtime files using their @ts-check directives and declarations.
 
 ```powershell
-node $tsc --noEmit --allowJs --jsx react-jsx --target ES2023 --moduleResolution bundler --module esnext --skipLibCheck portal/desk-data.mjs portal/cutroom-file.mjs portal/desk-types.d.ts portal/dashboard.jsx portal/task-sheet.jsx portal/resource-desk.jsx portal/task-import.jsx portal/desk-local.jsx portal/calendar-tools.jsx portal/message-tools.jsx portal/qboard-model.mjs portal/qboard-store.mjs portal/qboard-flow.jsx portal/qboard-exchange.mjs portal/qboard-workspace.jsx portal/task-status.mjs portal/task-symbol.jsx
+node $tsc --noEmit --allowJs --jsx react-jsx --target ES2023 --moduleResolution bundler --module esnext --skipLibCheck portal/desk-data.mjs portal/cutroom-file.mjs portal/desk-types.d.ts portal/dashboard.jsx portal/task-sheet.jsx portal/resource-desk.jsx portal/task-import.jsx portal/desk-local.jsx portal/calendar-tools.jsx portal/message-tools.jsx portal/qboard-model.mjs portal/qboard-store.mjs portal/qboard-flow.jsx portal/qboard-exchange.mjs portal/qboard-workspace.jsx portal/task-status.mjs portal/task-symbol.jsx portal/project-navigation.jsx portal/workspace-navigation.mjs portal/module-model.mjs portal/module-store.jsx portal/modules.jsx
 ```
 
 The broader diagnostic enables checkJs across the full Portal entry point and its imports, including modules shared with the service.
@@ -35,13 +35,16 @@ node $tsc --noEmit --allowJs --checkJs --jsx react-jsx --target ES2023 --moduleR
 ## Fixtures and coverage
 
 - portal/desk.test.mjs uses in-memory project and assignment fixtures with a year boundary, an incomplete checklist, version pins and an unrelated project. Assertions cover request fields, range moves, deadline policy, cycle checks, totals, zero overrides, footage parsing, scoring, exclusions, XML equations, escaped CSV, URL validation and scoped message matching.
-- portal/qboard.test.mjs adds 32 cases for project and account scoping, parent cycles, concurrent edits, undo and redo, credit splits, delegation, requested changes, visibility, role loss, ledger pricing, read-only access, routes, reactions, vote removal, backup validation, stable import keys, timed alerts, approved schedule proposals and task status precedence.
+- portal/qboard.test.mjs contains 35 cases for project and account scoping, parent cycles, concurrent edits, undo and redo, credit splits, delegation, requested changes, visibility, role loss, ledger pricing, read-only access, routes, reactions, vote removal, backup validation, stable import keys, timed alerts, approved schedule proposals, status changes on future assignments, old dashboard links, staff access and project ancestry.
 - The file tests construct a Yjs document, encode a Cutroom envelope, update one task and read it back. They check completion flags, invalid input, unknown fields, another task, script text and the unchanged input. No user project file is needed.
 - The browser suite mounts the real React shell. It exercises project filter clearing, dialog focus return, empty results, column visibility, draft assignment, grouped capture, plan validation, task rescheduling, extensions, calendar reset, reminders and keyboard shortcuts. It reads back the preview projection to distinguish local records from persisted Portal tasks. It verifies the position of Save plan inside the dialog.
 - Browser checks also cover moving and connecting cards, reload, module filtering, image votes, score previews, workbook download, supervisor navigation, Cutroom import and download, labor undo, saved posts, an image crop and undo, drawing, upload, sending and feedback recipient selection. A second preview identity checks that the first person's board, restricted project and supervisory controls are unavailable.
 - Cross-account checks open a second tab in the same browser context, observe a new production stage, accept a handoff and review a delegated request. A proposed brief is approved by the project lead. The test verifies that Portal review and description remain unchanged. Budget access is granted and revoked while the recipient’s dialog is open.
 - The suite saves filters, reloads a draft, verifies a dismissed reminder stays off the bell and keeps the agenda item. It downloads a personal backup and restores it into a new browser profile. A task list import is staged for review, assigned and inspected for its caption and stage. A renamed Cutroom file is checked in another profile.
-- The browser resizes to 375, 768 and 1320 CSS pixels across eleven routes and checks for overflow of the main region. The browser checks all four borders of each main dashboard section at each width. It verifies status marks on task rows, the taskboard, dashboard and sheet. Intentional horizontal scrolling within the sheet and canvas is allowed. Browser exceptions fail the suite.
+- The module tests cover shortcut order, all 12 editor choices, folder and archive visibility, type and text filters, file grants, linking, view-only access and revision conflicts. The browser creates a General Word document, types text, closes and reopens it, tests a viewer and revocation in a second tab, checks the directory link and launches a project Sheets file. It also verifies layout persistence, search reset after creation and loading both variable fonts.
+- A project path link must keep focus through the next paint. Enter opens the corresponding project and Back restores My tasks. A separate regression run repeated this path 12 times.
+- The browser checks 19 routes at 375, 768 and 1320 CSS pixels for overflow of the main region. Each My week, My performance and Supervisor section has a border on all four edges at each width. The tests cover the positions of Supervisor and Reports, legacy hashes, Back with an active workload filter, account isolation and both empty and populated delivery views.
+- In Dream Stage, move Prepare projection tests from To do to In progress, Completed and back. The assigned diamond changes to a circle, a star and a diamond. Check the board action, task rows, sheet and weekly schedule. Open a parent or child project from a path using the mouse or Enter. Verify that the notification path opens Overview and the task title still opens its record. Intentional horizontal scrolling within the sheet and canvas is allowed. Browser exceptions fail the suite.
 - Source and preview smokes cover linked editors, media ranges, sessions, request replay, stale saves, private read state, permissions and revocation. The protected service smoke exercises the existing service separately. No live service was targeted.
 
 ### Mocked API example
@@ -52,7 +55,7 @@ Successful browser writes use the disposable preview. A simulated HTTP outage in
 await page.route("**/api?**", route =>
   route.fulfill({ status: 503, body: "Offline" })
 )
-await page.goto(base + "/?as=th#/Dashboard")
+await page.goto(base + "/?as=th#/My%20tasks/Week")
 await button("Retry now").waitFor()
 await page.unroute("**/api?**")
 await click("Retry now")
@@ -70,14 +73,16 @@ The suite also intercepts the second task in a grouped capture and returns HTTP 
 | Check | Observed result |
 | --- | --- |
 | Runtime | Node 24.19.0 |
-| Unit and integration tests | 107 before the first port, 118 at the start of the QBoard follow-up and 149 after it. The task symbol and dashboard check brought the total to 150 passing tests. No failures, skips or cancellations |
+| Unit and integration tests | 163 passed, including 35 QBoard tests and 6 module tests. No failures, skips or cancellations |
 | Lint and HTTP checks | Passed in npm run check, including source, preview and protected service |
-| Browser components and routes | Passed in headless Chrome using isolated fixtures. Visually checked the desktop and mobile dashboard, transfer dialog and desktop plan form. Reviewed the Week, Delivery and Supervisor borders at desktop and mobile widths along with status marks on the task list, sheet, board and calendar |
-| Production build | Passed. All 14 emitted assets matched both portal/dist and portal/prebuilt. Refreshed main.js and main.css in both locations |
+| Browser components and routes | Passed in headless Chrome using isolated fixtures. Visually reviewed My tasks, My week, My performance, Supervisor, project overview, board, notifications, chat, Modules, the creation dialog, Word and Sheets at desktop or mobile widths |
+| Production build | Passed. All 14 emitted assets matched portal/dist and portal/prebuilt after refresh. The running local preview served the current main.js, main.css, mood.js, mood.css, scene.js, scene.css, studio.js and studio.css. The separate web demo build also passed |
 | New module type check | Passed |
 | Broad JavaScript diagnostic | 467 diagnostics before the first port. The follow-up began and ended with the same 59 diagnostics, compared by file, code and message after removing locations. The remaining errors occur in existing files, including inferred JSX props, DOM element types and shared attendance, calendar, picture and seed helpers. This diagnostic still exits with errors |
 
-The handoff directory has no Git metadata. Compare SHA-256 inventories of the handoff tree, installed dependencies, original working folder and source archive for scope verification. The original distribution checksum manifest describes the initial extraction and is not a checksum for an edited working copy. The browser build was staged separately. Do not use build:preview for a frontend-only refresh because it also regenerates service code.
+Check git status --short and git diff --check. The generated portal/dist and portal/prebuilt folders are ignored by Git. Compare SHA-256 inventories of the handoff tree, installed dependencies, original working folder and source archive for scope verification. The original distribution checksum manifest describes the initial extraction and is not a checksum for an edited working copy. The browser build was staged separately. Do not use build:preview for a frontend-only refresh because it also regenerates service code.
+
+Separate browser smoke runs launched all 12 choices from General and from the Dream Stage fixture. The project run checked the editor modes and tested the explicit Open module link with pop-ups blocked. It opened the saved file once. Launch coverage does not establish every editor operation. The existing optional /spelling/en-us.txt request returns 404 in the local fixture. The supplied source lacks this dictionary. Word creation, editing and reopening passed without it.
 
 ## Manual follow-up
 

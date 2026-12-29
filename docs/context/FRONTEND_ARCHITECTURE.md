@@ -11,18 +11,22 @@ portal/index.html
   main.jsx → PortalEntry (account.jsx)
     ServiceSignIn or SignIn
     App → shared.jsx context
-      aside, header, search, notifications and mobile navigation
+      aside → Workspace, ModuleNav, Studio, account links
+      header, search, notifications and mobile navigation
       main → selected screen
         Directory / Project → ProjectPanels, SpacePage, ProjectPages
-        Dashboard → Agenda / Delivery / Supervisor → ReviewQueue
-        Personal → TaskList / TaskSheet
+        Personal → TaskList / MyWeek → Agenda / MyPerformance → Delivery / TaskSheet
+        Supervisor → Queues → ReviewQueue / Agenda / Delivery
+        ProjectLocation and OpenBoard → project overview and focused taskboard
         Boards / TaskPage → ProductionSummary, Delivery, Metadata, Activity, Comments
         Messages → Thread → MessageBody, MessageTools, Composer, CaptureMedia
         Calendar → useCalendarTools, schedule
+        Modules → scopes, shortcuts, search, type filter, icon or list view
         Resources → files, links, tool shortcuts, PersonalBoards, CompareImages
         LibraryView, Creative, StoryIndex, DivisionsPage
         Attendance, SyncPanel, Reports, Profile, Settings, Admin, Accounts
-      Dialog → PlanTask, StageDecision, ReviewRequest, WorkspaceData and other forms
+      Dialog → NewModule, ModuleDetails, StandaloneActions, PlanTask, StageDecision, ReviewRequest and WorkspaceData
+      ModuleStudio → same-origin Studio host → Writer or Flow editor
       PictureEditor or LinkedEditor → same-origin isolated editor frame
 ```
 
@@ -36,16 +40,31 @@ Hashes have a page, optional ID and tab, then optional subitem and anchor. Space
 | #/Projects/{id}/{tab} | Files, Tasks, Thread, Creative, Directory, People and Production. Production includes Progress, Breakdown, Shot list, Episodes, Org chart, Gallery, Player and Calendar |
 | #/Projects/{id}/Task/{task}/{anchor} | tasks.jsx detail with optional comment, delivery or deadline focus |
 | #/Projects/{id}/File/{file}/{version} and Discussion/{post} | RecordPage and version preview. Picture links can include a marked area |
-| #/Dashboard/{view}/{person} | dashboard.jsx. Week, Delivery or Supervisor. Person choices come from visible summaries. Unsupported supervisory routes fall back to Week |
-| #/My%20tasks, #/My%20tasks/Review and #/My%20tasks/Sheet/{person} | Personal list, manager review queue and task-sheet.jsx. UnassignedDrafts lists personal and project drafts. Capture, PlanTask, ChangeRequest and TaskImport open in dialogs |
+| #/My%20tasks and #/My%20tasks/Completed | Active or completed work for the signed-in person. Active and Sheet show eligible drafts |
+| #/My%20tasks/Week and #/My%20tasks/Performance | My week and My performance always use the signed-in ID. The weekly schedule includes handoffs, alerts, shifts and monthly output. The performance view includes personal delivery history, summary, date chart and workbook export |
+| #/My%20tasks/Sheet/{person} | Task sheet with optional initial member filter. Capture, PlanTask, ChangeRequest and TaskImport open in dialogs |
+| #/Supervisor and #/Supervisor/{view}/{person} | Studio navigation above Reports. Review, Handoffs, Plan, Workload, Week and Performance. The hash stores the selected queue and optional person. Team week and Performance require another visible summary. The route checks the same permissions as the sidebar |
+| #/Dashboard/{view}/{person} and #/My%20tasks/Review | Legacy hashes are replaced without adding a history entry. Personal Week and Delivery map to My week and My performance. Another person’s views, the old Supervisor tab and manager review queue map to Supervisor |
 | #/Taskboard/{project} | Board lanes, search, mine and phase actions |
 | #/Messages/{channel}, #/Notifications | Project, team or direct conversation and inbox. Team IDs use team:ID. A direct message uses dm:ID:ID in sorted order |
 | #/Calendar/{YYYY-MM-DD} | Optional selected date. Day, Week, Month and Year views, project and team filters, shoots and local markers |
+| #/Modules and #/Modules/{location}/{type} | modules.jsx. General, p:{project} or d:{team}. An omitted type or Overview shows all. The module rail becomes a location selector on mobile |
+| #/Module/{id} | module-store.jsx. Recheck the local file and account before mounting Studio. Closing returns to its location. A pasted URL does not grant access |
 | #/Resources/{view} | resource-desk.jsx. Files and links, Modules, Personal boards and Compare. Reuses EntryForm, project uploads, ProjectDiscussion and existing editor routes |
 | #/Library, #/Moodboard, #/Cutroom, #/Storyboard, #/SceneFlow | Tool indexes. Tool/project/board routes with optional selection enter an editor. Asset Browser redirects to Library |
 | #/Divisions/{id}/{tab} | spaces.jsx plus space-directory, space-people, space-production, space-office and space-shared. Includes Work calendar and Projects. Teams is a legacy alias |
 | #/Reports/{id}, #/Attendance, #/Profile, #/Settings | Request detail, punch review, self-service profile, security and preferences |
 | #/Admin, #/Accounts, #/Preview | Requires the admin projection, finance projection or local preview mode respectively |
+
+The shared project-navigation.jsx controls separate destinations. Selecting a task title opens its record. Selecting a project path segment opens that project’s Overview. Open board is the filled primary action on the project header and board list. The projectTrail helper follows accessible parent IDs and stops at a missing or repeated ID. Location links are siblings of record buttons and support keyboard activation and opening a new tab.
+
+## Module navigation and editors
+
+ModuleNav replaces the Creative tools group. Its expansion lasts for the tab session. The file layout persists by user. The ten shortcuts follow QBoard’s tools42 order. The picker and filter also expose both full editors. The sidebar filters the current location and shortcut buttons on the main page start a new document. Existing editor indexes remain addressable. Directory entries and the Modules page derive visible files from the same projection and browser catalog.
+
+module-model.mjs resolves scope, folder and project choices, maps names to editor modes and filters records. NewModule opens a tab during the click, closes it on failure and offers a direct link if creation succeeds with pop-ups blocked. Project files use boardRoute and the current Portal editors. Project Mood board opens Portal Moodboard. General Mood board selects the internal board of Writer. A department uses an eligible project when available. Its local fallback is identified before creation.
+
+useModuleCatalog opens IndexedDB through qboard-store.mjs. The catalog stores permissions and links separately from document revisions. A local editor loads a same-origin frame with localModule and communicates with ModuleStudio using MessageChannel. The parent checks the sending frame, origin and current file grant. A permission change remounts the editor or hides it. Regular project traffic keeps its existing fetch path. The preview simulates collaboration within one trusted browser profile.
 
 ## State, clients and validation
 
@@ -63,29 +82,30 @@ Hashes have a page, optional ID and tab, then optional subitem and anchor. Space
 - `qboard-model.mjs` filters projects, personal content and restricted totals, aggregates member responses and checks updates. `qboard-flow.jsx` renders handoffs, requests, stage credit, task relationships and alerts. `project-pages.jsx` lists local alerts separately from Portal notifications. Dismiss is local. Mark read uses the existing Portal IDs.
 - `qboard-workspace.jsx` and `qboard-exchange.mjs` handle user-selected JSON. The dialog shows additions and skipped rows and checks the current view again on confirmation. The earlier tab store can supply a personal or project export for explicit review while that session still exists. Import never posts a task. Assigning a draft is a separate action.
 - `calendar-tools.jsx` and `tasks.jsx` coordinate extension and follow-up scheduling. `dashboard.jsx` reads dated stage credits and adjustment history. `space-office.jsx` combines the existing ledger with local rates and computes summary-only budget views.
-- The production plan, dashboard and notification list share the same review records. Display edits, watches, summary grants and QBoard approvals do not confer Portal capabilities. A local decision never submits a Portal delivery.
+- The production plan, My week, Supervisor and notification list share the same review records. Display edits, watches, summary grants and QBoard approvals do not confer Portal capabilities. A local decision never submits a Portal delivery.
 
 ## Interaction and visual conventions
 
 The UI review used [Unslop by Damir Sokolovsky](https://github.com/heydamir/unslop) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The audit found competing project indicators, repeated task panels, an alpha tag in the navigation, uppercase tracked group labels, hover lift and inconsistent spacing. The direction was a calm, precise studio production desk with readable task rows, a weekly strip and actual artwork or timed output as the focal point.
 
-- workspace.css loads after the Portal styles. Retain Inter and the existing muted accent. Use an 8 px rhythm, aligned 16 px navigation icons, sentence case, tabular figures, compact controls and restrained separators.
-- Use native buttons, labels, inputs, tables and dialogs. Selected buttons expose pressed state. Active navigation exposes the current page. The mobile menu wraps Tab, dialogs restore focus and a route change focuses the main region. Keep focus visible and respect reduced motion.
+- theme.css defines shared type and color tokens. style.css and workspace.css provide the layout. appearance.css adjusts the shell, tables, tabs, controls, lists, boards and dialogs. modules.css owns the responsive location rail, tool picker and file layouts. Use a cool neutral canvas, white navigation and work surfaces, indigo for primary actions and selection, fine borders and the existing task symbols. Page titles scale from 24 to 32 px with smaller section headings and tabular figures.
+- Body copy and controls use [DM Sans](https://fontsource.org/fonts/dm-sans). Page and section titles use [Plus Jakarta Sans](https://fontsource.org/fonts/plus-jakarta-sans). portal/type contains the Latin variable weights and SIL Open Font Licenses from Fontsource 6.0.1. faces.js bundles the bytes, and install.js registers the fonts in the shell and same-origin editor frames. Inter is the local fallback. No external font request is required. studio/host.css and studio/theme.css style editor controls without rewriting document type or canvas content.
+- Use native buttons, labels, inputs, tables and dialogs. Selected buttons expose pressed state. Active navigation exposes the current page. The mobile menu wraps Tab, dialogs restore focus and a route change focuses the main region as the view mounts. Preserve focus already inside the new view. Keep focus visible and respect reduced motion.
 - In the sheet, column headers sort, Columns toggles or moves fields and can save an explicit default filter and sort. Reset clears the current filters. Drag a scheduled task to a date or focus it and press R. Use arrow keys on a personal card grip. Control or Command plus Z invokes one available workspace undo outside text fields, dialogs and editors.
 - An undo is deliberately bounded. Workspace data lists the current actor’s reversible changes within the last 80 retained edits. Undo checks the affected rows again. Shift plus Control or Command plus Z redoes a local edit. Confirmed decisions, consumed drafts and posted tasks stay outside this history. Supported phase or date reversals send a revision-checked action. Completing a task or reversing a deadline reduction can require another workflow. The ledger uses a separate token and revision.
 - Browser capture needs user permission. Crop controls require whole pixel bounds. Undo restores the previous image after a stroke, crop or clear. Drafts can be closed before upload. A direct or team thread must choose a project shared by all participants for media. The project membership determines who can access stored bytes.
 
 - Keep supporting controls in the task dialog, collapsible sections and Workspace data. Use compact list rows and a single stage accent. Timed reminders appear in the bell without interrupting the current editor. Mobile views keep the workspace icon and accessible label.
 
-## Task status and dashboard sections
+## Task status and workspace sections
 
-`task-status.mjs` computes a display state from the current task, project finish phase and Dhaka date. `task-symbol.jsx` draws the SVG in large or compact form. This follows QBoard 70.1’s `src/supervision.js` and `src/app.js` and uses the source paths and the palette from `src/task35.css`. The Portal phase and review fields remain unchanged. The project’s designated finish phase wins, followed by the review decision, phase and schedule. The symbol reflects the lifecycle, so different production phases can share the active-work circle.
+`task-status.mjs` computes a display state from the current task, project finish phase and Dhaka date. `task-symbol.jsx` draws the SVG in large or compact form. This follows QBoard 70.1’s `src/supervision.js` and `src/app.js` and uses the source paths and the palette from `src/task35.css`. The Portal phase and review fields remain unchanged. The designated finish phase wins. Explicit In progress and planning phases take precedence over retained dates and review metadata. Other production phases use the review decision, phase name and schedule in that order. A move can keep the previous start date. The symbol reflects the lifecycle, so different production phases can share the active-work circle.
 
 | State | Display |
 | --- | --- |
 | To plan | Gray outline diamond for work missing an owner or deadline |
-| Assigned | Gold diamond with a center dot for a future start, To do, Backlog or Assigned |
-| In progress | Orange circle for active work |
+| Assigned | Gold diamond with a center dot for a scheduled assignment in To do, Backlog or Assigned, or a custom phase with a future start |
+| In progress | Orange circle for In progress, even with a future start, and other active work |
 | Needs revision | Red return arrow for returned work or requested changes |
 | In review | Blue check for review or submission |
 | Approved | Green thumbs-up for approved work awaiting completion |
@@ -93,4 +113,4 @@ The UI review used [Unslop by Damir Sokolovsky](https://github.com/heydamir/unsl
 
 QBoard uses the same diamond shape for planning and assignment, and a circle for both active and returned work. Portal adds a center dot and uses QBoard’s return arrow so those states also differ by shape. The existing completion and reopen button keeps its original permission rules. Its accessible description gives the current status. Calendar shoots retain their clapperboard.
 
-The Week, Delivery and Supervisor views use one-pixel section borders, white backgrounds and dividers for related groups. On narrow screens the task row puts phase and date in one right-aligned column to preserve space for the title and project.
+The My week, My performance and Supervisor views use one-pixel section borders, white backgrounds and dividers for related groups. On narrow screens the task row puts phase and date in one right-aligned column to preserve space for the title and project.

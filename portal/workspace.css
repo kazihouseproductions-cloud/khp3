@@ -1,7 +1,5 @@
 /* Portal workspace. Keep production imagery and phase cues prominent. */
 :root {
-  --portal-ring: #675978;
-  --muted: #625e70;
   --shadow: none;
 }
 .app {
@@ -1285,5 +1283,156 @@ button.deskLine:hover,
   .app .taskBar .taskSymbolSmall {
     width: 11px;
     height: 11px;
+  }
+}
+
+/* Personal work and supervision share the same tab and section rhythm. */
+.app .workspaceTabs {
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 6px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.app .workspaceTabs > .tabs {
+  min-width: 0;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.app .workspaceTabs .workspaceActions {
+  margin-left: auto;
+  padding-bottom: 4px;
+}
+.app .workspaceActions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.performanceSummary dl {
+  margin: 6px 0 12px;
+}
+.performanceSummary dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.performanceSummary dd {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.performanceSummary dl > div:first-child dd {
+  font-size: 22px;
+}
+.app .btn.openBoard {
+  min-height: 36px;
+  padding-inline: 16px;
+  white-space: nowrap;
+}
+.app .boardLocation {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.app .projectLocation {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.app .projectLocation a {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+  text-underline-offset: 3px;
+}
+.app .projectLocation a:is(:hover, :focus-visible) {
+  color: var(--action);
+  text-decoration: underline;
+}
+/* Keep the row clickable without nesting a project link inside a button. */
+.locationRow {
+  position: relative;
+  min-width: 0;
+}
+.app .recordLink {
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.locationRow .recordLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.locationRow .projectLocation a {
+  position: relative;
+  z-index: 1;
+}
+.app .recordLink:hover {
+  color: var(--action);
+}
+.app .dashboardTask:hover {
+  background: var(--soft);
+}
+@media (max-width: 720px) {
+  .app .workspaceTabs > .tabs {
+    width: 100%;
+    gap: 0 15px;
+    overflow: visible;
+  }
+  .app .workspaceTabs > .tabs button {
+    padding: 9px 0;
+  }
+  .app .workspaceTabs {
+    padding-bottom: 6px;
+  }
+}
+@media (max-width: 600px) {
+  .app .threadHeading:has(.openBoard) {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .app .threadHeading:has(.openBoard) > .row {
+    max-width: 100%;
+  }
+  .app .threadHeading .row .btn.openBoard {
+    width: auto;
+    min-height: 32px;
+    padding: 6px 12px;
+  }
+}
+
+@media (max-width: 540px) {
+  .app .workspaceTabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px 6px;
+  }
+  .app .workspaceTabs > .tabs {
+    display: contents;
+  }
+  .app .workspaceTabs > .tabs button {
+    align-self: stretch;
+    text-align: center;
+    white-space: normal;
+    min-height: 40px;
+    font-size: 13px;
+  }
+  .app .workspaceTabs > select,
+  .app .workspaceTabs .workspaceActions:has(> :nth-child(3)) {
+    grid-column: 1 / -1;
+    max-width: 100%;
+  }
+  .app .workspaceTabs .workspaceActions {
+    margin: 0;
+    justify-content: center;
+    padding: 0;
+  }
+  .app .workspaceTabs .workspaceActions .btn {
+    padding: 6px;
+    min-width: 34px;
+    min-height: 34px;
   }
 }

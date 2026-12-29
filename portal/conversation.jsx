@@ -1,3 +1,4 @@
+import { ProjectLocation } from "./project-navigation";
 import { describe, sourceRoute, refKey, tools } from "./creative-links.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -425,13 +426,15 @@ function Composer({
             </div>
             {project ? (
               <small>
-                {project.path}
+                <ProjectLocation project={project.id} />
                 {kind === "File" ? " / Files" : ""}
               </small>
             ) : !folders.length ? (
               <small>No project folder is shared by everyone here.</small>
             ) : hasAttachments ? (
-              <small>{dest?.path}</small>
+              <small>
+                <ProjectLocation project={dest?.id} />
+              </small>
             ) : (
               <Select
                 label="Project folder"
@@ -513,7 +516,7 @@ function Composer({
           <>
             <small className="folderHint">
               {files.length ? "Upload to " : "Linked from "}
-              {dest?.path}
+              <ProjectLocation project={dest?.id} />
               {files.length ? " / Files" : ""}
             </small>
             <div className="references">

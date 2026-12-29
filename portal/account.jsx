@@ -1,3 +1,4 @@
+import { ProjectLocation } from "./project-navigation";
 import { createContext, useContext, useState, useEffect } from "react";
 import {
   ShieldCheck,
@@ -730,7 +731,7 @@ export function AccountPage({ TaskList }) {
                       .filter((p) => d.prefs.quiet.includes(p.id))
                       .map((p) => (
                         <div key={p.id} className="item">
-                          <span>{p.path}</span>
+                          <ProjectLocation project={p.id} />
                           <Btn
                             disabled={busy || d.prefs.directOnly}
                             onClick={() =>

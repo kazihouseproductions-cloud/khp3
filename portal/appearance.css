@@ -1,0 +1,398 @@
+/* Keep navigation, working surfaces and overlays at distinct visual levels. */
+:root {
+  --surface: #fff;
+  --border-input: #d5dbe7;
+  --accent-soft: #efefff;
+  --quiet: #68738a;
+  --radius: 10px;
+  --lift: 0 1px 2px #20325808;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: #dcd9ff;
+  color: #1e2053;
+}
+:where(h1, h2, h3, h4) {
+  font-family: var(--portal-display);
+}
+.app h1,
+h1 {
+  font-weight: 730;
+  font-size: clamp(25px, 2.1vw, 32px);
+  line-height: 1.24;
+  letter-spacing: -0.038em;
+  color: var(--ink);
+}
+.app h2,
+h2 {
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.024em;
+  line-height: 1.4;
+}
+.app h3,
+h3 {
+  font-weight: 670;
+  font-size: 15px;
+  letter-spacing: -0.014em;
+  line-height: 1.4;
+}
+.app .heading {
+  margin-bottom: 23px;
+  align-items: center;
+}
+.heading p {
+  margin: 6px 0 0;
+  max-width: 68ch;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.app .content {
+  padding-top: clamp(24px, 2.5vw, 42px);
+}
+.app .content:has(.messagePage) {
+  padding-block: clamp(12px, 1.6vw, 24px);
+}
+.app .channelTitle h1 {
+  font-size: 22px;
+}
+.app table {
+  font-variant-numeric: tabular-nums;
+}
+.app aside {
+  background: #fff;
+  box-shadow: 1px 0 0 #1f2a4602;
+}
+.app .brand {
+  height: 68px;
+  gap: 10px;
+  padding: 0 10px;
+}
+.app .portalBrand {
+  color: var(--action);
+}
+.app .brand strong {
+  font: 780 18px var(--portal-display);
+  letter-spacing: -0.7px;
+}
+.app .brand span {
+  max-width: 70px;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  padding: 0;
+}
+.app .navscroll {
+  scrollbar-width: thin;
+  scrollbar-color: #d9deeb transparent;
+}
+.app aside .navscroll .group {
+  margin: 18px 0;
+}
+.app aside .navscroll .group:first-child {
+  margin-top: 10px;
+}
+.app .group > small {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-weight: 720;
+  color: #697289;
+  margin: 0 0 8px;
+}
+.app .navitem {
+  transition: none;
+}
+.app aside .navitem {
+  min-height: 38px;
+  gap: 11px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 520;
+  color: #45506a;
+}
+.app aside .navitem svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+}
+.app aside .navitem:hover,
+.app .channel:hover,
+.app .sidebtn:hover,
+.app .identity:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.app aside .navitem.selected,
+.app .channel.selected,
+.app nav .selected {
+  background: var(--portal-selected);
+  color: var(--portal-deep);
+  font-weight: 660;
+}
+.app .navitem.selected svg {
+  stroke-width: 2;
+}
+.app .asidefoot {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.app .identity {
+  margin-top: 8px;
+  padding: 15px 9px;
+  gap: 10px;
+}
+.app .identity strong {
+  font-weight: 680;
+}
+.app header {
+  height: 64px;
+  background: #fff;
+  gap: 20px;
+}
+.crumb {
+  font-size: 13.5px;
+}
+.app .search {
+  border-color: var(--line);
+  background: #f8f9fc;
+  color: var(--muted);
+  border-radius: 9px;
+}
+.app .search:focus-within {
+  border-color: var(--portal-ring);
+  background: #fff;
+}
+.app .btn {
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.btn:not(.ghost, .primary, .red, .green) {
+  border-color: var(--border-input);
+}
+.btn:hover:not(:disabled, .primary, .red) {
+  background: #f1f3f9;
+  color: var(--ink);
+}
+.btn.primary,
+.app .btn.primary {
+  background: var(--action);
+  border-color: var(--action);
+  color: #fff;
+  box-shadow: 0 1px 2px #34278424;
+}
+.btn.primary:hover:not(:disabled) {
+  background: var(--portal-deep);
+  border-color: var(--portal-deep);
+}
+.app
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="color"],
+      [type="range"]
+    ),
+    select,
+    textarea
+  ),
+.modal :is(input, select, textarea) {
+  border-color: var(--border-input);
+  border-radius: 8px;
+  color: var(--ink);
+  font-weight: 450;
+}
+:where(input, textarea)::placeholder {
+  color: #727b90;
+  opacity: 1;
+}
+.app .field > span,
+.modal .field > span {
+  color: #37425d;
+  font-weight: 610;
+}
+.app .tabs {
+  gap: 21px;
+}
+.app .tabs button {
+  font-weight: 550;
+  color: var(--muted);
+}
+.app .tabs button.active {
+  font-weight: 680;
+  border-color: var(--action);
+  color: var(--action);
+}
+.app .tabs button:hover {
+  color: var(--action);
+}
+.app .panel,
+.app .projectCard,
+.app .deskSplit > section,
+.app .deskSection {
+  border-radius: var(--radius);
+  border-color: var(--line);
+}
+.app .deskSplit > section,
+.app .deskSection {
+  border-color: #d9deeb;
+  box-shadow: var(--lift);
+}
+.app .tasktitle,
+.app .dirname {
+  font-size: 14px;
+  font-weight: 560;
+}
+.app .taskrow,
+.app .dirrow:not(.dirhead) {
+  border-color: var(--line);
+}
+.app .dirrow:not(.dirhead):hover,
+.app .taskrow:hover {
+  background: #f1f3fb;
+}
+.app .projectLocation a {
+  text-decoration: none;
+  color: inherit;
+}
+.app .projectLocation a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  color: var(--action);
+}
+.app .deskLine small .projectLocation a,
+.app .tasktitle small .projectLocation a,
+.app .deskTable .projectLocation a {
+  color: #555d93;
+}
+.app .deskTable th,
+.app .dirhead {
+  color: #56617a;
+  font-size: 12px;
+  font-weight: 650;
+  background: #f3f5fa;
+}
+.app .lane {
+  background: #edf0f7;
+  border-color: #dee3f0;
+  border-radius: 12px;
+}
+.app .lane h4 {
+  font-size: 13px;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+}
+.app .kanban {
+  border-color: #dde2ee;
+  border-radius: 9px;
+  box-shadow: var(--lift);
+}
+.app .kanban select {
+  font-size: 12px;
+  padding-block: 4px;
+  border-radius: 6px;
+}
+.app .kanban:hover {
+  border-color: #bdc5db;
+}
+.app .board + .board {
+  margin-top: 28px;
+}
+.app .dayLabels small {
+  font-weight: 620;
+}
+.app .threadHeading {
+  border-color: var(--line);
+}
+.app .channel.selected {
+  color: var(--portal-deep);
+}
+dialog {
+  border-radius: 16px;
+  box-shadow:
+    0 16px 65px #111b3b24,
+    0 3px 10px #111b3b0a;
+  color: var(--ink);
+}
+dialog::backdrop {
+  background: rgba(21, 29, 54, 0.34);
+}
+dialog .modhead h2 {
+  font: 700 19px var(--portal-display);
+  letter-spacing: -0.03em;
+}
+@media (min-width: 1221px) {
+  .app:not(.narrow) aside {
+    width: 232px;
+  }
+}
+@media (min-width: 851px) {
+  .app.narrow .brand {
+    justify-content: center;
+    padding: 0;
+  }
+  .app.narrow aside .navitem {
+    padding-inline: 0;
+  }
+  .app.narrow aside .identity {
+    padding-inline: 0;
+  }
+}
+@media (max-height: 840px) and (min-width: 851px) {
+  .app aside .navitem {
+    min-height: 35px;
+    padding-block: 6px;
+  }
+  .app aside .navscroll .group {
+    margin: 12px 0;
+  }
+  .app .brand {
+    height: 60px;
+  }
+}
+@media (max-width: 720px) {
+  .app .heading {
+    margin-bottom: 16px;
+    align-items: flex-start;
+  }
+  .app h1 {
+    font-size: 24px;
+  }
+  .app h2 {
+    font-size: 16px;
+  }
+  .app .btn {
+    font-size: 13px;
+  }
+  .app .tasktitle {
+    font-size: 13px;
+  }
+  .app .tabs {
+    gap: 16px;
+  }
+  .app header {
+    gap: 10px;
+    height: 56px;
+  }
+  .app .content {
+    padding-top: 20px;
+  }
+  .app .workspaceTabs > .tabs {
+    gap: 0 14px;
+  }
+}
+@media (max-width: 410px) {
+  .app header {
+    gap: 6px;
+  }
+  .app .heading > .row {
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app * {
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

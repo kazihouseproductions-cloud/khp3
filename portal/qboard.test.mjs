@@ -774,7 +774,7 @@ test("A removed contributor cannot block a new handoff after a roster change", (
 
 import { taskStatus } from "./task-status.mjs";
 
-test("QBoard status uses the configured finish phase, then explicit review decisions, then the schedule", () => {
+test("Custom production phases respect the configured finish, review decisions and schedule", () => {
   const current = {
     owner: "a",
     phase: "Animation",
@@ -802,4 +802,78 @@ test("QBoard status uses the configured finish phase, then explicit review decis
     "In progress",
     "A custom project controls its own finished phase",
   );
+});
+
+test("Moving a future assignment from To do to In progress changes its symbol immediately", () => {
+  const task = {
+    owner: "si",
+    phase: "To do",
+    start: "2026-12-31",
+    due: "2027-01-02",
+  };
+  const status = (patch) =>
+    taskStatus({ ...task, ...patch }, "Completed", "2026-12-29");
+  assert.equal(status({}), "Assigned");
+  assert.equal(status({ phase: "In progress" }), "In progress");
+  assert.equal(status({ phase: "In progress", due: "" }), "In progress");
+  assert.equal(status({ phase: "Completed" }), "Complete");
+  assert.equal(
+    status({ phase: "In progress", start: "", due: "", review: "Approved" }),
+    "In progress",
+  );
+  assert.equal(status({ phase: "To do", review: "Submitted" }), "Assigned");
+  assert.equal(status({ phase: "To do", due: "" }), "To plan");
+});
+
+import {
+  deskRedirect,
+  canSupervise,
+  projectTrail,
+} from "./workspace-navigation.mjs";
+
+test("Previous dashboard routes split work by person without exposing another account through My tasks", () => {
+  assert.deepEqual(deskRedirect("Dashboard", "", "Overview", "a"), [
+    "My tasks",
+    "Week",
+  ]);
+  assert.deepEqual(deskRedirect("Dashboard", "Week", "b", "a"), [
+    "Supervisor",
+    "Week",
+    "b",
+  ]);
+  assert.deepEqual(deskRedirect("Dashboard", "Delivery", "a", "a"), [
+    "My tasks",
+    "Performance",
+  ]);
+  assert.deepEqual(deskRedirect("Dashboard", "Delivery", "b", "a"), [
+    "Supervisor",
+    "Performance",
+    "b",
+  ]);
+  assert.deepEqual(deskRedirect("My tasks", "Review", "Overview", "a"), [
+    "Supervisor",
+  ]);
+  assert.deepEqual(deskRedirect("Dashboard", "Supervisor", "Overview", "a"), [
+    "Supervisor",
+  ]);
+  assert.equal(deskRedirect("Projects", "p", "Task", "a"), null);
+  assert.equal(canSupervise(a), false);
+  assert.equal(canSupervise(boss), true);
+  assert.equal(canSupervise({ ...b, reviewer: true }), true);
+});
+test("Breadcrumbs follow accessible parents by ID even when two projects have the same name", () => {
+  const projects = [
+    { id: "a", name: "Home" },
+    { id: "b", name: "Home" },
+    { id: "c", name: "Head", parent: "b" },
+  ];
+  assert.deepEqual(
+    projectTrail(projects, "c").map((t) => t.id),
+    ["b", "c"],
+  );
+  assert.deepEqual(
+    projectTrail(projects.slice(2), "c").map((t) => t.id),
+    ["c"],
+  );
+  assert.deepEqual(projectTrail(projects, "missing"), []);
 });

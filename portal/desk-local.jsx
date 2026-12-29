@@ -356,10 +356,10 @@ export function DeskPreferences() {
       </fieldset>
       {Object.keys(d.summaries).length > 1 && (
         <fieldset className="stack">
-          <legend>{manager ? "Workspace dashboards" : "My dashboard"}</legend>
+          <legend>{manager ? "Workspace views" : "My views"}</legend>
           {[
             ["team", "Team comparisons"],
-            ["people", "Employee dashboards"],
+            ["people", "Team schedules and performance"],
             ["projects", "Project output"],
           ].map(([k, title]) => (
             <label key={k} className="deskCheck">

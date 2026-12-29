@@ -1,3 +1,5 @@
+import { visibleLocal } from "./module-model.mjs";
+import { ProjectLocation } from "./project-navigation";
 import { useState, useEffect } from "react";
 import {
   Plus,
@@ -526,14 +528,21 @@ export function DirectoryPane({ ctx, compact = false }) {
         () => (r.kind === "Folder" ? at(r.id) : follow(app, ctx, r)),
         { entry: r, at: r.updated },
       );
+  for (const fileId of Object.keys(app.modules.db?.files || {})) {
+    const local = visibleLocal(app.modules.db, d, fileId);
+    if (local?.scope === key && local.parent === parent)
+      add(
+        "Module",
+        local.name,
+        local.tool,
+        () => open("Module details", { scope: key, moduleId: fileId }),
+        { at: local.updated },
+      );
+  }
   const root = !parent;
   const shown = new Set(
     rows
-      .filter(
-        (r) =>
-          r.parent === "" &&
-          (!r.tool || r.tool === pick(d.boards, r.ref)?.type),
-      )
+      .filter((r) => r.parent === "" && (!r.tool || r.kind === "Module"))
       .map((r) => r.ref),
   );
   if (root) {
@@ -543,7 +552,9 @@ export function DirectoryPane({ ctx, compact = false }) {
           (p) =>
             p.parent === target.id && (archived(d, target) || !archived(d, p)),
         ))
-      add("Project", p.name, p.path, () => go("Projects", p.id));
+      add("Project", p.name, p.path, () => go("Projects", p.id), {
+        project: p.id,
+      });
     if (!division)
       for (const t of d.teams.filter((t) => t.projects.includes(target.id)))
         add("Division", t.name, t.type === "Group" ? "Group" : "Division", () =>
@@ -578,7 +589,12 @@ export function DirectoryPane({ ctx, compact = false }) {
         f.name,
         "v" + f.versions.length + " · " + pathOf(d, f.project),
         () => open("File details", { file: f.id }),
-        { pin: pin("File", f), at: f.versions.at(-1).at },
+        {
+          project: f.project,
+          caption: "v" + f.versions.length,
+          pin: pin("File", f),
+          at: f.versions.at(-1).at,
+        },
       );
     for (const b of d.boards.filter((b) => ids.includes(b.project))) {
       if (!shown.has(b.id))
@@ -587,7 +603,12 @@ export function DirectoryPane({ ctx, compact = false }) {
           b.name,
           b.type + " · " + pathOf(d, b.project),
           () => go(...boardRoute(b)),
-          { pin: pin("Module", b, b.type), at: b.updated },
+          {
+            project: b.project,
+            caption: b.type,
+            pin: pin("Module", b, b.type),
+            at: b.updated,
+          },
         );
       if (
         b.type === "SceneFlow" &&
@@ -765,6 +786,14 @@ export function DirectoryPane({ ctx, compact = false }) {
                   Upload
                 </Btn>
               )}
+              {(!folder || folder.perm.create) && (
+                <Btn
+                  icon={Layers}
+                  onClick={() => open("New module", { scope: key, parent })}
+                >
+                  Module
+                </Btn>
+              )}
               {(!folder || folder.perm.edit || folder.perm.create) && (
                 <Btn
                   icon={Plus}
@@ -813,15 +842,26 @@ export function DirectoryPane({ ctx, compact = false }) {
               onDragEnd={() => grab(null)}
               {...(r.kind === "Folder" ? drop(r.entry.id) : {})}
             >
-              <button className="spFill row" onClick={r.click}>
+              <div className="spFill row locationRow">
                 <span className="spIcon">
                   <Icon size={17} />
                 </span>
                 <span className="spFill">
-                  {r.name}
-                  <small>{r.subtitle}</small>
+                  <button className="recordLink" onClick={r.click}>
+                    {r.name}
+                  </button>
+                  <small>
+                    {r.project ? (
+                      <>
+                        {r.caption && r.caption + " · "}
+                        <ProjectLocation project={r.project} />
+                      </>
+                    ) : (
+                      r.subtitle
+                    )}
+                  </small>
                 </span>
-              </button>
+              </div>
               {!compact && (
                 <div className="row">
                   {r.at && <small>{since(r.at)}</small>}

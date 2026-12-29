@@ -1,3 +1,4 @@
+import { ProjectLocation, OpenBoard } from "./project-navigation";
 import { useState, useEffect } from "react";
 import {
   Plus,
@@ -7,7 +8,6 @@ import {
   Folder,
   Boxes,
   Settings2,
-  Columns3,
   MessageSquare,
   Eye,
 } from "lucide-react";
@@ -24,7 +24,6 @@ import {
   Tabs,
   plural,
   matches,
-  pathOf,
   useViewSetting,
 } from "./shared";
 
@@ -69,7 +68,7 @@ export function SpacePage({ ctx, TaskList, Calendar, Thread }) {
   return null;
 }
 function ProjectList({ ctx }) {
-  const { d, go, open } = use();
+  const { d, open } = use();
   const list = ctx.division
     ? ctx.projects
     : d.projects.filter(
@@ -96,17 +95,11 @@ function ProjectList({ ctx }) {
         {list.map((p) => (
           <div className="spLine" key={p.id}>
             <Folder size={16} />
-            <button className="spFill" onClick={() => go("Projects", p.id)}>
-              {p.name}
-              <small>{p.path}</small>
-            </button>
+            <span className="spFill">
+              <ProjectLocation project={p.id} />
+            </span>
             <Meter tasks={ctx.tasks.filter((t) => t.project === p.id)} />
-            <Btn
-              icon={Columns3}
-              className="ghost"
-              label={"Open board · " + p.name}
-              onClick={() => go("Taskboard", p.id)}
-            />
+            <OpenBoard project={p.id} />
           </div>
         ))}
         {!list.length && <Empty>No projects in this view.</Empty>}
@@ -155,20 +148,25 @@ export function Slot({ ctx, kind, TaskList, Thread, Calendar }) {
     <div className="panel box spStack">
       <h2>{kind === "storyboard" ? "Storyboard" : type}</h2>
       {boards.map((b) => (
-        <button
-          className="spLine"
-          key={b.id}
-          onClick={() =>
-            go(...boardRoute(b, kind === "storyboard" ? "Storyboard" : null))
-          }
-        >
+        <div className="spLine locationRow" key={b.id}>
           <Layers size={16} />
           <span className="spFill">
-            {b.name}
-            <small>{pathOf(d, b.project)}</small>
+            <button
+              className="recordLink"
+              onClick={() =>
+                go(
+                  ...boardRoute(b, kind === "storyboard" ? "Storyboard" : null),
+                )
+              }
+            >
+              {b.name}
+            </button>
+            <small>
+              <ProjectLocation project={b.project} />
+            </small>
           </span>
           <ArrowUpRight size={15} />
-        </button>
+        </div>
       ))}
       {!boards.length && <Empty>No linked work.</Empty>}
     </div>

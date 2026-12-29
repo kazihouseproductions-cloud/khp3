@@ -283,7 +283,7 @@ export function Marker() {
           checked={item.remind}
           onChange={(e) => set({ ...item, remind: e.target.checked })}
         />
-        Remind me on the dashboard that day
+        Remind me in My week that day
       </label>
       {item.remind && (
         <Field label="Notify at (Dhaka)">

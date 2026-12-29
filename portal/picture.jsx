@@ -1,3 +1,4 @@
+import { ProjectLocation } from "./project-navigation";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ScanLine,
@@ -835,7 +836,8 @@ export function PictureEditor({ embedded = false }) {
                     ))}
                   {review && (
                     <small>
-                      {p.path} · {plural(count, "new task")}
+                      <ProjectLocation project={p.id} /> ·{" "}
+                      {plural(count, "new task")}
                     </small>
                   )}
                 </>

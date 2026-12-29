@@ -178,11 +178,7 @@ function ExtraPanel({ kind, tasks, boards, ids }) {
       </Btn>
     );
   } else {
-    link = (
-      <Btn className="ghost green" onClick={() => go("Taskboard", p.id)}>
-        Open board <ArrowUpRight size={14} />
-      </Btn>
-    );
+    link = null;
     const active = tasks.filter(
       (t) => pick(d.projects, t.project)?.done !== t.phase,
     );

@@ -81,6 +81,7 @@ try {
     (await page.request.get(base + "/api?as=th")).json();
   const checkPanels = async (expected) => {
     const panels = page.locator("main .deskSplit > section, main .deskSection");
+    await panels.first().waitFor();
     assert.equal(await panels.count(), expected);
     assert.ok(
       await panels.evaluateAll((nodes) =>
@@ -96,13 +97,50 @@ try {
       "Each dashboard section needs a visible border",
     );
   };
-  await visit("Dashboard");
+  await visit("My%20tasks");
+  const nav = page.locator("aside .navscroll");
+  assert.equal(await nav.getByText("Dashboard", { exact: true }).count(), 0);
+  const items = await nav.locator(".navitem > span").allTextContents();
+  assert.equal(items[items.indexOf("Reports") - 1], "Supervisor");
+  await click("My week");
+  await page.waitForURL("**#/My%20tasks/Week");
   await checkPanels(3);
   await page.locator(".deskSplit .deskLine .taskSymbol").first().waitFor();
-  for (const tab of ["Delivery", "Supervisor"]) {
-    await visit("Dashboard/" + tab);
-    await checkPanels(2);
-  }
+  await click("My performance");
+  await text("Delivery history");
+  await checkPanels(2);
+  assert.equal(
+    await page.getByText("Team comparison", { exact: true }).count(),
+    0,
+  );
+  assert.equal(await field("View team member").count(), 0);
+  await nav.getByText("Supervisor", { exact: true }).click();
+  await text("Team workload");
+  await checkPanels(2);
+  await text("Extension requests");
+  await text("Deliveries to review");
+  await click("Workload");
+  await page.getByRole("heading", { name: "Workload", exact: true }).waitFor();
+  await field("Filter by person").selectOption("lk");
+  await page.waitForURL("**#/Supervisor/Workload/lk");
+  await page
+    .locator('select[aria-label="Filter by person"] option[value="lk"]:checked')
+    .waitFor({ state: "attached" });
+  await click("To plan");
+  await page.waitForURL("**#/Supervisor/Plan/lk");
+  await page.goBack();
+  await page.waitForURL("**#/Supervisor/Workload/lk");
+  await page.getByRole("heading", { name: "Workload", exact: true }).waitFor();
+  assert.equal(await field("Filter by person").inputValue(), "lk");
+  await click("Performance");
+  await text("Team comparison");
+  await checkPanels(2);
+  await visit("Dashboard");
+  await page.locator("main .deskWeek").waitFor();
+  assert.equal(new URL(page.url()).hash, "#/My%20tasks/Week");
+  await visit("Dashboard/Delivery");
+  await text("Delivery history");
+  assert.equal(new URL(page.url()).hash, "#/My%20tasks/Performance");
   await visit("My%20tasks/Sheet");
   await click("Reset");
   const statusOf = (title) =>
@@ -131,9 +169,95 @@ try {
   );
   await visit("My%20tasks");
   await page.locator(".taskrow .taskSymbol").first().waitFor();
+  const assigned = page
+    .locator(".taskrow")
+    .filter({ hasText: "Send sculpt notes to Paint" });
+  const headLocation = assigned.getByRole("link", {
+    name: "Head",
+    exact: true,
+  });
+  await headLocation.focus();
+  assert.ok(
+    await headLocation.evaluate(
+      (link) =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => resolve(document.activeElement === link)),
+        ),
+    ),
+    "Project link must retain keyboard focus through the next paint",
+  );
+  await page.keyboard.press("Enter");
+  await page.waitForURL("**#/Projects/head");
+  await page.goBack();
+  await page.waitForURL("**#/My%20tasks");
+  await assigned.locator("button.recordLink").click();
+  await page.waitForURL("**#/Projects/head/Task/**");
   await visit("Taskboard");
   await page.locator(".kanban .taskSymbol").first().waitFor();
-  console.log("QBoard task symbols and dashboard section borders passed");
+  const stageBoard = page
+    .locator("section.board")
+    .filter({ hasText: "Prepare projection tests" });
+  const boardAction = stageBoard.getByRole("button", {
+    name: "Open board",
+    exact: true,
+  });
+  assert.ok(
+    await boardAction.evaluate((el) => el.classList.contains("primary")),
+  );
+  await boardAction.click();
+  await page.waitForURL("**#/Taskboard/stage");
+  const move = field("Move Prepare projection tests");
+  const mark = page
+    .locator(".kanban")
+    .filter({ hasText: "Prepare projection tests" })
+    .locator(".taskSymbol");
+  assert.equal(await mark.getAttribute("data-status"), "Assigned");
+  for (const [phase, status] of [
+    ["In progress", "In progress"],
+    ["Completed", "Complete"],
+    ["To do", "Assigned"],
+  ]) {
+    await move.selectOption(phase);
+    await page
+      .locator(".kanban")
+      .filter({ hasText: "Prepare projection tests" })
+      .locator('[data-status="' + status + '"]')
+      .waitFor();
+  }
+  await page
+    .locator(".crumb")
+    .getByText("Dream Stage", { exact: true })
+    .click();
+  await page.waitForURL("**#/Projects/stage");
+  await page.locator('.projectTabs .active[data-page="Overview"]').waitFor();
+  await page
+    .locator("main .heading")
+    .getByRole("button", { name: "Open board", exact: true })
+    .click();
+  await page.waitForURL("**#/Taskboard/stage");
+  await visit("My%20tasks/Sheet");
+  await click("Reset");
+  const shotRow = page
+    .getByRole("row")
+    .filter({ hasText: "Export expression sheet" });
+  await shotRow.getByRole("link", { name: "Head", exact: true }).click();
+  await page.waitForURL("**#/Projects/head");
+  await visit("My%20tasks/Week");
+  await page
+    .locator(".dashboardTask")
+    .filter({ hasText: "Send sculpt notes to Paint" })
+    .getByRole("link", { name: "Alif", exact: true })
+    .click();
+  await page.waitForURL("**#/Projects/alif");
+  await visit("Notifications");
+  const pathLink = page.locator(".alertPath .projectLocation a").first();
+  const destination = await pathLink.getAttribute("href");
+  await pathLink.click();
+  await page.waitForURL("**" + destination);
+  await page.locator('.projectTabs .active[data-page="Overview"]').waitFor();
+  console.log(
+    "Personal and supervisor routes, project locations, board status changes and section borders passed",
+  );
   await visit("Projects");
   await field("Filter projects").fill("no-such-project");
   await click("Clear search");
@@ -152,7 +276,7 @@ try {
   await click("Save filters and sort");
   await button("Forget filters").waitFor();
   await page.locator("main[aria-busy=false]").waitFor();
-  await visit("Dashboard");
+  await visit("My%20tasks/Week");
   await visit("My%20tasks/Sheet");
   assert.equal(await field("Sheet scope").inputValue(), "Open");
   await click("Columns");
@@ -268,7 +392,7 @@ try {
   await field("Delegate QBoard final approval").selectOption("nt");
   await click("Save plan");
   await dialog.waitFor({ state: "hidden" });
-  await other.goto(base + "/?as=nt#/Dashboard");
+  await other.goto(base + "/?as=nt#/My%20tasks/Week");
   const decide = (label) =>
     other.getByRole("button", { name: label, exact: true }).first().click();
   await decide("Handoff · QA scene A");
@@ -287,7 +411,7 @@ try {
   await field("Details").fill("Review QA color");
   await click("Send request");
   await dialog.waitFor({ state: "hidden" });
-  await other.goto(base + "/?as=nt#/Dashboard");
+  await other.goto(base + "/?as=nt#/My%20tasks/Week");
   await decide("Review request");
   await decide("Approve request");
   await page
@@ -356,14 +480,14 @@ try {
   assert.equal(await field("Color by").inputValue(), "Project");
   await click("Add marker");
   await field("Marker").fill("QA marker");
-  await field("Remind me on the dashboard that day").check();
+  await field("Remind me in My week that day").check();
   await field("Notify at (Dhaka)").fill("00:00");
   await click("Save marker");
   await text("QA marker");
   await page.locator(".taskBar[draggable=true]").first().press("r");
   await text("Reschedule");
   await close();
-  await visit("Dashboard");
+  await visit("My%20tasks/Week");
   await text("Personal · QA marker");
   await page.locator("button.bell").click();
   await dialog.getByRole("button", { name: "Dismiss QA marker" }).click();
@@ -413,7 +537,7 @@ try {
     .getByText("First card", { exact: true })
     .waitFor({ timeout: 3500 });
   await boardCopy.close();
-  await visit("Dashboard");
+  await visit("My%20tasks/Week");
   await click("Workspace data");
   const backupDownload = page.waitForEvent("download");
   await click("Download personal backup");
@@ -426,7 +550,7 @@ try {
   const copyContext = await browser.newContext();
   const restore = await copyContext.newPage();
   restore.setDefaultTimeout(4500);
-  await restore.goto(base + "/?as=th#/Dashboard");
+  await restore.goto(base + "/?as=th#/My%20tasks/Week");
   await restore.getByRole("button", { name: "Workspace data" }).click();
   await restore.locator("dialog input[type=file]").setInputFiles({
     name: "personal.json",
@@ -471,9 +595,9 @@ try {
   await click("Vote");
   await text("1 vote");
   await click("Remove vote");
-  await visit("Dashboard/Delivery");
   const member = "lk";
-  await field("View dashboard for").selectOption(member);
+  await visit("Supervisor/Performance");
+  await field("View team member").selectOption(member);
   await click("Adjust");
   await field("Override (%)").fill("74");
   await field("Reason").fill("QA preview");
@@ -484,6 +608,7 @@ try {
   await click("Export equations");
   assert.ok((await sheet).suggestedFilename().endsWith(".xml"));
   await visit("Dashboard/Supervisor");
+  await page.waitForURL("**#/Supervisor");
   await click("Workload");
   console.log(
     "Calendar, personal board persistence, resource views and score preview passed",
@@ -644,21 +769,191 @@ try {
   await close();
   await visit("Resources/Personal%20boards", "lk");
   assert.ok(!(await body()).includes("QA board"));
-  await visit("Dashboard/Supervisor", "lk");
-  assert.equal(await button("Supervisor").count(), 0);
+  await visit("Supervisor", "lk");
+  assert.equal(await nav.getByText("Supervisor", { exact: true }).count(), 0);
+  assert.equal(
+    await page.getByText("Team workload", { exact: true }).count(),
+    0,
+  );
+  await visit("My%20tasks/Performance", "lk");
+  await text("Delivery history");
+  await text("My results");
+  assert.equal(
+    await page.locator(".performanceSummary dd").first().innerText(),
+    "100%",
+  );
+  assert.equal(await button("Adjust").count(), 0);
+  assert.equal(
+    await page.getByText("Team comparison", { exact: true }).count(),
+    0,
+  );
   await visit("Resources", "lk");
   assert.ok(!(await body()).includes("Dream Stage"));
   console.log(
     "Conversation filters, sketch upload, feedback and role isolation passed",
   );
+  {
+    await visit("Modules");
+    const side = page.locator("aside .navscroll");
+    assert.equal(
+      await side.getByText("Creative tools", { exact: true }).count(),
+      0,
+    );
+    await side.getByRole("button", { name: "Modules", exact: true }).click();
+    const kinds = [
+      "Script",
+      "Storyboard",
+      "Edit",
+      "Mood board",
+      "Sheets",
+      "Word",
+      "Slides",
+      "Studio inventory",
+      "Picture breakdown",
+      "Organizer",
+    ];
+    const tools = page.locator(".moduleTools");
+    await tools.waitFor();
+    assert.deepEqual(await tools.locator("button").allTextContents(), kinds);
+    assert.deepEqual(
+      (await side.locator("#moduleTypes button").allTextContents()).slice(1),
+      kinds,
+    );
+    await side
+      .locator("#moduleTypes")
+      .getByText("Word", { exact: true })
+      .click();
+    await page.waitForURL("**#/Modules/General/Word");
+    await field("Search modules").fill("old filter");
+    await tools.getByText("Word", { exact: true }).click();
+    await dialog.locator(".typePicker").waitFor();
+    assert.equal(await dialog.locator(".typePicker button").count(), 12);
+    const moduleName = dialog.getByLabel("Name", { exact: true });
+    assert.equal(await moduleName.inputValue(), "Untitled Word");
+    await moduleName.fill("QA creative notes");
+    await dialog
+      .locator(".typePicker")
+      .getByText("Sheets", { exact: true })
+      .click();
+    assert.equal(await moduleName.inputValue(), "QA creative notes");
+    await dialog
+      .locator(".typePicker")
+      .getByText("Word", { exact: true })
+      .click();
+    const launch = async () => {
+      const pending = context.waitForEvent("page");
+      await click("Create & open");
+      const child = await pending;
+      child.on("pageerror", (err) => errors.push(String(err)));
+      await dialog.waitFor({ state: "hidden" });
+      return child;
+    };
+    const documentTab = await launch();
+    assert.equal(await field("Search modules").inputValue(), "");
+    assert.equal(await field("Module type").inputValue(), "");
+    const editor = documentTab.frameLocator(".moduleStudio");
+    const docBody = editor
+      .frameLocator("#qbCanvas iframe")
+      .getByLabel("Reference document body");
+    await docBody.click({ timeout: 13000 });
+    await documentTab.keyboard.type("My weekly priorities");
+    const docUrl = documentTab.url();
+    await editor.locator(".portalClose").click();
+    await documentTab.waitForURL("**#/Modules/General");
+    await documentTab.goto(docUrl);
+    await docBody
+      .filter({ hasText: "My weekly priorities" })
+      .waitFor({ timeout: 10000 });
+    await documentTab.close();
+    await text("QA creative notes");
+    const searchModules = field("Search modules");
+    await searchModules.fill("no results");
+    await text("No matching modules here.");
+    await searchModules.fill("CREATIVE");
+    await click("List");
+    await page.locator(".moduleFiles.listMode").waitFor();
+    await page.reload();
+    await page.locator(".moduleFiles.listMode").waitFor();
+    await click("Icons");
+    await click("Options for QA creative notes · Word");
+    await click("Share");
+    await dialog.getByLabel("Studio profile").selectOption("lk");
+    await dialog.getByLabel("Access", { exact: true }).selectOption("Viewer");
+    await click("Save");
+    await dialog.getByText("Viewer", { exact: true }).first().waitFor();
+    await close();
+    const reader = await context.newPage();
+    await reader.goto(docUrl.replace("as=th", "as=lk"));
+    await reader
+      .frameLocator(".moduleStudio")
+      .getByText("View only", { exact: true })
+      .first()
+      .waitFor({ timeout: 10000 });
+    await click("Options for QA creative notes · Word");
+    await click("Share");
+    await dialog.getByLabel("Studio profile").selectOption("lk");
+    await dialog.getByLabel("Access", { exact: true }).selectOption("Remove");
+    await click("Save");
+    await reader
+      .getByText("Module unavailable for this account.", { exact: true })
+      .waitFor();
+    await reader.close();
+    await close();
+    await click("Options for QA creative notes · Word");
+    await click("Link project");
+    await dialog
+      .getByLabel("Link project", { exact: true })
+      .selectOption("p:stage");
+    await click("Save link");
+    await page.waitForURL("**#/Modules/p:stage");
+    await click("Open directory");
+    await text("QA creative notes");
+    await visit("Modules/p:stage");
+    await tools.getByText("Sheets", { exact: true }).click();
+    await moduleName.fill("QA module schedule");
+    const projectEditor = await launch();
+    await projectEditor
+      .frameLocator(".khEditor")
+      .locator("#qbCanvas iframe")
+      .waitFor({ timeout: 11000 });
+    assert.match(projectEditor.url(), /#\/Cutroom\/stage\//);
+    await projectEditor.close();
+    await field("Module type").selectOption("Sheets");
+    await text("QA module schedule");
+    assert.equal(await page.locator(".moduleFiles article").count(), 1);
+    await visit("Projects");
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(
+      await page.evaluate(
+        () =>
+          Array.from(document.fonts).filter(
+            (f) =>
+              f.status === "loaded" &&
+              ["DM Sans", "Plus Jakarta Sans"].includes(f.family),
+          ).length,
+      ),
+      2,
+    );
+    console.log(
+      "Modules, editor reload, sharing, revocation, directory link, project Sheets and fonts passed",
+    );
+  }
   for (const width of [375, 768, 1320]) {
     await page.setViewportSize({ width, height: 800 });
     for (const route of [
       "Projects",
-      "Dashboard",
-      "Dashboard/Delivery",
-      "Dashboard/Supervisor",
+      "My%20tasks",
+      "My%20tasks/Week",
+      "My%20tasks/Performance",
+      "Supervisor",
+      "Supervisor/Week",
+      "Supervisor/Performance",
+      "Taskboard/stage",
+      "Projects/stage",
       "Calendar",
+      "Modules",
+      "Modules/p:head",
+      "Projects/stage/Directory",
       "Resources/Modules",
       "Resources/Personal%20boards",
       "Resources/Compare",
@@ -667,8 +962,9 @@ try {
       "Messages/head",
     ]) {
       await visit(route);
-      if (route.startsWith("Dashboard"))
-        await checkPanels(route === "Dashboard" ? 3 : 2);
+      if (route.endsWith("/Week")) await checkPanels(3);
+      else if (route === "Supervisor" || route.endsWith("/Performance"))
+        await checkPanels(2);
       const overflow = await page
         .locator("main")
         .evaluate((el) => el.scrollWidth - el.clientWidth);
@@ -678,7 +974,7 @@ try {
   await page.route("**/api?**", (route) =>
     route.fulfill({ status: 503, body: "Offline" }),
   );
-  await page.goto(base + "/?as=th#/Dashboard");
+  await page.goto(base + "/?as=th#/My%20tasks/Week");
   await button("Retry now").waitFor();
   await page.unroute("**/api?**");
   await click("Retry now");

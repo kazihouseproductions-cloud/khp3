@@ -8,7 +8,7 @@ The handoff uses JavaScript modules and JSX. The new modules opt into TypeScript
 | --- | --- |
 | rev and contentRev | Numeric view cursor and last content revision |
 | people, rights, summaries | Person lookup by ID, available capabilities and authorized staff summaries. A visible person need not have a visible summary |
-| projects[] | Project IDs, hierarchy, path, participants, phases and done phase. IDs are strings |
+| projects[] | Project IDs, parent ID, name, path, participants, phases and done phase. IDs are strings. Project links follow accessible parent IDs |
 | tasks[] | Assignment records plus existing review, delivery, extension and history data |
 | posts[], read[] | Visible messages with IDs, channel in project, optional parent and record links, plus read post IDs |
 | files[], boards[], library[] | Project files with ordered versions, accessible creative records and shared library assets |
@@ -80,6 +80,25 @@ The projection filters stored rows against current task, member, project and pos
 | accessDraft, limits, costs | Lists of project participants who may see local BudgetTotals, a per-project ceiling and the latest manager-read summary. Exclude rejected entries and show pending requests separately. Rates, ledger detail and authority stay restricted |
 | dismissed | Personal alert identifiers for marker instances, handoffs, incoming reviews, decisions and watched posts |
 
+## Module files and Studio envelopes
+
+The frontend validates these shapes in module-model.mjs and module-store.jsx using JavaScript guards. There is no new database table, Zod dependency or server DTO. General is the default location. A project uses p:{id} and a department uses d:{id}.
+
+| Value | Fields and checks |
+| --- | --- |
+| Project creation | Existing action with op "board", name, type, project and destination containing space, parent and tool. The type is Cutroom, SceneFlow or Moodboard. A tool can select an editor mode, such as Sheets under Cutroom or Edit under SceneFlow |
+| Local catalog | khp/modules/v1/preview or khp/modules/v1/protected/{user}. The workspace store holds the production document with files keyed by UUID |
+| File | id, name, tool, scope, parent, owner, grants, comments and updated in milliseconds. The picker accepts up to 160 characters. A folder must permit creation. Links change scope and clear parent. The owner and grants remain intact |
+| Authorization | Owner may link or change grants. Viewer can read, Commenter can also add comments and Editor can also write. Remove deletes a grant. Comments have by, at and text. The form accepts up to 2,000 characters. Preview roles only apply within this browser profile |
+| Editor data | The catalog namespace plus /{fileId} holds optional state, writer, flow and story records with revision and data. New records start at zero. The view derives the current actor and access from the catalog on read |
+| Frame exchange | A khp:module message carries api, kind and body with a reply port. Reads return the visible envelope. A stale document revision returns status 409. A browser attachment uses a data URL and accepts up to 96 MiB before browser quota limits. Copy creates a separate file in General |
+
+For example, a project module can use the following existing action.
+
+```json
+{"op":"board","type":"Cutroom","name":"Shooting schedule","project":"stage","destination":{"space":"p:stage","parent":"","tool":"Sheets"}}
+```
+
 ## Portable files
 
 - Workspace data accepts a JSON file up to 8 MiB. It previews the target, additions and skipped records, then repeats the checks before one batch write. Existing records win. The first 100 labels appear in the dialog. Direct export never includes passwords, login tokens, rate tables, grants or review authority.
@@ -89,6 +108,10 @@ The projection filters stored rows against current task, member, project and pos
 - If `khp/desk/1/{id}` still exists in the current tab, Workspace data can review its personal records and eligible project plans separately. Sign-out clears that legacy tab store. Nothing is published automatically.
 
 ## Computed data and file exchange
+
+The status symbol is computed on each render from the task, its project’s done phase and the current Dhaka date. A move can leave start, due and review intact. An explicit In progress phase still uses the circle. Navigation, symbols and performance summaries require no stored fields.
+
+My performance uses completed tasks owned by the signed-in person. Completed tasks includes undated work. Dated work requires a recorded submission timestamp and a due date. The on-time count includes non-excluded attempts scoring at least 100. Missing scores display a dash.
 
 - Attempt contains id, date and due. ScoreLine holds a task, owner name, attempts with value and excluded flag, optional override and nullable final result. For each dated delivery the preview gives 110 for early delivery, 100 on time and ten points less per late day down to zero. Average included attempts and round. No counted attempt yields no automatic score. An explicit zero override is valid.
 - StageCredit stores an index, timestamp, actor, credited people, stage, level, seconds, hours and cost. Changing stage captures the departing work. A manual output record prevents a second credit at the same index. Divide totals among the recorded people. Completed work with no current stage credit can use its latest delivery and current plan as an estimate. Earlier missing history cannot be reconstructed.

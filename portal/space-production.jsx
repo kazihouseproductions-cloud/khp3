@@ -1,3 +1,4 @@
+import { ProjectLocation } from "./project-navigation";
 import { useState } from "react";
 import {
   Plus,
@@ -81,20 +82,23 @@ export function ProgressPane({ ctx }) {
   const level = (items, depth = 0, root = "") => {
     if (depth === groups.length)
       return items.filter(filterTask).map((t) => (
-        <button
-          key={t.id}
-          className="spLine"
-          onClick={() => open("Task details", { task: t.id })}
-        >
+        <div className="spLine locationRow" key={t.id}>
           <TaskSymbol task={t} small />
           <span className="spFill">
-            {t.title}
-            <small>{pathOf(d, t.project)}</small>
+            <button
+              className="recordLink"
+              onClick={() => open("Task details", { task: t.id })}
+            >
+              {t.title}
+            </button>
+            <small>
+              <ProjectLocation project={t.project} />
+            </small>
           </span>
           <small>
             {t.phase} · {dates(t.due)}
           </small>
-        </button>
+        </div>
       ));
     const by = groups[depth],
       names = unique(items.map(by));
@@ -343,7 +347,7 @@ export function Planner() {
           <div className="spStack spRole" key={x.key}>
             <b>{modal.items[i].name}</b>
             <small>
-              {p.path} · {x.department}
+              <ProjectLocation project={p.id} /> · {x.department}
             </small>
             <Select
               label="Link task"
@@ -803,7 +807,9 @@ export function GalleryPane({ ctx, player = false }) {
       )}
       {project && !player && (
         <div className="spBar">
-          <small>Behind the scenes · {pathOf(d, project)}</small>
+          <small>
+            Behind the scenes · <ProjectLocation project={project} />
+          </small>
           {["image", "video"].map((kind, i) => (
             <label key={kind} className="btn">
               {i ? <Video size={15} /> : <Camera size={15} />}

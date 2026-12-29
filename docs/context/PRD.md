@@ -8,9 +8,9 @@ A studio member should be able to plan a week, find references, give feedback an
 
 | Persona | User story | Observable acceptance criteria |
 | --- | --- | --- |
-| Artist | I need to know what to work on today. | Dashboard opens on the current Dhaka week. A date reveals overlapping assignments, absences and shift times where available. Selecting a task opens its existing record. Back restores the working view. |
+| Artist | I need to know what to work on today. | My tasks opens on Active. My week starts on the current Dhaka week. A date reveals overlapping assignments, absences and shift times where available. Selecting a task opens its existing record. Back restores the working view. |
 | Coordinator | I need to schedule and distribute work without losing project context. | My tasks → Sheet supports search, sort, scope, person, project, phase and column controls. Reset clears filters. Quick capture creates one assignment per nonblank line or saves unassigned drafts for the author and eligible project leads. The first title can group a batch. Existing tasks retain their owner rules, file version and checks. |
-| Lead | I need to review work, hand it off and understand output. | Supervisor shows accessible queues. A lead can jump to the real review, request changes, inspect labor and compare available delivery history. Score previews never change the source summary. |
+| Lead | I need to review work, hand it off and understand output. | Supervisor appears directly above Reports for eligible accounts. Review separates extensions from submitted work. Workload retains the selected person when switching queues. A lead can jump to the real review, request changes, inspect labor and compare available delivery history. Score previews never change the source summary. |
 | Freelancer | I need to contribute to my assigned work without seeing another production. | Resource options, people, boards, task selectors and calendar data only use the signed-in projection. An inaccessible reference is unavailable. Switching identity must not reveal another user's personal board. |
 | Writer or editor | I need my timeline, screenplay and conversation tasks to stay connected. | The module browser opens existing editor routes. Cutroom import shows eligible rows and destination. Export creates a new file with selected Portal updates and preserves unrelated content. |
 | Reviewer | I want to mark an image and give a clear response. | Compare accepts two versions. Comments use the chosen version. A drawing, cropped capture or voice recording requires a separate attach and send action. Cancel leaves the conversation unchanged. |
@@ -29,6 +29,13 @@ A studio member should be able to plan a week, find references, give feedback an
 
 | Scenario | Expected result |
 | --- | --- |
+| Find a module | From the sidebar, expand Modules and choose a tool. Switch between General, a project and a department. Filter by name and type, clear an empty result and reopen the saved list or icon layout. |
+| Create a file | Use a shortcut or New module. Switching type keeps a custom name. Pick an available destination and create once. The selected editor opens in a new tab or an explicit link appears if blocked. Returning to Modules shows the destination without stale filters. |
+| Work without a project | Save a General document, reopen it, share with a sample profile and revoke that profile while its editor is open. A viewer cannot save. Linking the file shows it in the destination directory and preserves its grants. Its contents stay in browser storage. |
+| Use the refreshed interface | Page titles, sections, selected navigation, primary actions and focus are easy to distinguish at desktop and mobile widths. Keep project paths actionable and preserve the user’s own artwork, text formatting and task symbols. |
+| Check my performance | My tasks → My performance shows my completed tasks, delivery score and on-time submissions. Missing dates yield an empty history. Personal views leave team comparisons, adjustments and staff ratings in Supervisor. |
+| Open a project | Each displayed project path segment opens that project’s Overview by mouse or keyboard. Selecting the task title still opens the task. The primary Open board action opens the correct project board. |
+| Move a task | Moving a future assignment from To do to In progress changes its diamond to a circle. Moving it to the configured finish phase shows a star. Reopening the task restores the symbol for the current phase. |
 | Resume work | Save a column order, filters, board layout and reminder. Reopen the browser on the same origin. The same account can resume work. Dismissing a reminder leaves its agenda entry intact. |
 | Share a project in preview | A member can give another project participant a handoff. The recipient can accept or decline. Acceptance can change the stage owner without replacing the Portal owner. The recipient sees the work on their list. Earlier credits retain the people who did the work. |
 | Decide a request | Request an edited description, another participant or a new stage. A lead can approve it or return it with a note. Approval updates the QBoard plan in the same transaction as the decision. Stale proposals fail. A project lead can nominate a final reviewer. The recipient sees the decision in the task history. |
@@ -39,6 +46,10 @@ A studio member should be able to plan a week, find references, give feedback an
 | Recover work | Download personal data or a project plan. Inspect the receiving project, proposed additions and skips before import. Refuse another user’s personal file. Stage unmatched titles as drafts. A local undo must leave other users’ edits and Portal writes alone. |
 
 The pilot assumes a trusted browser and sample identities. Use the same browser profile and origin for the multi-account preview. A protected login has its own workspace, so sending a local request there cannot deliver it to a colleague on a separate account. No protected collaboration rollout is implied.
+
+## Storage expectations
+
+General is for files on this browser. The same restriction applies to departments without an editable project. Show this before creation. Project modules use the existing Portal permissions, directory and editor flows. In protected sessions, sharing a browser file with other accounts is unavailable. Cross-device standalone storage, authoritative access control for those files and migration into shared projects require a separate service decision.
 
 ## Delivery boundaries
 
