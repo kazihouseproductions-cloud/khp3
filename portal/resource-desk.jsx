@@ -33,6 +33,7 @@ import {
 import { LibraryView } from "./production";
 import { resourceRows } from "./resource-rows.mjs";
 import { boardRoute } from "./space-directory";
+import { moduleKinds, moduleLabel, savedTool } from "./module-model.mjs";
 import { shortcuts } from "./spaces.mjs";
 
 import { taskRoute } from "./task-work.mjs";
@@ -60,12 +61,20 @@ export function Resources() {
     (b) =>
       (!project || b.project === project) &&
       (!type || shortcuts[type]?.[0] === b.type) &&
-      matches([b.type, b.name, pathOf(d, b.project)].join(" "), query) &&
+      (b.type !== "Moodboard" || pick(d.projects, b.project)?.moduleRights.writer !== "Off") &&
+      matches([moduleLabel(savedTool(d,b)), b.type, b.name, pathOf(d, b.project)].join(" "), query) &&
       (!["Storyboard", "Animatic"].includes(type) ||
         pick(d.projects, b.project)?.moduleRights.story !== "Off"),
   );
   const target = project || d.projects[0]?.id;
   function add(kind) {
+    if (kind === "Module") {
+      const chosen = moduleLabel(type);
+      return open("New module", {
+        scope: project ? space : "General",
+        tool: moduleKinds.includes(chosen) ? chosen : "Script",
+      });
+    }
     if (!project || kind === "Link")
       return open("Resource destination", { kind, project, tool: type });
     if (kind === "Upload") return open("Upload", { project });
@@ -151,7 +160,7 @@ export function Resources() {
               first={view === "Modules" ? "All tools" : "All types"}
               options={
                 view === "Modules"
-                  ? Object.keys(shortcuts)
+                  ? Object.keys(shortcuts).map(k => [k, moduleLabel(k)])
                   : [
                       "File",
                       "Link",
@@ -178,12 +187,12 @@ export function Resources() {
                   <span className="locationRow">
                     <button
                       className="recordLink"
-                      onClick={() => go(...boardRoute(b, type || b.type))}
+                      onClick={() => go(...boardRoute(b, type || savedTool(d,b)))}
                     >
                       {b.name}
                     </button>
                     <small>
-                      <ProjectLocation project={b.project} /> · {b.type}
+                      <ProjectLocation project={b.project} /> · {moduleLabel(savedTool(d,b))}
                     </small>
                   </span>
                   <select
@@ -203,7 +212,7 @@ export function Resources() {
                               "Off"),
                       )
                       .map((k) => (
-                        <option key={k}>{k}</option>
+                        <option key={k} value={k}>{moduleLabel(k)}</option>
                       ))}
                   </select>
                 </div>
@@ -454,7 +463,7 @@ function sources(d) {
     Module: d.boards.map((b) => ({
       id: b.id,
       label: b.name,
-      route: boardRoute(b, b.type),
+      route: boardRoute(b, savedTool(d, b)),
     })),
     Division: d.teams.map((t) => ({
       id: t.id,

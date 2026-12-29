@@ -168,6 +168,7 @@ export function BoardReplyComposer({doc,thread,me}:{doc:Y.Doc;thread:BoardThread
     if(!q?.sharedDiscussion?.(thread.id))return false
     if(thread.assetKey)return q.threads(thread.assetKey).some(name=>name!=='Item only')
     const key=thread.imageId?'boardCard/image/'+thread.imageId:thread.boardCardId?'boardCard/'+thread.boardCardId:''
+    if(q.portalMood&&key)return q.boardSharing?.has(key)
     return !!key&&!!doc.getMap<string[]>('discussionRouting').get('out/'+key)?.length
   }
   const share=sharing()
@@ -211,7 +212,14 @@ export function ScopeMessages({doc,scope,me,readOnly,sourceCard,label='Add a com
     const timer=setInterval(refresh,1200)
     return()=>clearInterval(timer)
   },[key])
-  const post=useItemRoutes?livePost:routes.get('out/'+key)||[]
+  const projectCard=!!(q.portalMood&&sourceCard?.card)
+  const [shareCard,setShareCard]=useState(false)
+  useEffect(()=>{
+    if(!projectCard)return
+    setShareCard(false)
+    return ()=>{q.boardSharing.delete(key)}
+  },[key,projectCard])
+  const post=projectCard?(shareCard?['Project Messages']:[]):useItemRoutes?livePost:routes.get('out/'+key)||[]
   const box=useRef<HTMLDivElement>(null)
   useEffect(()=>{if(assetKey&&!readOnly){const id=requestAnimationFrame(()=>box.current?.querySelector('textarea,[contenteditable=true]')?.focus({preventScroll:true}));return()=>cancelAnimationFrame(id)}},[assetKey,readOnly])
   useLayoutEffect(()=>{
@@ -243,13 +251,19 @@ export function ScopeMessages({doc,scope,me,readOnly,sourceCard,label='Add a com
   const image=view&&discussionImage(doc,view)
   return <div ref={box} className="thread-scoped-list item-message-board" aria-label={title?'Discussion for '+presentationName(title):'Discussion'}>
     {key&&<div className="discussionRoutes">
-     <RouteRow label="Post to" values={post} readOnly={readOnly} change={next=>routes.set('out/'+key,next)} manage={useItemRoutes?()=>q.editThreads(key):undefined}/>
+     {projectCard?<label>Post to <select aria-label="Post to" disabled={readOnly} value={shareCard?'project':'board'} onChange={e=>{
+       const share=e.target.value==='project'
+       if(share)q.boardSharing.add(key);else q.boardSharing.delete(key)
+       setShareCard(share)
+     }}><option value="board">Board only</option><option value="project">Project Messages</option></select></label>:
+     <RouteRow label="Post to" values={post} readOnly={readOnly} change={next=>routes.set('out/'+key,next)} manage={useItemRoutes?()=>q.editThreads(key):undefined}/>}
      <small>{!post.length?'Comments stay on this item.':q.projectMessages?'Posts are visible in project Messages.':'Posts stay in this module.'}</small>
      <RouteRow label="Receive from" values={receive} readOnly={readOnly} change={next=>routes.set('in/'+key,next)}/>
     </div>}
     {assetKey&&<ItemDiscussionSources {...sources}/>}
     <RecentMessages key={JSON.stringify(scope)}>{rows.length>limit&&<button type="button" className="thread-load" onClick={()=>showMore(limit+30)}>Show earlier messages</button>}
     {key&&<SharedDiscussion key={key+JSON.stringify(receive)} assetKey={key} receive={receive}/>}
+    {key&&q.teamInbox&&<TeamMessages key={key} assetKey={key}/>}
     {visible.map(thread=>{
       const event=rootEvents.get(thread.id)
       if(!event)return null
@@ -262,7 +276,7 @@ export function ScopeMessages({doc,scope,me,readOnly,sourceCard,label='Add a com
     })}</RecentMessages>
     {!readOnly&&<Composer doc={doc} me={me} assetKey={scope.kind==='asset'?scope.assetKey:undefined}
       label="Message" draftId={JSON.stringify(scope)}
-      submit={(body,refs,images)=>{const id=postBoardThread(doc,scope,body,me,refs,images);if(id&&key)q.discuss(key,body,id,images,useItemRoutes?undefined:post,sourceCard);return id}}/>}
+      submit={(body,refs,images)=>{const id=postBoardThread(doc,scope,body,me,refs,images);if(id&&key)q.discuss(key,body,id,images,useItemRoutes&&!projectCard?undefined:post,sourceCard);return id}}/>}
     {readOnly&&!rows.length&&<p className="threads-empty">No messages yet.</p>}
     {image&&<ImageViewer image={image} close={()=>setView('')}/>}
   </div>
@@ -273,6 +287,28 @@ export function ItemDiscussion({doc,assetKey,me,readOnly}:{doc:Y.Doc;assetKey:st
     {open&&<ScopeMessages key={assetKey} doc={doc} scope={{kind:'asset',assetKey}} me={me} readOnly={readOnly}/>}</details>
 }
 
+function TeamMessages({assetKey}){
+  const q=parent.qStudio
+  const key=JSON.stringify(['khp/receive',q.documentKey,assetKey])
+  const [team,choose]=useState(()=>{try{return localStorage.getItem(key)||''}catch{return ''}})
+  const [channels,refresh]=useState(q.teamInbox)
+  useEffect(()=>{
+    const update=()=>refresh(q.teamInbox())
+    parent.addEventListener('assign46',update)
+    return ()=>parent.removeEventListener('assign46',update)
+  },[q])
+  const selected=channels.find(t=>t.id===team)
+  if(!channels.length)return null
+  return <div className="discussionRoutes">
+    <label>Team messages <select value={selected?.id||''} aria-label="Receive from team" onChange={e=>{
+      choose(e.target.value)
+      try{localStorage.setItem(key,e.target.value)}catch{/* The active selection remains usable. */}
+    }}><option value="">Off</option>{channels.map(t=><option key={t.id} value={t.id}># {t.name}</option>)}</select></label>
+    {selected&&<><small>Only you see this feed here. Comments stay on the selected posting route.</small>
+      <div className="dsDiscussion">{selected.posts.length?selected.posts.map(m=><div key={m.id}><strong>{m.by}</strong> {m.text}</div>):<small>No team messages yet.</small>}</div>
+    </>}
+  </div>
+}
 function SharedDiscussion({assetKey,receive}){
  const [list,update]=useState(()=>parent.qStudio.log(assetKey,receive))
  useEffect(()=>{const id=setInterval(()=>update(parent.qStudio.log(assetKey,receive)),2500);return()=>clearInterval(id)},[assetKey])

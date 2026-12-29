@@ -43,13 +43,13 @@ import {
 } from "./shared";
 import {
   moduleKinds,
-  shortcuts,
   placements,
   scopes,
   catalogItems,
   localRole,
   visibleLocal,
 } from "./module-model.mjs";
+import { boardRef } from "./creative-links.mjs";
 import { boardRoute } from "./space-directory";
 import { ProjectLocation } from "./project-navigation";
 import "./modules.css";
@@ -87,6 +87,35 @@ function Mark({ tool, size = 18 }) {
     Icon = symbols[i] || Layers;
   return (
     <Icon aria-hidden="true" size={size} color={tones[i]} strokeWidth={1.8} />
+  );
+}
+function ModulePicker({
+  choose,
+  selected = "",
+  disabled = false,
+  location = "",
+}) {
+  return (
+    <div
+      className={location ? "moduleTools" : "typePicker"}
+      role="group"
+      aria-labelledby={location ? "addModuleLabel" : undefined}
+      aria-label={location ? undefined : "Choose module type"}
+    >
+      {moduleKinds.map((tool) => (
+        <button
+          type="button"
+          key={tool}
+          disabled={disabled}
+          title={location ? "Create " + tool + " in " + location : undefined}
+          aria-pressed={location ? undefined : tool === selected}
+          onClick={() => choose(tool)}
+        >
+          <Mark tool={tool} size={19} />
+          <span>{tool}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 function remember(storage, key, value) {
@@ -157,7 +186,7 @@ export function ModuleNav({ shrink, close }) {
           <Plus size={16} />
           Module
         </button>
-        {shortcuts.map((tool) => (
+        {moduleKinds.map((tool) => (
           <button
             className={"navitem" + (current && tab === tool ? " selected" : "")}
             aria-pressed={current && tab === tool}
@@ -284,22 +313,10 @@ export function Modules() {
               </Btn>
             )}
           </div>
-          <div
-            className="moduleTools"
-            role="group"
-            aria-label="Create a module"
-          >
-            {shortcuts.map((kind) => (
-              <button
-                key={kind}
-                title={"Create " + kind + " in " + chosen.name}
-                onClick={() => newModule(kind)}
-              >
-                <Mark tool={kind} size={21} />
-                <span>{kind}</span>
-              </button>
-            ))}
-          </div>
+          <h3 className="moduleAdd" id="addModuleLabel">
+            + Add New
+          </h3>
+          <ModulePicker choose={newModule} location={chosen.name} />
           <div className="moduleFilters">
             <label className="moduleSearch">
               <Search size={16} />
@@ -506,23 +523,14 @@ export function NewModule() {
     );
   return (
     <form className="stack moduleCreate" onSubmit={submit}>
-      <div className="typePicker" role="group" aria-label="Choose module type">
-        {moduleKinds.map((k) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={tool === k}
-            disabled={pending}
-            onClick={() => {
-              select(k);
-              warn("");
-            }}
-          >
-            <Mark tool={k} />
-            {k}
-          </button>
-        ))}
-      </div>
+      <ModulePicker
+        selected={tool}
+        disabled={pending}
+        choose={(k) => {
+          select(k);
+          warn("");
+        }}
+      />
       <Field label="Name">
         <input
           required
@@ -650,6 +658,19 @@ export function ModuleDetails() {
         {item?.owner === id && (
           <Btn icon={Link2} onClick={() => switchTo("link")}>
             Link project
+          </Btn>
+        )}
+        {!item && row.board.id !== "studio" && (
+          <Btn
+            icon={Link2}
+            onClick={() =>
+              open("Project links", {
+                project: row.board.project,
+                reference: boardRef(row.board),
+              })
+            }
+          >
+            Project links
           </Btn>
         )}
         {!item && (

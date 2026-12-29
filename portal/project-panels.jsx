@@ -34,10 +34,13 @@ import {
 } from "./shared";
 import { TaskSymbol } from "./task-symbol";
 import { NotificationItem } from "./project-pages";
-import { defaultPanels, panelNames, movePanel } from "./picture.mjs";
+import { defaultPanels, panelNames as originalNames, movePanel } from "./picture.mjs";
 import { storyPage, visibleStoryboard } from "./studio/pages";
+import { boardRoute } from "./space-directory";
+import { savedTool } from "./module-model.mjs";
 import "./project-panels.css";
 
+const panelNames = { ...originalNames, creative: "Subprojects & modules", mood: "Mood boards" };
 function ExtraPanel({ kind, tasks, boards, ids }) {
   const { d, p, open, go, feed } = use();
   const product = { mood: "Moodboard", shots: "SceneFlow", script: "Cutroom" }[
@@ -54,7 +57,7 @@ function ExtraPanel({ kind, tasks, boards, ids }) {
         <button
           className="item"
           key={b.id}
-          onClick={() => go(product, b.project, b.id)}
+          onClick={() => go(...boardRoute(b, savedTool(d, b)))}
         >
           <Icon size={17} />
           <span>
@@ -67,9 +70,9 @@ function ExtraPanel({ kind, tasks, boards, ids }) {
     link = (
       <Btn
         className="ghost green"
-        onClick={() => go("Projects", p.id, "Creative")}
+        onClick={() => go("Modules", "p:" + p.id)}
       >
-        Creative <ArrowUpRight size={14} />
+        Modules <ArrowUpRight size={14} />
       </Btn>
     );
   } else if (kind === "activity") {

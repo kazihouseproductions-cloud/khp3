@@ -20,7 +20,7 @@ My week and My performance use the current account. The Supervisor route and sid
 | POST /api?as=USER | X-Portal-Action holds URL-encoded JSON metadata. Send the action as JSON, or send file bytes with upload fields in the header. Returns an updated projection on success |
 | GET /media?as=USER&id=FILE&v=VERSION | Read an authorized file version. File version numbers start at one. Range reads support media playback |
 | GET /media/{uuid} | Native canvas media lookup within the authenticated editor project |
-| GET /editor and /canvas with board and account context | Isolated editor HTML and the visible board with its saved document |
+| GET /editor and /canvas with board and account context | Compatibility HTML redirects old bookmarks to the Portal module. The canvas read supplies the visible board and saved document. |
 | GET /studio, /writer and /flow | Studio host and embedded creative editors. The host verifies the module and project scope |
 | GET or write /studio-api/module and /studio-api/state | Module document or scoped editor state. Studio writes send X-Portal-Studio set to 1 |
 | POST /studio-api/message, /studio-api/media, /studio-api/ensure and /studio-api/copy | Editor communication, file bytes, opening a project module and copying a document |
@@ -57,6 +57,10 @@ Project options uses the same access rules as Admin. An administrator previews a
 ## Module storage boundary
 
 For a project or an eligible department, the picker sends the existing board action with the selected space, parent and tool. The returned board opens through the Portal editor URL. Project files use the existing directory permissions, membership and Studio APIs. Copy link omits the preview identity. A URL is not a grant.
+
+The project Mood board reuses the existing canvas read and creative action. The frontend checks the file, project and Writer role, then sends the expected board revision. The existing endpoint stores the document and validates its revision. The frontend role check does not add enforcement to the service. No new column or operation is required to read the editor data. See [Schema](SCHEMA.md) for its internal representation.
+
+The editor opens the existing Portal conversation controls for private and team messages. It never copies private inbox history into the project document. Team copies use a separate, explicit post per eligible channel and a stable request ID. They can succeed independently. The studio message path receives stable IDs for feedback replies and item discussions. Retry sharing reuses the original IDs in the open tab. Saving a document and posting a comment remain separate operations. Durable offline queues, delivery with the browser closed, synchronized cross-device preferences and unified read receipts require service support.
 
 General files and the department fallback use local IndexedDB and the existing Studio UI. The local frame exchanges state, module revisions, messages, copies and media with its parent in the same origin. It does not submit standalone documents to the project APIs. The parent checks the current role before each request. Preview grants work between sample accounts in the same browser profile. Protected sessions isolate accounts. Linking a file changes its directory listing only. It does not upload it, change project membership or confer project permissions.
 

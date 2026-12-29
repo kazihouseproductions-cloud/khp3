@@ -1,6 +1,17 @@
 // @ts-check
 // Migrate old hashes without adding a redundant entry to browser history.
 export function deskRedirect(page, section, person, me) {
+  if (page === "Projects" && person === "Creative")
+    return ["Modules", "p:" + section];
+  if (
+    ["Moodboard", "Cutroom", "SceneFlow", "Storyboard"].includes(page) &&
+    (!person || person === "Overview")
+  )
+    return [
+      "Modules",
+      section ? "p:" + section : "General",
+      page === "Moodboard" ? "Mood board" : page,
+    ];
   if (page === "Library" || page === "Asset Browser")
     return ["Resources", "Library"];
   if (page === "My tasks" && section === "Review") return ["Supervisor"];

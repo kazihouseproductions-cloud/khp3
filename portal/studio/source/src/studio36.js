@@ -100,6 +100,8 @@ function productionRef36(scope,kind,p){
  return o
 }
 function productionLink36(ref){
+ if(qParams.has("localModule"))return "/#/Module/"+encodeURIComponent(portalProjectId)
+ if(portalMood&&ref.kind==="writer"&&ref.scope===qScope)return portalBoardLink(ref)
  const p=new URLSearchParams({shared36:'1',name:ref.name})
  for(const key of ['board','card','folder','boardMode','item','image','mode','shot','panel'])if(ref[key]!=null)p.set(key,ref[key])
  if(ref.rangeEnd>ref.rangeStart){p.set('from',ref.rangeStart);p.set('to',ref.rangeEnd);p.set('at',ref.at)}
@@ -118,10 +120,15 @@ function shareProduction36(options={}){
  ref.rangeStart=a;ref.rangeEnd=b;ref.at=options.at>=a&&options.at<b?options.at:a
  }
 
- const f=officeForm('Share · '+ref.name,rangeUI+'<div class="dsTools"><button type="button" class="tab" id="copy36">Copy link</button><button type="button" class="tab" id="copyComment44">Copy with comment</button></div><label>Send to<select name="dest"><option value="">#thread</option>'+deskChannels().filter(n=>n!=='Item only').map(n=>option('#'+n,'#'+channelLabel(n))).join('')+'</select></label><textarea name="message" placeholder="Message · #thread"></textarea>',async x=>{
+ const boardShare=portalMood&&ref.kind==='writer'
+ const shareKey=crypto.randomUUID()
+ const f=officeForm('Share · '+ref.name,rangeUI+'<div class="dsTools"><button type="button" class="tab" id="copy36">Copy link</button><button type="button" class="tab" id="copyComment44">Copy with comment</button></div><label>Send to<select name="dest">'+(boardShare?'<option value="#project">Project Messages</option>':'<option value="">#thread</option>'+deskChannels().filter(n=>n!=='Item only').map(n=>option('#'+n,'#'+channelLabel(n))).join(''))+'</select></label><textarea name="message" placeholder="Message · #thread"></textarea>',async x=>{
   sync();if(!x.dest)throw Error('Choose a destination')
   const n=x.dest.slice(1)
-  await deliver({...msg('',x.message.trim(),'Message'),reference:ref,...(x.dest.startsWith('@')?{direct:[actor,n]}:{channel:n})})
+  if(boardShare){
+    await window.qStudio.flush?.()
+    await shareProjectCard(ref.card,shareKey,x.message.trim()||ref.name,[])
+  } else await deliver({...msg('',x.message.trim(),'Message'),reference:ref,...(x.dest.startsWith('@')?{direct:[actor,n]}:{channel:n})})
   close();note('Link sent')
  },'Send link')
  if(ranges){

@@ -1,6 +1,7 @@
 import { ProjectLocation } from "./project-navigation";
 import { cardSource } from "./module-threads.mjs";
 import { messageTitle } from "./message-preview.mjs";
+import { moduleLabel } from "./module-model.mjs";
 import { describe, sourceRoute, refKey, tools } from "./creative-links.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -419,7 +420,7 @@ function Composer({
           <div className="attachPanel">
             <div className="between">
               <strong>
-                {kind === "File" ? "Project files" : "Link " + kind}
+                {kind === "File" ? "Project files" : "Link " + moduleLabel(kind)}
               </strong>
               <Btn
                 icon={X}
@@ -634,13 +635,13 @@ function Composer({
             return (
               <button
                 key={which}
-                aria-label={"Link " + which}
-                title={"Link " + which}
+                aria-label={"Link " + moduleLabel(which)}
+                title={"Link " + moduleLabel(which)}
                 aria-pressed={kind === which}
                 onClick={() => toggle(which)}
               >
                 <Icon size={15} />
-                <span>{which}</span>
+                <span>{moduleLabel(which)}</span>
               </button>
             );
           })}

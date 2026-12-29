@@ -751,6 +751,10 @@ function FreeformBoard({doc,directory,inspectScene,sceneFace,overview,scopeDepar
             {nodes&&!readOnly&&['top','right','bottom','left'].map(side=><button type="button" key={side} data-connect={c.id} data-side={side} className="pm-node" data-board-control="" title="Drag to another card to connect" aria-label={'Connect '+name+' from '+side}/>)}
             {c.kind==='snapshot'&&frozenCard(doc,c.id)?.image&&<img className="board-frozen-image" src={frozenCard(doc,c.id)?.image} alt="" draggable={false}/>}
             <div className="pm-card-actions">
+              {parent.qStudio?.portalMood&&projectPlacements(doc).get(c.id)?.has('portalSource')&&
+                <button title="Open project source" onClick={()=>parent.qStudio.openProjectCard(c.id,null,'Open')}>Open source</button>}
+              {parent.qStudio?.portalMood&&image?.src?.startsWith('/media/')&&
+                <button title="Picture breakdown" onClick={()=>parent.qStudio.openProjectCard(null,c.id,'Breakdown')}>Breakdown</button>}
               <button type="button" title="Share" aria-label={'Share '+name} onClick={()=>shareCard(c.id,desk?.name||c.text||name)}><Share2 size={14}/></button>
               {source&&['list','folder','asset','reference'].includes(c.kind)&&<BoardShortcutControls released={doc.getMap('releasedBoardContents').has(placement.id)} release={!readOnly&&c.kind==='folder'&&(contents.length||doc.getMap('releasedBoardContents').has(placement.id))?()=>isolated(()=>selection.replace(toggleReleasedFolder(doc,placement))):undefined}
                 cutout={!readOnly&&image?async()=>{try{

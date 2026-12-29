@@ -167,7 +167,7 @@ const tabs: { key: Pane; label: string; Icon: LucideIcon }[] = [
   { key: "outline", label: "Scene Cards", Icon: Rows3 },
   { key: "documents", label: "Resources", Icon: NotebookPen },
 
-  { key: "mood", label: "Moodboard", Icon: GalleryHorizontalEnd },
+  { key: "mood", label: "Mood board", Icon: GalleryHorizontalEnd },
   { key: "review", label: "Review", Icon: ListChecks },
   { key: "production", label: "Departments", Icon: Clapperboard },
   { key: "departments", label: "Breakdown", Icon: Columns3 },
@@ -660,7 +660,7 @@ export default function Studio() {
   const notes = doc?.getArray<Y.Map<any>>("notes").toArray().filter(isScriptNote) || [],
     openNotes = notes.filter((n) => !n.get("resolved")).length;
   const [picture59,setPicture59]=useState(false)
-  const viewed = role === "viewer" || !id,
+  const viewed = parent.qStudio?.view || role === "viewer" || !id,
     isSigned = authState === "signed",
     sceneCode = scriptNumbers.get(selectedScene?.id) || '';
   const tagger=tagTools.active&&!viewed?{categories:tagTools.selected,notify,finish:tagTools.finish}:undefined;
@@ -678,7 +678,8 @@ export default function Studio() {
     readName();window.addEventListener('cutroom-writer',readName);window.addEventListener('storage',readName);
     return ()=>{window.removeEventListener('cutroom-writer',readName);window.removeEventListener('storage',readName)};
   },[]);
-  const writer={id:me?.email?.toLowerCase()||'local:'+localName.toLowerCase(),name:me?.name||localName};
+  const authorName=parent.qStudio?.actor||me?.name||localName;
+  const writer={id:me?.email?.toLowerCase()||'local:'+authorName.toLowerCase(),name:authorName};
   useLayoutEffect(()=>{if(doc)return registerThreadActor(doc,writer,viewed,id||'sample')},[doc,writer.id,writer.name,viewed,id]);
   const revisionSettings=doc?writerSetting(doc,writer):null;
   const currentRevision=revisionSettings?.on?revisionSettings:undefined;

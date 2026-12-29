@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bookmark, Star, Camera, X, Mic, Crop, Pencil } from "lucide-react";
 import { use, pick, name, Btn, Select, matches } from "./shared";
-import { messageLinks, audience } from "./model.mjs";
+import { messageLinks, audience, destinations } from "./model.mjs";
 import { messageTitle } from "./message-preview.mjs";
 import { projectPosts, connectThreads, threadTopics, threadMatches } from "./module-threads.mjs";
 import { Find } from "./desk-local";
@@ -82,7 +82,7 @@ export function ThreadOptions({ target, mode, setMode, query, find, modules }) {
       <div className="deskBar">
         <Find label="Search messages" value={query} set={find} />
         <Select label="Linked module" first="All modules"
-          options={["Cutroom", "SceneFlow", "Moodboard"]}
+          options={["Cutroom", "SceneFlow", ["Moodboard", "Mood board"]]}
           value={modules.kind} onChange={modules.setKind} />
         {!!modules.topics.length && (
           <Select label="Editor thread" first="All editor threads"
@@ -267,6 +267,102 @@ export function messageMatches(d, m, mode, query, local) {
   return true;
 }
 
+function ChannelCopies({ message }) {
+  const { d, send, busy } = use();
+  const [expanded, toggle] = useState(false);
+  const [selected, choose] = useState([]);
+  const [sent, remember] = useState([]);
+  const [pending, wait] = useState(false);
+  const [failed, warn] = useState("");
+  // Only offer a copy where every channel participant can open the project.
+  const teams = d.teams.filter((t) =>
+    destinations(d.projects, "team:" + t.id, d.teams).some(
+      (p) => p.id === message.project,
+    ),
+  );
+  if (!teams.length) return null;
+  const chosen = teams.filter(
+    (t) => selected.includes(t.id) && !sent.includes(t.id),
+  );
+  async function share() {
+    if (pending || busy || !chosen.length) return;
+    wait(true);
+    warn("");
+    let revision = d.contentRev;
+    try {
+      for (const team of chosen) {
+        const posted = await send(
+          {
+            op: "post",
+            project: "team:" + team.id,
+            folder: message.project,
+            text: message.text,
+            links: messageLinks(message),
+          },
+          null,
+          null,
+          "team-copy/" + message.id + "/" + team.id,
+          undefined,
+          revision,
+        );
+        if (!posted) {
+          warn(
+            "Could not send to " +
+              team.name +
+              ". Retry the remaining channels.",
+          );
+          return;
+        }
+        revision = posted.contentRev;
+        remember((previous) => [...previous, team.id]);
+      }
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <>
+      <button aria-expanded={expanded} onClick={() => toggle(!expanded)}>
+        Send to teams
+      </button>
+      {expanded && (
+        <div
+          className="channelCopies"
+          role="group"
+          aria-label="Send to team channels"
+        >
+          <strong>Share a copy with everyone in each channel</strong>
+          <span>Replies stay in the channel where they’re posted.</span>
+          {teams.map((t) => (
+            <label key={t.id}>
+              <input
+                type="checkbox"
+                checked={selected.includes(t.id)}
+                disabled={pending || sent.includes(t.id)}
+                onChange={(e) =>
+                  choose(
+                    e.target.checked
+                      ? [...selected, t.id]
+                      : selected.filter((k) => k !== t.id),
+                  )
+                }
+              />
+              # {t.name} {sent.includes(t.id) && " · Sent"}
+            </label>
+          ))}
+          <button
+            type="button"
+            onClick={share}
+            disabled={!chosen.length || pending || busy}
+          >
+            {pending ? "Sending…" : failed ? "Retry unsent" : "Send copies"}
+          </button>
+          {failed && <span role="alert">{failed}</span>}
+        </div>
+      )}
+    </>
+  );
+}
 export function MessageTools({ message: m }) {
   const {
     desk: { local, put },
@@ -324,6 +420,8 @@ export function MessageTools({ message: m }) {
               <option key={k}>{k}</option>
             ))}
           </select>
+          {pick(d.projects,m.project) && !m.restricted && !m.parent && m.author===d.user &&
+            <ChannelCopies message={m} />}
           {pick(d.projects, m.project) && !m.taskId && (
             <button
               onClick={() =>

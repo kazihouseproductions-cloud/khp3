@@ -629,7 +629,7 @@ export function Storyboard({ project, start }) {
   if (!panel)
     return (
       <Empty>
-        Connect a Moodboard image to a SceneFlow frame to start a storyboard.
+        Connect a Mood board image to a SceneFlow frame to start a storyboard.
       </Empty>
     );
   const { art, shot, caption } = panel;

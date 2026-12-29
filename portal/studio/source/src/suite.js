@@ -46,7 +46,7 @@ const qFind=item=>db.tasks.find(t=>t.origin?.scope===qScope&&t.origin.kind===qRo
 function qCreate(item,x={}){
  const p=typeof deskProject==='function'?deskProject():qScope.startsWith('p/')?tget(qScope.slice(2)):null,team=x.team||(!p?qScope.slice(2):item.department||p.team),owner=x.owner??(db.people.includes(item.owner)?item.owner:'')
  const task=newQuickTask(x.title||item.name,{parent:p?.id,department:team,owner,due:x.due??item.due??'',supervisorName:p?.supervisor||leadFor(team)})
- task.origin={...item,kind:qRoute,scope:qScope};task.caption=[qKinds[qRoute],item.category,item.shot,item.time!=null?qTime(item.time):'',item.author].filter(Boolean).join(' · ')
+ task.origin=portalMessageReference({...item,kind:qRoute,scope:qScope});task.caption=[qKinds[qRoute],item.category,item.shot,item.time!=null?qTime(item.time):'',item.author].filter(Boolean).join(' · ')
  if(typeof deskEnrich==='function')deskEnrich(task,item,p)
  return task
 }
@@ -141,7 +141,7 @@ async function qStart(){
  if(conflict)throw conflict
  const result=await qApi(s,k,{revision,data:next});revision=result.revision
  const old=data;window.qStudio.data=data=next
- if(k==='flow'){syncTasks?.(next,old,true)}else {await deskSyncItems(next,old);await window.qStudio.scriptUpdated?.().catch(e=>note(e.message))}
+ if(k==='flow'){syncTasks?.(next,old,true)}else if(!portalMood){await deskSyncItems(next,old);await window.qStudio.scriptUpdated?.().catch(e=>note(e.message))}
  $('#qbSave').textContent=taskPending?'Saved · Task sync retrying…':'Saved';window.qStudio.repaint?.();qSide()
  }).catch(e=>{
  if(e.status===409&&k==='writer')conflict=e
@@ -170,7 +170,7 @@ async function qStart(){
  if(k==='flow'&&!view)setInterval(()=>{if(!busy&&qMode()==='After 1 hour'&&window.qStudio.data)syncTasks(window.qStudio.data,window.qStudio.data)},30000)
  window.addEventListener('beforeunload',e=>{if(/^(Saving…|Save failed)/.test($('#qbSave')?.textContent)){e.preventDefault();e.returnValue=''}})
  if(!view&&k==='flow'&&data)syncTasks(data,data)
- if(view&&window.qStudio.storyMode){const box=$('#qbCanvas');box.innerHTML='<div class="story36"></div>';showReel36(box.firstChild,window.qStudio.story(),s,{...window.qStudio.storyFocus,mode:window.qStudio.animaticMode?'Animatic':'Storyboard',view:true})}else if(view)qRead(data);else $('#qbCanvas').innerHTML='<iframe title="'+qKinds[k]+'" src="/'+k+'?'+E(new URLSearchParams({as:actorId,project:portalProjectId}))+'"></iframe>'
+ if(view&&window.qStudio.storyMode){const box=$('#qbCanvas');box.innerHTML='<div class="story36"></div>';showReel36(box.firstChild,window.qStudio.story(),s,{...window.qStudio.storyFocus,mode:window.qStudio.animaticMode?'Animatic':'Storyboard',view:true})}else if(view&&!portalMood)qRead(data);else $('#qbCanvas').innerHTML='<iframe title="'+qKinds[k]+'" src="/'+k+'?'+E(new URLSearchParams({as:actorId,project:portalProjectId}))+'"></iframe>'
  qSide()
 }
 function qRead(data){
@@ -339,6 +339,8 @@ if(typeof document!=='undefined')for(const event of ['play','timeupdate','ended'
  if(v.currentTime<Math.max(0,a-3)-.05||v.currentTime>=a+3||v.ended){v.currentTime=Math.max(0,a-3);if(event==='ended')v.play().catch(()=>{})}
 },true)
 function qLink(o){
+ if(o.portalBoard && db.portal?.boards?.some(b=>b.id===o.portalBoard&&b.type==='Moodboard'))
+   return '/#/Moodboard/'+encodeURIComponent(portalProjectId)+'/'+encodeURIComponent(o.portalBoard)+(o.card?'/'+encodeURIComponent(o.card):'')
  if(o.portalBoard){
    const url=new URL(qLink({...o,portalBoard:null}),location.origin)
    url.searchParams.set(o.kind==='writer'?'script':'flow',o.portalBoard)
@@ -346,7 +348,7 @@ function qLink(o){
  }
  if(o.shared36)return productionLink36(o);return qUrl(o.scope,o.kind,o.link||o.id)+(o.at!=null?'&at='+Number(o.at):'')+(o.rangeEnd>o.rangeStart?'&from='+Number(o.rangeStart)+'&to='+Number(o.rangeEnd):'')}
 function qAttachment(m){
- if(m.portalCard)return btn('Moodboard · Open comment','qsPortalCard:'+m.id,'textbtn')
+ if(m.portalCard)return btn('Mood board · Open comment','qsPortalCard:'+m.id,'textbtn')
  const o=m.reference
  if(!o||!qOn(o.scope,o.kind))return ''
  if(o.shared36&&o.mode==='animatic')return '<div class="qRef"><a target="_blank" rel="noopener" href="'+E(qLink(o))+'">'+E(scopeName(o.scope)+' · '+o.name)+' ↗</a><button type="button" class="tab" data-anim44="'+E(JSON.stringify(o))+'">Preview</button><div></div></div>'
@@ -404,7 +406,9 @@ function qDraw(box,q,ts,items,pos){
  const el=e.target,d=el.dataset
  if(d.pick!=null){const id=items[d.pick].id;el.checked?qPicked.add(id):qPicked.delete(id);box.querySelector('[data-act="qsBatch"]').textContent='Assign & batch ('+qPicked.size+')'}
  if(d.scene!=null){const c=(qRoute==='flow'?q.data:qPeer).shots[d.scene];save(()=>((db.sceneLinks??={})[qScope]??={})[c.id]=el.value)}
- if(el.id==='qChan'||el.id==='qPerson'){if(el.id==='qChan'){qChannel=el.value;qDirect='';if(current)deskRememberThread(current,el.value)}else qDirect=el.value;el.blur();qSide()}
+ if(el.id==='qChan'||el.id==='qPerson'){if(el.id==='qChan'){qChannel=el.value;qDirect='';if(current)deskRememberThread(current,el.value)}else if(el.value&&!qParams.has('localModule')){
+  const person=el.value;el.value=qDirect='';tellPortal({type:'khp:inbox',person})
+ }else qDirect=el.value;el.blur();qSide()}
  }
 }
 function qSource(k,i){return '<a target="_blank" rel="noopener" href="'+E(qUrl(qScope,k,i.id))+'">'+E(i.name)+' ↗</a>'}
@@ -427,7 +431,7 @@ async function qMore(a,v){
  if(a==='qsFinish'){try{await q.finish()}catch(e){note(e.message)}}
  if(a==='qsPref'){localStorage.setItem('delivery:'+qScope+':'+actor,$('#officeForm').delivery.value);close();if(q.data)q.syncTasks?.(q.data,q.data)}
  if(a==='qsMake')qMake(i)
- if(a==='qsBatch'){const list=q.items.filter(i=>qPicked.has(i.id)&&!qFind(i));if(list.length)qBatch(list);else note('Select items first')}
+ if(a==='qsBatch'){const list=q.items.filter(i=>i.status!=='draft'&&qPicked.has(i.id)&&!qFind(i));if(list.length)qBatch(list);else note('Select items first')}
  if(a==='qsDiscuss'||a==='qsAppear'){qFocus=i.id;qPanel=a==='qsDiscuss'?'Messages':qRoute==='flow'?'Cutroom':'SceneFlow';qChannel='';qDirect='';qSide()}
  if(a==='qsAll'){qFocus='';qSide()}
  if(a==='qsMark'){const c=qPeer.shots[v];await save(()=>{const ids=(((db.sceneLinks??={})[qScope]??={})['item/'+c.id]??=[]);if(ids.includes(qFocus))ids.splice(ids.indexOf(qFocus),1);else ids.push(qFocus)})}
@@ -458,6 +462,13 @@ async function qMore(a,v){
    m.reference={...(origin||{id:'board',name:q.title,shared36:true}),kind:qRoute,scope:qScope}
  }
  m.reference=portalMessageReference(m.reference)
+ if(portalMood&&!m.direct&&m.reference?.portalBoard===portalMood){
+   const body=qDraft.trim()
+   if(!body)return note('Write a message first.')
+   const key=crypto.randomUUID()
+   await portalShares.send(key,()=>shareProjectCard(m.reference?.card,key,body,[]))
+   qDraft='';qMoment=null;qSide();return
+ }
  if(await save(()=>db.messages.push(m))){qDraft='';qMoment=null;$('#qText')?.blur();qSide()}
  }
 }

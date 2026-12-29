@@ -45,7 +45,7 @@ const sections = {
   Files,
   Tasks: CheckSquare,
   Thread: MessageSquare,
-  Creative: Layers,
+  Modules: Layers,
 };
 function locationOf(d, r) {
   const project = pick(d.projects, r.project);
@@ -82,12 +82,13 @@ export function ProjectPages({ project: p, tabs = false }) {
             "Production",
             "People",
           ]
-        : Object.keys(sections).filter(
-            (k) => k !== "Creative" || d.boards.some((b) => b.project === p.id),
-          )
+        : Object.keys(sections)
       ).map((section) => {
         const Icon = sections[section];
-        const alerts = items.filter((r) => alertSection(r) === section);
+        const alerts = items.filter(
+          (r) =>
+            alertSection(r) === (section === "Modules" ? "Creative" : section),
+        );
         const unread = alerts.filter((r) => !d.read.includes(r.id)).length;
         const label =
           section +
@@ -107,7 +108,11 @@ export function ProjectPages({ project: p, tabs = false }) {
             }
             title={tip}
             aria-label={label}
-            onClick={() => go("Projects", p.id, section)}
+            onClick={() =>
+              section === "Modules"
+                ? go("Modules", "p:" + p.id)
+                : go("Projects", p.id, section)
+            }
           >
             {!tabs && <Icon size={15} />}
             <span>{section}</span>

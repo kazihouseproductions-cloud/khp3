@@ -23,12 +23,12 @@ portal/index.html
         Calendar → useCalendarTools, schedule
         Modules → scopes, shortcuts, search, type filter, icon or list view
         Resources → resourceRows, LibraryView, tool shortcuts, PersonalBoards, CompareImages
-        Creative, StoryIndex, DivisionsPage
+        DivisionsPage, project and department directories
         Attendance, SyncPanel, Reports, Profile, Settings, Admin, Accounts
       Dialog → ProjectOptions → ProjectAccess → ConfirmAdmin for administrator rule changes
-      Dialog → NewModule, ModuleDetails, StandaloneActions, PlanTask, StageDecision, ReviewRequest and WorkspaceData
+      Dialog → EditorMessages, NewModule, ModuleDetails, StandaloneActions, PlanTask, StageDecision, ReviewRequest and WorkspaceData
       ModuleStudio → same-origin Studio host → Writer or Flow editor
-      PictureEditor or LinkedEditor → same-origin isolated editor frame
+      PictureEditor or LinkedEditor → StudioFrame → Writer or Flow editor
 ```
 
 ## Route inventory
@@ -38,7 +38,7 @@ Hashes have a page, optional ID and tab, then optional subitem and anchor. Space
 | Route | Owner and behavior |
 | --- | --- |
 | #/Projects and #/Projects/{id} | main.jsx directory, favorites, recent items, project options, subprojects, linked panels and overview |
-| #/Projects/{id}/{tab} | Files, Tasks, Thread, Creative, Directory, People and Production. Production includes Progress, Breakdown, Shot list, Episodes, Org chart, Gallery, Player and Calendar |
+| #/Projects/{id}/{tab} | Files, Tasks, Thread, Modules, Directory, People and Production. Modules opens the project location. Production includes Progress, Breakdown, Shot list, Episodes, Org chart, Gallery, Player and Calendar |
 | #/Projects/{id}/Task/{task}/{anchor} | tasks.jsx detail with optional comment, delivery or deadline focus |
 | #/Projects/{id}/File/{file}/{version} and Discussion/{post} | RecordPage and version preview. Picture links can include a marked area |
 | #/My%20tasks and #/My%20tasks/Completed | Active or completed work for the signed-in person. Active and Sheet show eligible drafts |
@@ -47,13 +47,13 @@ Hashes have a page, optional ID and tab, then optional subitem and anchor. Space
 | #/Supervisor and #/Supervisor/{view}/{person} | Studio navigation above Reports. Review, Handoffs, Plan, Workload, Week and Performance. The hash stores the selected queue and optional person. Team week and Performance require another visible summary. The route checks the same permissions as the sidebar |
 | #/Dashboard/{view}/{person} and #/My%20tasks/Review | Legacy hashes are replaced without adding a history entry. Personal Week and Delivery map to My week and My performance. Another person’s views, the old Supervisor tab and manager review queue map to Supervisor |
 | #/Taskboard/{project} | Board lanes, search, mine and phase actions |
-| #/Messages/{channel}, #/Notifications | Project, team or direct conversation and inbox. Team IDs use team:ID. A direct message uses dm:ID:ID in sorted order |
+| #/Messages/{channel}, #/Notifications | Project, team or direct conversation and inbox. conversation-list.mjs orders visible channels. The same React Messages and Thread components render inside the editor inbox dialog. Team IDs use team:ID. A direct message uses dm:ID:ID in sorted order |
 | #/Calendar/{YYYY-MM-DD} | Optional selected date. Day, Week, Month and Year views, project and team filters, shoots and local markers |
 | #/Modules and #/Modules/{location}/{type} | modules.jsx. General, p:{project} or d:{team}. An omitted type or Overview shows all. The module rail becomes a location selector on mobile |
 | #/Module/{id} | module-store.jsx. Recheck the local file and account before mounting Studio. Closing returns to its location. A pasted URL does not grant access |
 | #/Resources/{view} | resource-desk.jsx. All resources, Library, Modules, Personal boards and Compare. resource-rows.mjs merges projected files, links, notes and assets. LibraryView retains folder, type and destination filters. The project picker still supports inline linking |
 | #/Library and #/Asset%20Browser | deskRedirect replaces legacy bookmarks with #/Resources/Library without creating another history entry |
-| #/Moodboard, #/Cutroom, #/Storyboard, #/SceneFlow | Tool indexes. Tool/project/board routes with optional selection enter an editor |
+| #/Moodboard, #/Cutroom, #/Storyboard, #/SceneFlow | Old indexes and #/Projects/{id}/Creative redirect to Modules. File links keep the project, record and selection. The compatibility entries in creative/redirect.js redirect /editor bookmarks to the same files. Invalid file IDs show an unavailable state. |
 | #/Divisions/{id}/{tab} | spaces.jsx plus space-directory, space-people, space-production, space-office and space-shared. Includes Work calendar and Projects. Teams is a legacy alias |
 | #/Reports/{id}, #/Attendance, #/Profile, #/Settings | Request detail, punch review, self-service profile, security and preferences |
 | #/Admin, #/Accounts, #/Preview | Requires the admin projection, finance projection or local preview mode respectively |
@@ -68,11 +68,19 @@ project-access.mjs computes the same draft rules for this dialog and the full Ad
 
 ## Module navigation and editors
 
-ModuleNav replaces the Creative tools group. Its expansion lasts for the tab session. The file layout persists by user. The ten shortcuts follow QBoard’s tools42 order. The picker and filter also expose both full editors. The sidebar filters the current location and shortcut buttons on the main page start a new document. Existing editor indexes remain addressable. Directory entries and the Modules page derive visible files from the same projection and browser catalog.
+ModuleNav, ModulePicker and the filter consume the same moduleKinds array. The ten tools in QBoard order are followed by Cutroom and SceneFlow. The page and dialog reuse the grid and icon component. **+ Add New** is a heading above the grid and has no click or keyboard action. A tile starts creation. A saved file opens the editor. Sidebar choices filter the location. Project options contain one Modules action. Project links and Storyboard actions remain available in file details.
 
-module-model.mjs resolves scope, folder and project choices, maps names to editor modes and filters records. NewModule opens a tab during the click, closes it on failure and offers a direct link if creation succeeds with pop-ups blocked. Project files use boardRoute and the current Portal editors. Project Mood board opens Portal Moodboard. General Mood board selects the internal board of Writer. A department uses an eligible project when available. Its local fallback is identified before creation.
+module-model.mjs resolves scope, folder and project choices, maps names to editor modes and filters records. NewModule opens a tab during the click, closes it on failure and offers a direct link if creation succeeds with pop-ups blocked. Project files use boardRoute and the current Portal editors. Both types of Mood board open the Writer Freeform view. studio/mood-file.mjs maps existing project image versions, annotations and pins into the document in memory. The first real edit saves the writer data on the same board. General uses the local file store. A department uses an eligible project when available. Its local fallback is identified before creation.
 
 useModuleCatalog opens IndexedDB through qboard-store.mjs. The catalog stores permissions and links separately from document revisions. A local editor loads a same-origin frame with localModule and communicates with ModuleStudio using MessageChannel. The parent checks the sending frame, origin and current file grant. A permission change remounts the editor or hides it. Regular project traffic keeps its existing fetch path. The preview simulates collaboration within one trusted browser profile.
+
+### Project conversations in editors
+
+The [v72 review](MODULE-CONNECTIONS.md) covers cross-editor behavior. StudioFrame verifies the sending frame and origin. Its project message includes visible project rows, a separate read-only list of available team posts and visible task summaries for live lists. Private conversation data stays in the Portal parent. The host verifies the sender and project. EditorMessages reuses the existing Messages component, with its own selection and list position. A missing or ambiguous private recipient fails before a composer opens.
+
+`module-threads.mjs` matches Portal and Studio posts by ID, aligned history or a unique author, timestamp and text combination. It leaves ambiguous matches ungrouped. A selected thread label filters a project post. Team delivery is a separate explicit action for the author. Receiving team messages is a personal browser preference. Direct replies, read actions, attachments and reactions use the same controls in the editor inbox as in Messages.
+
+The host queues explicit shares after the document flushes. `studio/delivery.mjs` supplies stable IDs for editor messages and feedback replies and keeps failed shares available for retry in the open tab. Project Mood board discussions default to Board only on open. Project Messages adds a board reference and a validated relative card link. `message-preview.mjs` hides that suffix. Project replies stay outside the saved document. The editor refreshes their display without adding them to undo history.
 
 ## State, clients and validation
 
@@ -81,7 +89,7 @@ useModuleCatalog opens IndexedDB through qboard-store.mjs. The catalog stores pe
 - useViewSetting stores filters, tab selection and other navigation state on a history entry. Task and editor navigation preserves the return path and scroll position. Chat list position and search are independent of the open thread. Existing text drafts use local storage. Unsent media stays in memory.
 - desk-local.jsx connects to qboard-store.mjs. IndexedDB keeps a production workspace for this origin. The preview shares project records between sample accounts. Protected accounts have separate local namespaces. qboard-model.mjs selects visible records from the active Portal projection. Browser storage is suitable for trusted previews only. Use sample personnel and pay data.
 - desk-data.mjs contains pure timing, tree, filtering, score, spreadsheet and payload helpers. cutroom-file.mjs uses the existing Yjs dependency to edit a user-selected copy. desk-types.d.ts documents those projections. No schema package is required.
-- Creative links and production selectors are in creative-links.mjs and production.mjs. StudioFrame and studio/host.js validate message origin and window identity. studio/routes.mjs translates shared selections. The host flushes editor writes before navigation. Cutroom, Storyboard and SceneFlow use Studio. Portal Moodboard retains the separate creative editor.
+- Creative links and production selectors are in creative-links.mjs and production.mjs. StudioFrame and studio/host.js validate message origin and window identity. studio/routes.mjs translates shared selections. The host flushes editor writes before navigation. Cutroom, Mood board, Storyboard and SceneFlow all use Studio.
 
 ## QBoard state and interaction
 

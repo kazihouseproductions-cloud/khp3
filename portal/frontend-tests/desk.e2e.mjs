@@ -811,7 +811,13 @@ try {
       "Studio inventory",
       "Picture breakdown",
       "Organizer",
+      "Cutroom",
+      "SceneFlow",
     ];
+    await page
+      .getByRole("heading", { name: "+ Add New", exact: true })
+      .waitFor();
+    assert.equal(await button("Add New").count(), 0);
     const tools = page.locator(".moduleTools");
     await tools.waitFor();
     assert.deepEqual(await tools.locator("button").allTextContents(), kinds);
@@ -827,7 +833,10 @@ try {
     await field("Search modules").fill("old filter");
     await tools.getByText("Word", { exact: true }).click();
     await dialog.locator(".typePicker").waitFor();
-    assert.equal(await dialog.locator(".typePicker button").count(), 12);
+    assert.deepEqual(
+      await dialog.locator(".typePicker button").allTextContents(),
+      kinds,
+    );
     const moduleName = dialog.getByLabel("Name", { exact: true });
     assert.equal(await moduleName.inputValue(), "Untitled Word");
     await moduleName.fill("QA creative notes");
@@ -1079,6 +1088,207 @@ try {
     );
     console.log(
       "Combined Resources, legacy links, project action list, access search, team and individual changes, membership and read-only access passed",
+    );
+  }
+  await page.setViewportSize({ width: 1320, height: 820 });
+  {
+    // A saved link opens the single Freeform editor and never changes the
+    // stored document just by viewing it.
+    await visit("Projects/head/Creative");
+    await page.locator(".moduleTools").waitFor();
+    assert.match(decodeURIComponent(page.url()), /#\/Modules\/p:head$/);
+    await visit("Moodboard/head");
+    await page.locator(".moduleTools").waitFor();
+    assert.match(
+      decodeURIComponent(page.url()),
+      /#\/Modules\/p:head\/Mood board$/,
+    );
+    const boardUrl = base + "/canvas?as=th&board=b1";
+    const savedBoard = async () => (await page.request.get(boardUrl)).json();
+    const before = (await savedBoard()).doc?.revision;
+    const scriptBefore = (await state()).boards.find(
+      (b) => b.id === "head-script",
+    );
+    await page.goto(base + "/editor?as=th&board=b1&image=ref-sheet");
+    await page.waitForURL("**#/Moodboard/head/b1/ref-sheet");
+    const studio = page.frameLocator(".khEditor");
+    const writer = studio.frameLocator("#qbCanvas iframe");
+    const card = writer.locator('[data-board-entry="ref-sheet"]');
+    const discussion = writer.locator(".board-card-discussion");
+    const openCard = async () => {
+      await card.hover();
+      await card.locator('[title="Discussion"]').click();
+      await discussion.waitFor();
+    };
+    await card.waitFor();
+    assert.equal(
+      await writer.locator('[data-board-entry="ref-photo"]').count(),
+      1,
+    );
+    await openCard();
+    assert.equal((await savedBoard()).doc?.revision, before);
+    const audience = discussion.getByRole("combobox", {
+      name: "Post to",
+      exact: true,
+    });
+    assert.equal(await audience.inputValue(), "board");
+    const comment = async (value) => {
+      await discussion.locator("textarea").last().fill(value);
+      await discussion
+        .getByRole("button", { name: "Post message", exact: true })
+        .click();
+    };
+    await discussion.getByLabel("Receive from team").selectOption("Animation");
+    await comment("QA local card note");
+    await audience.selectOption("project");
+    let interrupted = false;
+    const dropReply = async (route) => {
+      const req = route.request();
+      if (
+        !interrupted &&
+        req.method() === "POST" &&
+        req.postData()?.includes('"op":"post"')
+      ) {
+        interrupted = true;
+        await route.fetch();
+        await route.abort();
+      } else await route.continue();
+    };
+    await page.route("**/api?as=th", dropReply);
+    await comment("QA shared card note");
+    await studio.getByRole("button", { name: /Retry sharing/ }).click();
+    await studio.locator("#retryShares").waitFor({ state: "hidden" });
+    await page.unroute("**/api?as=th", dropReply);
+    const snap = await state();
+    const roots = snap.posts.filter((p) =>
+      p.text.startsWith("QA shared card note"),
+    );
+    assert.equal(roots.length, 1);
+    const root = roots[0];
+    assert.match(root.text, /#\/Moodboard\/head\/b1\/ref-sheet\?discussion=/);
+    assert(!snap.posts.some((p) => p.text.includes("QA local card note")));
+    const reviewer = await context.newPage();
+    await reviewer.goto(base + "/?as=nt#/Messages/head");
+    const sharedRow = reviewer.locator('[data-message="' + root.id + '"]');
+    await sharedRow
+      .getByRole("button", { name: "Reply", exact: true })
+      .first()
+      .click();
+    await reviewer
+      .locator(".discussion textarea")
+      .last()
+      .fill("QA response from Nadia");
+    await reviewer.getByRole("button", { name: "Send", exact: true }).click();
+    await reviewer
+      .getByText("QA response from Nadia", { exact: true })
+      .first()
+      .waitFor();
+    await reviewer.close();
+    await page.reload();
+    await openCard();
+    await discussion
+      .getByText("QA response from Nadia", { exact: false })
+      .first()
+      .waitFor();
+    assert.equal(
+      await discussion.getByText("QA local card note", { exact: true }).count(),
+      1,
+    );
+    assert.equal(await audience.inputValue(), "board");
+    await audience.selectOption("project");
+    await discussion
+      .getByRole("button", { name: "Reply", exact: true })
+      .last()
+      .click();
+    await discussion
+      .locator("textarea")
+      .first()
+      .fill("QA reply from the board");
+    const sent = page.waitForResponse(
+      (r) =>
+        r.url().includes("/studio-api/message") &&
+        r.request().method() === "POST",
+    );
+    await discussion
+      .getByRole("button", { name: "Send reply", exact: true })
+      .click();
+    await sent;
+    const after = await state();
+    assert.deepEqual(
+      after.posts.filter((p) => p.parent === root.id).map((p) => p.text),
+      ["QA response from Nadia", "QA reply from the board"],
+    );
+    assert.deepEqual(
+      after.boards.find((b) => b.id === "head-script"),
+      scriptBefore,
+    );
+    assert((await savedBoard()).doc.writer.update);
+    await studio.getByText("Messages", { exact: true }).first().click();
+    await studio.locator("#qPerson").selectOption("Nadia Tariq");
+    await dialog.getByText("Direct message", { exact: true }).first().waitFor();
+    await dialog.locator(".discussion textarea").fill("QA private from editor");
+    await dialog.getByRole("button", { name: "Send", exact: true }).click();
+    await dialog.getByText("QA private from editor", { exact: true }).waitFor();
+    assert.equal(
+      (await state()).posts.find((p) => p.text === "QA private from editor")
+        .project,
+      "dm:nt:th",
+    );
+    await close();
+    await studio.getByText("All conversations", { exact: true }).click();
+    await dialog.locator(".channel").first().waitFor();
+    await close();
+    await page.goto(base + "/editor?as=th&board=b2&at=0");
+    await page.waitForURL("**#/SceneFlow/head/b2/0");
+    await page.locator('.khEditor[src*="module=flow"]').waitFor();
+    console.log(
+      "Saved board, retry, two-account card replies, editor inbox and old editor links passed",
+    );
+  }
+  {
+    await visit("Messages/head");
+    const message = "QA for the team channel";
+    await page.locator(".discussion textarea").last().fill(message);
+    await click("Send");
+    const own = page.locator(".post").filter({ hasText: message }).last();
+    await own.getByRole("button", { name: "More", exact: true }).click();
+    await own.getByText("Send to teams", { exact: true }).click();
+    await own.getByLabel("# Animation").check();
+    await own.getByLabel("# Production").check();
+    await own.getByText("Send copies", { exact: true }).click();
+    await own.getByText(/Production.*Sent/).waitFor();
+    await own.getByText(/Animation.*Sent/).waitFor();
+    assert.deepEqual(
+      (await state()).posts
+        .filter((m) => m.text === message)
+        .map((m) => m.project)
+        .sort(),
+      ["head", "team:Animation", "team:Production"],
+    );
+    const sort = page.locator(".conversationSort select");
+    assert.equal(await sort.inputValue(), "Group by type");
+    const list = page.locator(".channelList");
+    const selected = await list.locator('[aria-current="page"]').innerText();
+    await sort.selectOption("Newer messages");
+    assert.equal(await list.locator(".group > small").count(), 0);
+    assert.equal(
+      await list.locator('[aria-current="page"]').innerText(),
+      selected,
+    );
+    const rows = list.locator("button.channel");
+    await rows.first().locator("svg.lucide-users").waitFor();
+    await rows.nth(1).locator("svg.lucide-users").waitFor();
+    await rows.nth(2).locator("svg.lucide-folder").waitFor();
+    await list.locator(".channel .avatar").first().waitFor();
+    await field("Find a conversation").fill("Animation");
+    assert.equal(await rows.count(), 1);
+    await page.reload();
+    await sort.waitFor();
+    assert.equal(await sort.inputValue(), "Newer messages");
+    await sort.selectOption("Group by type");
+    await list.getByText("Team channels", { exact: true }).waitFor();
+    console.log(
+      "Opt-in team copies and chronological conversation sorting passed",
     );
   }
   for (const width of [375, 768, 1320]) {

@@ -36,6 +36,7 @@ import {
   immediate,
   isDone,
 } from "./space-shared";
+import { moduleLabel, savedTool } from "./module-model.mjs";
 import { DirectoryPane, boardRoute } from "./space-directory";
 import { PeoplePane, ChartPane } from "./space-people";
 import {
@@ -146,7 +147,7 @@ export function Slot({ ctx, kind, TaskList, Thread, Calendar }) {
   );
   return (
     <div className="panel box spStack">
-      <h2>{kind === "storyboard" ? "Storyboard" : type}</h2>
+      <h2>{kind === "storyboard" ? "Storyboard" : moduleLabel(type)}</h2>
       {boards.map((b) => (
         <div className="spLine locationRow" key={b.id}>
           <Layers size={16} />
@@ -155,7 +156,7 @@ export function Slot({ ctx, kind, TaskList, Thread, Calendar }) {
               className="recordLink"
               onClick={() =>
                 go(
-                  ...boardRoute(b, kind === "storyboard" ? "Storyboard" : null),
+                  ...boardRoute(b, kind === "storyboard" ? "Storyboard" : savedTool(d, b)),
                 )
               }
             >

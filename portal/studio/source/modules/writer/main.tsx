@@ -1,4 +1,5 @@
 import './app/globals.css'
+import {boardImageOwner,placeCard,projectPlacements} from './app/projectBoard'
 import {createProductionLocation} from './app/propLocations'
 import {createRoot} from 'react-dom/client'
 import Studio from './app/Studio'
@@ -23,6 +24,17 @@ window.boardOpen=(d)=>{
  for(const name of q.departments)if(!/^locations?$/i.test(name.trim())&&!['Cast','Props','Locations','Overall','Scenes'].includes(name)&&!categories.has(name.toUpperCase()))categories.set(name.toUpperCase(),name)
  q.merge46=(k,v)=>{if(v.created49)createProductionLocation(d,v.created49);const map=d.getMap('plans42');map.set(k,{...map.get(k),...v})}
  q.scenePictures=id=>sceneArt(d,id)
+ q.insertBoardCard=async(file,source)=>{
+  if(q.view||!q.portalMood)throw Error('Edit access required.')
+  const n=projectPlacements(d).size
+  const point={x:64+(n%3)*305,y:64+Math.floor(n/3)*245}
+  d.transact(()=>{
+   const link=file?{key:boardImageOwner,imageId:storeImage(d,boardImageOwner,file.url,file.name,'Concept')}:undefined
+   const id=placeCard(d,point,link,source?.title||'',260)
+   if(source?.target)projectPlacements(d).get(id)?.set('portalSource',source.target)
+  })
+  await q.flush()
+ }
  q.insertSceneArt=async(f,scene)=>{
    if(q.view||!getRows(d).some(r=>r.type==='Scene Heading'&&r.id===scene))throw Error("Select a scene first.")
    const key=sceneKey(scene)
@@ -85,6 +97,7 @@ window.boardOpen=(d)=>{
 
  let dirty=false
  const publish=()=>{
+ if(q.view)return
  clearTimeout(timer)
  dirty=false
  const rows=getRows(d),items=new Map()
@@ -113,18 +126,20 @@ window.boardOpen=(d)=>{
   if(imageId&&key&&!media.has(imageId))gallery(key)
   const image=media.get(imageId)||d.getMap('referenceGallery').get(imageId)?.get('src')
   const board=folder.startsWith('desk/')?folder.slice(5):folder.includes('Departments')?'Departments':folder.startsWith('board-overview:')?'Scenes':'main'
-  boardPreviews.push({board,folder,id,key,image:typeof image==='string'&&image.startsWith('/media/')?image:undefined,label:String(entry.get('text')||entry.get('fallback')||entry.get('kind')).slice(0,120),x:entry.get('x'),y:entry.get('y')})
+  boardPreviews.push({board,folder,id,key,...(entry.get('portalSource')?{portalSource:entry.get('portalSource')}:{}),image:typeof image==='string'&&image.startsWith('/media/')?image:undefined,label:String(entry.get('text')||entry.get('fallback')||entry.get('kind')).slice(0,120),x:entry.get('x'),y:entry.get('y')})
  }
  const scriptTags=[...visualInventory(d).byBlock].flatMap(([blockId,hits])=>hits.map(({key,start,end})=>({blockId,key,start,end})))
  q.save({global46:d.getMap("plans42").get("global46"),connected:true,inventory:true,rows,boardPreviews,boardTabs:Object.fromEntries(d.getMap('boardTabs')),scriptTags,items:[...items.values()],update:b64(Y.encodeStateAsUpdate(d))}).catch(()=>{/* Qboard keeps the export warning visible. */})
  }
- const update=()=>{dirty=true;clearTimeout(timer);timer=setTimeout(publish,500)}
+ const update=()=>{if(q.view)return;dirty=true;clearTimeout(timer);timer=setTimeout(publish,500)}
  q.flush=async()=>{if(dirty)publish();await q.waitForDocument()}
  const warn=(e)=>{if(dirty){e.preventDefault();e.returnValue=''}}
  window.addEventListener("beforeunload",warn)
  d.on('update',update)
  q.collect=publish
- q.inventory=data?.items||[];q.refresh();if(!data||d!==doc||!data.items||!data.inventory||!data.connected||categories.size!==initialSize)update()
+ q.inventory=data?.items||[];q.refresh()
+ // Import a project board in memory. Persist it only on a real edit.
+ if(!q.portalMood&&(!data||d!==doc||!data.items||!data.inventory||!data.connected||categories.size!==initialSize))update()
  return ()=>{window.removeEventListener('beforeunload',warn);clearTimeout(timer);d.off('update',update)}
 }
 createRoot(document.getElementById('editor')).render(<Studio/>)

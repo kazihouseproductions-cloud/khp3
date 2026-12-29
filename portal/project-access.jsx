@@ -1,13 +1,11 @@
 // @ts-check
 import { useMemo, useState } from "react";
 import {
-  BookOpen,
-  Clapperboard,
+  Layers,
   Columns3,
   FolderOpen,
   FolderPlus,
   LockKeyhole,
-  Palette,
   Plus,
   Search,
   Settings,
@@ -28,7 +26,6 @@ import {
   plural,
   manager,
 } from "./shared";
-import { tools } from "./creative-links.mjs";
 import { ProjectLocation } from "./project-navigation";
 import { accessModes } from "./organization.mjs";
 import { useChanges } from "./admin";
@@ -49,9 +46,7 @@ const actionIcons = {
   "New subproject": FolderPlus,
   "Manage phases": SlidersHorizontal,
   "Project expenses": Wallet,
-  Moodboard: Palette,
-  Cutroom: BookOpen,
-  SceneFlow: Clapperboard,
+  Modules: Layers,
 };
 export function ProjectOptions() {
   const { modal, open, go, d, send, busy } = use();
@@ -66,12 +61,12 @@ export function ProjectOptions() {
     "Upload",
     ...(manager ? ["Project settings", "New subproject", "Manage phases"] : []),
     "Project expenses",
-    ...tools,
+    "Modules",
   ];
   function run(action) {
     if (action === "Open project") return go("Projects", project);
     if (action === "Open board") return go("Taskboard", project);
-    if (tools.includes(action)) return go(action, project);
+    if (action === "Modules") return go(action, "p:" + project);
     open(action, { project, space: "p:" + project });
   }
   return (

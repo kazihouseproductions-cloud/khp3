@@ -520,7 +520,7 @@ export function SheetPane({ ctx, shots = false, compact = false }) {
         area: x.id,
       });
     const b = pick(d.boards, x.board);
-    if (!b) return go("Projects", x.project, "Creative");
+    if (!b) return go("Modules", "p:" + x.project);
     go(...itemRoute(b, x));
   }
   const swap = (i, j) => {
@@ -726,8 +726,8 @@ export function SheetPane({ ctx, shots = false, compact = false }) {
             ? "No matching items."
             : "Scenes, shots and script inventory appear here as you build them."}
           {!ctx.division && (
-            <Btn onClick={() => go("Projects", ctx.target.id, "Creative")}>
-              Open creative
+            <Btn onClick={() => go("Modules", "p:" + ctx.target.id)}>
+              Open Modules
             </Btn>
           )}
         </Empty>

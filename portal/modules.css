@@ -93,7 +93,15 @@
 }
 .modulePath {
   min-height: 36px;
-  margin-bottom: 18px;
+  margin-bottom: 5px;
+}
+.app .moduleContents .moduleAdd {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.4;
+  letter-spacing: normal;
 }
 .app .modulePath h2 {
   font-size: 21px;
@@ -102,10 +110,12 @@
 }
 .moduleTools {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px 10px;
   margin-bottom: 28px;
 }
+.moduleTools svg,
+.typePicker svg { flex-shrink: 0; }
 .moduleTools button,
 .typePicker button {
   display: flex;
@@ -336,14 +346,14 @@
 }
 @media (max-width: 700px) {
   .typePicker {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
   .typePicker button {
-    padding: 9px 4px;
-    flex-direction: column;
-    text-align: center;
-    gap: 5px;
+    padding: 7px 8px;
+    min-height: 44px;
+    text-align: left;
+    gap: 6px;
     font-size: 12.5px;
   }
 }

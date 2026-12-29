@@ -1,132 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { Columns3, Play, Search, ArrowUpRight } from "lucide-react";
-import {
-  use,
-  Heading,
-  Btn,
-  id,
-  Empty,
-  plural,
-  pick,
-  pathOf,
-  endpoint,
-} from "../shared";
+import { use, Btn, id, pick, endpoint } from "../shared";
 import { visibleStoryboard } from "../production.mjs";
 export { visibleStoryboard };
 import { studioParams, studioRoute } from "./routes.mjs";
-import { projectPosts } from "../module-threads.mjs";
+import { moodParams } from "./mood-file.mjs";
+import { day } from "../seed.mjs";
+import { projectPosts, visibleJobs, teamInbox } from "../module-threads.mjs";
 import "./pages.css";
 
-export function StoryIndex() {
-  const { d, go } = use();
-  const [filter, set] = useState("");
-  const rows = d.projects
-    .filter((p) => p.moduleRights.story !== "Off")
-    .map((p) => {
-      const flow = d.boards.find(
-        (b) => b.type === "SceneFlow" && b.project === p.id,
-      );
-      const script = d.boards.find(
-        (b) => b.type === "Cutroom" && b.project === p.id,
-      );
-      const n = visibleStoryboard(d, p.id).length;
-      return { p, flow, script, n };
-    })
-    .filter(({ p }) => p.path.toLowerCase().includes(filter.toLowerCase()))
-    .sort(
-      (a, b) =>
-        Number(b.n > 0) - Number(a.n > 0) ||
-        Number(!!(b.flow || b.script)) - Number(!!(a.flow || a.script)),
-    );
-  return (
-    <>
-      <Heading>Storyboard</Heading>
-      <div className="storyToolbar">
-        <h2>
-          Projects <em>{rows.length}</em>
-        </h2>
-        <label>
-          <Search size={16} />
-          <input
-            type="search"
-            aria-label="Find a project"
-            placeholder="Find a project"
-            value={filter}
-            onChange={(e) => set(e.target.value)}
-          />
-        </label>
-      </div>
-      <div className="panel storyProjects">
-        {rows.map(({ p, n, flow, script }) => (
-          <div key={p.id} className="storyProject">
-            <button onClick={() => go(...storyPage(d, p.id))}>
-              <Columns3 size={18} />
-              <span>
-                <strong>{p.name}</strong>
-                <small>
-                  {p.parent ? pathOf(d, p.parent) + " · " : ""}
-                  {n ? plural(n, "panel") : "No panels yet"}
-                </small>
-              </span>
-            </button>
-            <div className="row wrap">
-              {script && (
-                <Btn
-                  className="ghost"
-                  onClick={() => go("Cutroom", p.id, script.id)}
-                >
-                  Cutroom
-                </Btn>
-              )}
-              {flow && (
-                <Btn
-                  className="ghost"
-                  onClick={() => go("SceneFlow", p.id, flow.id)}
-                >
-                  SceneFlow
-                </Btn>
-              )}
-              {n > 0 && (
-                <Btn
-                  icon={Play}
-                  className="ghost"
-                  onClick={() => go(...storyPage(d, p.id, "animatic"))}
-                >
-                  Animatic
-                </Btn>
-              )}
-              <Btn
-                className="green ghost"
-                onClick={() => go(...storyPage(d, p.id))}
-              >
-                {n ? "Open" : "Start"} storyboard <ArrowUpRight size={14} />
-              </Btn>
-            </div>
-          </div>
-        ))}
-        {!rows.length && (
-          <Empty>
-            {filter ? (
-              "No matching projects."
-            ) : d.projects.length ? (
-              "No projects with Storyboard access."
-            ) : (
-              <div className="firstProject">
-                <h2>Storyboards live inside projects</h2>
-                <p>
-                  {d.admin
-                    ? "Create a project first, then begin your storyboard."
-                    : "Ask your supervisor for access to a project."}
-                </p>
-                <Btn onClick={() => go("Projects")}>Go to Projects</Btn>
-              </div>
-            )}
-          </Empty>
-        )}
-      </div>
-    </>
-  );
-}
 export function storyPage(
   d,
   project,
@@ -149,29 +30,38 @@ export function storyPage(
   });
 }
 export function StudioFrame({ frame, board, point }) {
-  const { page, sub, anchor, go, update, say, p, tab, d } = use();
+  const { page, sub, anchor, go, update, say, p, tab, d, open } = use();
   function sendThreads() {
-    frame.current?.contentWindow?.postMessage({
-      type: "khp:threads", project: p.id, posts: projectPosts(d, p.id),
-    }, location.origin);
+    frame.current?.contentWindow?.postMessage(
+      {
+        type: "khp:threads",
+        project: p.id,
+        posts: projectPosts(d, p.id),
+        jobs: visibleJobs(d, day()),
+        teams: teamInbox(d),
+      },
+      location.origin,
+    );
   }
-  useEffect(sendThreads, [d.posts, p.id]);
+  useEffect(sendThreads, [d.posts, d.tasks, d.teams, p.id]);
   const [src] = useState(
     () =>
       "/studio?" +
-      studioParams({
-        page,
-        board,
-        sub,
-        anchor,
-        as: id,
-        clip:
-          point?.clip ||
-          board.shots?.find(
-            (s) => sub && s.start <= +sub && +sub < s.start + s.length,
-          )?.clip,
-        at: point?.at,
-      }),
+      (board.type === "Moodboard"
+        ? moodParams(board, id, sub)
+        : studioParams({
+            page,
+            board,
+            sub,
+            anchor,
+            as: id,
+            clip:
+              point?.clip ||
+              board.shots?.find(
+                (s) => sub && s.start <= +sub && +sub < s.start + s.length,
+              )?.clip,
+            at: point?.at,
+          })),
   );
   useEffect(() => {
     const receive = async (e) => {
@@ -180,7 +70,20 @@ export function StudioFrame({ frame, board, point }) {
         e.origin !== location.origin
       )
         return;
-      if (!["khp:navigate", "khp:task", "khp:card"].includes(e.data?.type)) return;
+      if (e.data?.type === "khp:inbox") {
+        let conversation = p.id;
+        if (e.data.person) {
+          const matches = d.contacts.filter(
+            (k) => k !== id && d.people[k]?.name === e.data.person,
+          );
+          if (matches.length !== 1)
+            return say("This private conversation is unavailable.");
+          conversation = "dm:" + [id, matches[0]].sort().join(":");
+        }
+        return open("Messages", { project: p.id, conversation });
+      }
+      if (!["khp:navigate", "khp:task", "khp:card"].includes(e.data?.type))
+        return;
       try {
         const res = await fetch(endpoint);
         if (!res.ok) throw Error();
@@ -189,18 +92,23 @@ export function StudioFrame({ frame, board, point }) {
         update(next);
         if (e.data.type === "khp:card") {
           const { board, card } = e.data;
-          if (/^[\w-]+$/.test(card) && next.boards.some(b =>
-            b.project === p.id && b.type === "Moodboard" && b.id === board))
+          if (
+            /^[\w-]+$/.test(card) &&
+            next.boards.some(
+              (b) =>
+                b.project === p.id && b.type === "Moodboard" && b.id === board,
+            )
+          )
             return go("Moodboard", p.id, board, card);
           return say("This board is unavailable.");
         }
         if (e.data.type === "khp:task") {
           const task = next.tasks.find(
             (t) =>
-              t.project === p.id &&
-              (t.id === e.data.id || t.studioId === e.data.id),
+              t.id === e.data.id ||
+              (t.project === p.id && t.studioId === e.data.id),
           );
-          if (task) return go("Projects", p.id, "Task", task.id);
+          if (task) return go("Projects", task.project, "Task", task.id);
           return say("Task unavailable.");
         }
         const args = studioRoute(e.data.params);
@@ -212,6 +120,11 @@ export function StudioFrame({ frame, board, point }) {
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
   }, [frame, go, update, p, id]);
+  if (
+    board.type === "Moodboard" &&
+    !["Edit", "View"].includes(p.moduleRights.writer)
+  )
+    return <p role="alert">You don’t have access to this Mood board.</p>;
   if (
     page === "Cutroom" &&
     sub &&
@@ -227,7 +140,7 @@ export function StudioFrame({ frame, board, point }) {
   return (
     <iframe
       className="khEditor"
-      title={page + " · " + board.name}
+      title={(page === "Moodboard" ? "Mood board" : page) + " · " + board.name}
       ref={frame}
       onLoad={sendThreads}
       src={src}

@@ -1,40 +1,84 @@
-import { connectThreads, prepareMessage, canShareDiscussion, feedbackDue } from "../module-threads.mjs";
+import {
+  deliveryId,
+  feedbackReplies,
+  replyDestination,
+  discussionQueue,
+} from "./delivery.mjs";
+import { readMood, moodAction as projectMoodAction } from "./mood-file.mjs";
+import {
+  cardPost,
+  projectPosts,
+  connectThreads,
+  prepareMessage,
+  canShareDiscussion,
+  feedbackDue,
+} from "../module-threads.mjs";
 // This code runs inside the editor host, in the same scope as the v72 docks.
 // Do not expose the source site's account switcher or replace the Portal shell.
 const portalProjectId = qParams.get("project"),
   actorId = qParams.get("as");
+const portalMood =
+  !qParams.has("localModule") &&
+  qParams.get("module") === "writer" &&
+  qParams.get("portalMood");
 const selectedDesk = {
-  script: qParams.get("script") || "",
+  script: portalMood ? "" : qParams.get("script") || "",
   flow: qParams.get("flow") || "",
 };
-let portalPosts = [];
+let portalPosts = [],
+  portalJobs = [],
+  portalTeams = [];
 function syncPortalThreads() {
   if (!qParams.has("localModule") && db?.messages)
     connectThreads(db, portalPosts);
 }
 window.addEventListener("message", (event) => {
-  if (event.origin !== location.origin || event.source !== window.parent ||
-      qParams.has("localModule") || event.data?.type !== "khp:threads" ||
-      event.data.project !== portalProjectId || !Array.isArray(event.data.posts)) return;
+  if (
+    event.origin !== location.origin ||
+    event.source !== window.parent ||
+    qParams.has("localModule") ||
+    event.data?.type !== "khp:threads" ||
+    event.data.project !== portalProjectId ||
+    !Array.isArray(event.data.posts)
+  )
+    return;
   portalPosts = event.data.posts;
+  portalJobs = event.data.jobs || [];
+  portalTeams = event.data.teams || [];
+  if (qReady) window.dispatchEvent(new Event("assign46"));
   syncPortalThreads();
-  if (qReady && $('#replyBox'))
-    updateLog($('#replyLog'), chatHistory(threadItems(activeThread),false,false));
-  if (qReady && (qPanel === "Messages" || qPanel === "Task chat") &&
-      !document.querySelector("#qbSide :focus")) qSide();
+  if (qReady && $("#replyBox"))
+    updateLog(
+      $("#replyLog"),
+      chatHistory(threadItems(activeThread), false, false),
+    );
+  if (
+    qReady &&
+    (qPanel === "Messages" || qPanel === "Task chat") &&
+    !document.querySelector("#qbSide :focus")
+  )
+    qSide();
 });
 function portalMessageReference(ref) {
   if (!ref || qParams.has("localModule")) return ref;
-  return { ...ref, portalBoard: ref.portalBoard ||
-    selectedDesk[ref.kind === "writer" ? "script" : "flow"] };
+  return {
+    ...ref,
+    portalBoard:
+      ref.portalBoard ||
+      (ref.kind === "writer"
+        ? portalMood || selectedDesk.script
+        : selectedDesk.flow),
+  };
 }
 async function openPortalCard(id) {
-  const source = db.messages.find(m => m.id === id && !m.direct)?.portalCard;
+  const source = db.messages.find((m) => m.id === id && !m.direct)?.portalCard;
   if (!source || qParams.has("localModule")) return;
   try {
     await settlePortal();
     tellPortal({ type: "khp:card", board: source.board, card: source.card });
-  } catch (error) { note(error.message); }
+  } catch (error) {
+    note(error.message);
+  }
 }
 // Project requests retain the existing same-origin transport. Standalone
 // modules exchange their document with the authenticated parent tab instead.
@@ -89,18 +133,130 @@ async function portalRequest(path, init = {}) {
     headers: { ...init.headers, "x-portal-studio": "1" },
   });
   if (r.ok && url.pathname === "/api/state" && !init.method) {
-    const info = (await r.clone().json()).data?.portal;
+    const state = await r.clone().json();
+    const info = state.data?.portal;
     if (info) {
       actor = info.actor;
       boss = info.boss;
       supervisor = boss;
       if (!selectedDesk.flow) selectedDesk.flow = info.flow || "";
+      if (portalMood) {
+        const file = info.boards.find(
+          (b) => b.type === "Moodboard" && b.id === portalMood,
+        );
+        if (!file) throw Error("This board is unavailable.");
+        state.data.suite["p/" + portalProjectId].names42.writer = file.name;
+        return Response.json(state);
+      }
       if (!selectedDesk.script) selectedDesk.script = info.script || "";
     }
   }
   return r;
 }
+async function portalJSON(url, init) {
+  const response = await fetch(url, init);
+  const result = await response.json();
+  if (!response.ok)
+    throw Object.assign(Error(result.error || "Project unavailable."), {
+      status: response.status,
+    });
+  return result;
+}
+const portalEndpoint = "/api?as=" + encodeURIComponent(actorId);
+async function postPortal(snapshot, action, request = crypto.randomUUID()) {
+  return portalJSON(portalEndpoint, {
+    method: "POST",
+    headers: {
+      "X-Portal-Action": encodeURIComponent(
+        JSON.stringify({ rev: snapshot.contentRev, request }),
+      ),
+    },
+    body: JSON.stringify(action),
+  });
+}
+async function shareProjectCard(card, thread, text, photos) {
+  const snapshot = await portalJSON(portalEndpoint, { cache: "no-store" });
+  const board = snapshot.boards.find(
+    (b) =>
+      b.project === portalProjectId &&
+      b.type === "Moodboard" &&
+      b.id === portalMood,
+  );
+  if (!board) throw Error("Board unavailable.");
+  const action = card
+    ? cardPost(
+        board,
+        card,
+        text || "Shared a reference",
+        undefined,
+        thread.includes(":") ? thread : undefined,
+      )
+    : {
+        op: "post",
+        project: board.project,
+        text,
+        links: [{ kind: "Moodboard", id: board.id }],
+      };
+  const image = board.images?.find((i) => i.image === card);
+  if (image) Object.assign(action.links[0], image);
+  const state = photos.length
+    ? await (await portalRequest("/api/state")).json()
+    : null;
+  for (const photo of photos) {
+    const file = state.data.resources42[qScope].find(
+      (r) => r.url === photo.url,
+    );
+    if (!file) throw Error("Attachment unavailable.");
+    const [id, version] = file.id.split(":");
+    action.links.push({ kind: "File", id, version: Number(version) });
+  }
+  const next = await postPortal(
+    snapshot,
+    action,
+    "board-discussion/" + board.id + "/" + thread,
+  );
+  portalPosts = projectPosts(next, portalProjectId);
+  const fresh = await (await portalRequest("/api/state")).json();
+  db = fresh.data;
+  rev = fresh.revision;
+  syncPortalThreads();
+  refreshLive();
+}
 async function portalModule(scope, kind, body, compact) {
+  if (portalMood && kind === "writer" && scope === "p/" + portalProjectId) {
+    const record = await portalJSON(
+      "/canvas?" + new URLSearchParams({ board: portalMood, as: actorId }),
+      { cache: "no-store" },
+    );
+    const { board, doc } = record;
+    if (
+      board.id !== portalMood ||
+      board.type !== "Moodboard" ||
+      board.project !== portalProjectId
+    )
+      throw Error("This Mood board is unavailable.");
+    let resources = db.resources42[scope] || [];
+    if (!body)
+      return {
+        revision: doc?.revision || 0,
+        id: board.id,
+        data: readMood(record, resources, deskProject()?.divisions || []),
+      };
+    const snapshot = await portalJSON(portalEndpoint, { cache: "no-store" });
+    const p = snapshot.projects.find((p) => p.id === portalProjectId);
+    if (p?.moduleRights.writer !== "Edit") throw Error("Edit access required.");
+    if (
+      body.data?.boardPreviews?.some(
+        (c) => c.image && !resources.some((f) => f.url === c.image),
+      )
+    ) {
+      const info = await (await portalRequest("/api/state")).json();
+      db.resources42[scope] = resources = info.data.resources42[scope];
+    }
+    const action = projectMoodAction(record, body, resources);
+    await postPortal(snapshot, action);
+    return { revision: action.doc.revision, id: board.id };
+  }
   const r = await studioFetch(
     portalApi("module", { scope, kind }),
     body
@@ -128,7 +284,21 @@ async function portalModule(scope, kind, body, compact) {
   return result;
 }
 const portalTarget = () =>
-  selectedDesk[qRoute === "writer" ? "script" : "flow"];
+  qRoute === "writer" ? portalMood || selectedDesk.script : selectedDesk.flow;
+function portalBoardLink(ref) {
+  const params = new URLSearchParams();
+  for (const key of ["board", "folder", "boardMode"])
+    if (ref[key]) params.set(key, ref[key]);
+  return (
+    "/#/Moodboard/" +
+    encodeURIComponent(portalProjectId) +
+    "/" +
+    encodeURIComponent(portalMood) +
+    "/" +
+    encodeURIComponent(ref.card || "") +
+    (params.size ? "?" + params : "")
+  );
+}
 function portalUrl(scope, kind, source = "") {
   return (
     "/open-studio?" +
@@ -143,7 +313,29 @@ function portalUrl(scope, kind, source = "") {
 function tellPortal(payload) {
   window.parent.postMessage(payload, location.origin);
 }
+const portalShares = discussionQueue((count) => {
+  const retry = document.getElementById("retryShares");
+  if (retry) {
+    retry.style.display = count ? "inline-flex" : "none";
+    retry.textContent = "Retry sharing (" + count + ")";
+    retry.title = "These comments have not reached Messages.";
+  }
+  if (count)
+    note("Could not share with Messages. Retry sharing from the toolbar.");
+});
+window.addEventListener("beforeunload", (event) => {
+  if (portalShares.pending()) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+});
 async function settlePortal() {
+  await portalShares.settle();
+  if (
+    portalShares.pending() &&
+    !confirm("Some comments have not reached Messages. Leave without retrying?")
+  )
+    throw Error("Retry sharing before leaving.");
   const q = window.qStudio;
   if (!q) return;
   if ((await q.flushStory?.()) === false)
@@ -212,6 +404,63 @@ function currentPortalOrigin() {
 function portalControls(q) {
   const docKey = (kind, id) => [actorId, q.scope, kind, id || "new"].join("/");
   q.documentKey = docKey(qRoute, portalTarget());
+  if (!qParams.has("localModule")) {
+    const retry = document.createElement("button");
+    retry.id = "retryShares";
+    retry.className = "tab";
+    retry.style.display = "none";
+    retry.onclick = async () => {
+      retry.disabled = true;
+      try {
+        await portalShares.retry();
+      } finally {
+        retry.disabled = false;
+      }
+    };
+    document.querySelector("#qbSave").after(retry);
+    q.teamInbox = () => portalTeams;
+    const localJobs = q.boardJobs,
+      job = q.job,
+      show = q.showJob;
+    q.boardJobs = (dept, studio = false) =>
+      portalJobs.length
+        ? portalJobs.filter((j) =>
+            dept ? j.departments.includes(dept) : studio || j.mine,
+          )
+        : localJobs(dept, studio);
+    q.job = (id) =>
+      portalJobs.find((j) => j.id === id || j.job === id) || job(id);
+    q.showJob = async (id) => {
+      const task = portalJobs.find((j) => j.id === id || j.job === id);
+      if (!task) return show(id);
+      try {
+        await settlePortal();
+        tellPortal({ type: "khp:task", id: task.id });
+      } catch (error) {
+        note(error.message);
+      }
+    };
+  }
+  if (portalMood) {
+    q.portalMood = portalMood;
+    q.boardSharing = new Set();
+    q.openProjectCard = async (target, image, view) => {
+      try {
+        await settlePortal();
+        tellPortal({
+          type: "khp:project",
+          target,
+          image,
+          view,
+          board: portalMood,
+        });
+      } catch (error) {
+        note(error.message);
+      }
+    };
+    document.querySelector(".qbTop strong").textContent = "Mood board";
+    document.title = q.title + " · Mood board";
+  }
   const scripts = () => db.portal.boards.filter((b) => b.type === "Cutroom");
   const scriptId = (file) =>
     scripts().find((b) => "device-" + docKey("writer", b.id) === file)?.id;
@@ -298,6 +547,13 @@ function portalControls(q) {
         : qNow()
           ? qLink(qNow())
           : portalUrl(q.scope, "flow"));
+  if (portalMood)
+    q.link = () =>
+      location.origin +
+      "/#/Moodboard/" +
+      encodeURIComponent(portalProjectId) +
+      "/" +
+      encodeURIComponent(portalMood);
   q.openStory = (shot = "", panel = "", mode = "storyboard") =>
     leaveStudio({
       ...selectedDesk,
@@ -351,7 +607,13 @@ function portalControls(q) {
   add(
     "×",
     "Close " +
-      (qRoute === "writer" ? "script" : q.storyMode ? "storyboard" : "board"),
+      (portalMood
+        ? "Mood board"
+        : qRoute === "writer"
+          ? "script"
+          : q.storyMode
+            ? "storyboard"
+            : "board"),
     q.home,
     "portalClose",
   );
@@ -364,13 +626,21 @@ function portalControls(q) {
     )
       return;
     try {
+      if (portalMood && e.data.target) {
+        await q.insertBoardCard(null, e.data);
+        return;
+      }
       const req = await portalRequest("/api/state");
       const value = await req.json();
       const f = value.data.resources42[qScope].find(
         (f) => f.id === e.data.file + ":" + e.data.version,
       );
       if (!f) throw Error("File version unavailable in this project.");
-      if (qRoute === "writer") {
+      if (portalMood) {
+        db.resources42[qScope] = value.data.resources42[qScope];
+        await q.insertBoardCard(f);
+        note("Added to Mood board");
+      } else if (qRoute === "writer") {
         await q.insertSceneArt(f, e.data.scene);
         note("Added to scene artwork");
       } else if (q.insertPortalArt && f.type.startsWith("image/"))

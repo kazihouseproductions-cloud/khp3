@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useRef, useLayoutEffect } from "react";
+import { conversationList, sortOptions } from "./conversation-list.mjs";
 import { createRoot } from "react-dom/client";
 import {
   Reply,
   Folder,
-  Construction,
   FolderOpen,
   Search,
   PanelLeft,
@@ -127,17 +127,16 @@ import { ProjectOptions, ProjectAccess } from "./project-access";
 import { canEditProjectAccess } from "./project-access.mjs";
 import { ShieldCheck, BookOpen } from "lucide-react";
 import {
-  ProjectCreative,
   CreativeIcon,
-  ScriptPage,
-  SceneForm,
   LinkedEditor,
   ProjectLinks,
   ProjectDiscussion,
   ReferencePicker,
 } from "./creative-pages";
-import { tools, boardRef } from "./creative-links.mjs";
-import { ProjectLibrary, WorkCover } from "./production";
+import { boardRoute } from "./space-directory";
+import { savedTool, moduleLabel } from "./module-model.mjs";
+import { tools } from "./creative-links.mjs";
+import { ProjectLibrary } from "./production";
 import { canLinkAsset, filePlaces } from "./production.mjs";
 import { SourceButton } from "./creative-pages";
 import { PictureButton, PictureEditor } from "./picture";
@@ -155,7 +154,7 @@ import { EntryForm } from "./space-directory";
 import { TeamForm } from "./space-people";
 import { Planner } from "./space-production";
 import { ProjectPanels } from "./project-panels";
-import { StoryIndex, storyPage } from "./studio/pages";
+import { storyPage } from "./studio/pages";
 import { pictureTasks } from "./picture.mjs";
 import { SyncPanel, ReaderForm } from "./reader-panel";
 import { Wallet } from "lucide-react";
@@ -255,8 +254,8 @@ function closeBoard(fallback) {
     const [, tool, project] = location.hash.split("/");
     location.replace(
       "#/" +
-        (project && ["Cutroom", "Storyboard", "SceneFlow"].includes(tool)
-          ? "Projects/" + project + "/Creative"
+        (project && ["Moodboard", "Cutroom", "Storyboard", "SceneFlow"].includes(tool)
+          ? "Modules/p:" + project
           : fallback),
     );
   }
@@ -451,7 +450,7 @@ function App() {
       (destination === "Projects" && item === "Task") ||
       (destination === "Reports" && project);
     if ((focusBoard || editor || record) && next !== location.hash) {
-      const studioTools = ["Storyboard", "SceneFlow", "Cutroom"];
+      const studioTools = ["Storyboard", ...tools];
       const switching =
         (studioTools.includes(page) &&
           studioTools.includes(destination) &&
@@ -501,6 +500,7 @@ function App() {
     setMobile(false);
   }
   function open(type, props = {}) {
+    say("");
     if (type === "Members") {
       type = canEditProjectAccess(d, pick(d.projects, props.project))
         ? "Edit access"
@@ -603,10 +603,10 @@ function App() {
     Messages: Messages,
     Notifications,
     Calendar: Calendar,
-    Moodboard: Creative,
-    Cutroom: Creative,
-    Storyboard: tab === "Overview" ? StoryIndex : Missing,
-    SceneFlow: Creative,
+    Moodboard: Missing,
+    Cutroom: Missing,
+    Storyboard: Missing,
+    SceneFlow: Missing,
     Attendance: Attendance,
     Divisions: Divisions,
     Reports: Reports,
@@ -1477,7 +1477,6 @@ function Project() {
             )}
         </div>
       </div>
-      {tab === "Creative" && <ProjectCreative boards={boards} />}
       {overview && (
         <ProjectPanels
           key={p.id}
@@ -1505,7 +1504,7 @@ function Project() {
               <>
                 <div className="between">
                   <h2>
-                    {children.length ? "Subprojects & creative" : "Creative"}
+                    {children.length ? "Subprojects & modules" : "Modules"}
                   </h2>
                   {manager && (
                     <Btn
@@ -1542,13 +1541,13 @@ function Project() {
                     <button
                       className="tile panel"
                       key={x.id}
-                      onClick={() => go(x.type, x.project, x.id)}
+                      onClick={() => go(...boardRoute(x, savedTool(d, x)))}
                     >
                       <CreativeIcon kind={x.type} size={22} />
                       <span>
                         {x.name}
                         <small>
-                          {x.type}
+                          {moduleLabel(savedTool(d, x))}
                           {x.project !== p.id &&
                             " · " + pick(d.projects, x.project)?.name}
                         </small>
@@ -1559,9 +1558,9 @@ function Project() {
                   {!boards.length && !children.length && (
                     <Btn
                       icon={Link2}
-                      onClick={() => go("Projects", p.id, "Creative")}
+                      onClick={() => go("Modules", "p:" + p.id)}
                     >
-                      Add creative work
+                      Open Modules
                     </Btn>
                   )}
                 </div>
@@ -2016,7 +2015,7 @@ function Personal() {
     </>
   );
 }
-function Thread({ ids, target, parent = undefined, full = false }) {
+function Thread({ ids, target, parent = undefined, full = false, inbox = undefined }) {
   const {
     d,
     open,
@@ -2152,7 +2151,7 @@ function Thread({ ids, target, parent = undefined, full = false }) {
             <button
               className="chatBack"
               aria-label="All conversations"
-              onClick={() => go("Messages")}
+              onClick={() => inbox ? inbox.select("") : go("Messages")}
             >
               <ChevronLeft size={18} />
             </button>
@@ -2250,15 +2249,23 @@ function Thread({ ids, target, parent = undefined, full = false }) {
     </div>
   );
 }
-function Messages() {
+function EditorMessages() {
+  const { modal } = use();
+  const [selected, select] = useState(modal.conversation);
+  return <Messages inbox={{ selected, select }} />;
+}
+function Messages({ inbox = undefined }) {
   const {
     d,
-    pid,
+    pid: routeId,
     go,
     unread,
-    chatList,
+    chatList: mainList,
     desk: { local },
   } = use();
+  const editorList = useRef({ top: 0, query: "", selected: "" });
+  const chatList = inbox ? editorList : mainList;
+  const pid = inbox ? inbox.selected : routeId;
   const list = useRef(null);
   const [q, find] = useState(() =>
     pid && pid !== chatList.current.selected ? "" : chatList.current.query,
@@ -2283,35 +2290,36 @@ function Messages() {
     chatList.current.top = el.scrollTop;
     if (pid) chatList.current.selected = pid;
   }, [pid, chatList]);
-  const recent = (k) => d.posts.findLast((m) => m.project === k)?.at || 0;
-  const groups = {
-    "Project threads": d.projects
-      .map((p) => [p.id, p.name, p.path])
-      .sort((a, b) => recent(b[0]) - recent(a[0])),
-    "Team channels": d.teams.map((t) => ["team:" + t.id, "# " + t.name]),
-    "Direct messages": d.contacts
-      .filter((k) => k !== id)
-      .map((k) => ["dm:" + [id, k].sort().join(":"), name(k), "", k]),
-  };
-  const [first] = useState(() => groups["Project threads"][0]?.[0]);
-  const entries = Object.values(groups).flat();
-  const favorites = entries.filter(([k]) => local.favorites?.[k]);
+  const sortKey = "khp/messages/sort/v1/" + id;
+  const [sort, setSort] = useState(() => {
+    try {
+      const saved = localStorage.getItem(sortKey);
+      if (sortOptions.includes(saved)) return saved;
+    } catch {
+      // Storage may be unavailable in a private window.
+    }
+    return sortOptions[0];
+  });
+  const { entries, groups } = conversationList(
+    d,
+    id,
+    name,
+    sort,
+    local.favorites,
+  );
+  const [first] = useState(() => entries[0]?.[0]);
   const last = chatList.current.selected;
   const target =
     pid ||
     (entries.some(([v]) => v === last)
       ? last
-      : pick(d.projects, first)
+      : entries.some(([v]) => v === first)
         ? first
         : entries[0]?.[0]);
-  const visible = Object.entries({ Starred: favorites, ...groups })
+  const visible = groups
     .map(([k, links]) => [
       k,
-      links.filter(
-        ([v, n, path]) =>
-          (k === "Starred" || !local.favorites?.[v]) &&
-          matches(n + " " + (path || ""), q),
-      ),
+      links.filter(([, n, path]) => matches(n + " " + (path || ""), q)),
     ])
     .filter(([, links]) => links.length);
   return (
@@ -2327,7 +2335,7 @@ function Messages() {
           }}
         >
           <div className="channelTitle">
-            <h1>Messages</h1>
+            {!inbox && <h1>Messages</h1>}
             <label>
               <Search size={15} />
               <input
@@ -2341,10 +2349,31 @@ function Messages() {
                 }}
               />
             </label>
+            <div className="conversationSort">
+              <span>Sort by</span>
+              <select
+                aria-label="Sort by"
+                value={sort}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  chatList.current.top = list.current.scrollTop = 0;
+                  setSort(value);
+                  try {
+                    localStorage.setItem(sortKey, value);
+                  } catch {
+                    // The current selection still works without persistence.
+                  }
+                }}
+              >
+                {sortOptions.map((option) => (
+                  <option key={option}>{option}</option>
+                ))}
+              </select>
+            </div>
           </div>
           {visible.map(([k, links]) => (
             <div className="group" key={k}>
-              <small>{k}</small>
+              {k && <small>{k}</small>}
               {links.map(([v, n, path, u]) => {
                 const count = unread.filter((x) => x.project === v).length;
                 return (
@@ -2357,7 +2386,8 @@ function Messages() {
                     onClick={() => {
                       chatList.current.top = list.current.scrollTop;
                       chatList.current.selected = v;
-                      go("Messages", v);
+                      if (inbox) inbox.select(v);
+                      else go("Messages", v);
                     }}
                   >
                     {u ? (
@@ -2388,7 +2418,9 @@ function Messages() {
           {!visible.length && <Empty>No matching conversations.</Empty>}
         </section>
         {entries.some(([v]) => v === target) ? (
-          <Thread key={target} full ids={[target]} target={target} />
+          <React.Fragment key={target}>
+            <Thread full ids={[target]} target={target} inbox={inbox} />
+          </React.Fragment>
         ) : !target ? (
           <Empty>
             Conversations appear here when you join a team or project.
@@ -3062,263 +3094,6 @@ function Attendance() {
     </>
   );
 }
-function canCreateInProject(p, type) {
-  return (
-    type === "Moodboard" ||
-    (type === "Cutroom" ? p.moduleRights.writer : p.moduleRights.flow) ===
-      "Edit"
-  );
-}
-function Creative() {
-  const { page, pid, tab, d, open, go, say } = use();
-  const mood = page === "Moodboard",
-    script = page === "Cutroom",
-    kind = mood ? "board" : script ? "script" : "project",
-    Icon = mood ? Palette : script ? BookOpen : Clapperboard;
-  const boards = d.boards.filter(
-    (b) => b.type === page && (!pid || pid === b.project),
-  );
-  const editable = d.projects.some(
-    (p) => (!pid || p.id === pid) && canCreateInProject(p, page),
-  );
-  const mine = "My " + kind + "s",
-    shared = "Shared with me",
-    all = "All " + kind + "s";
-  const [filter, select] = useViewSetting("creativeTab", all);
-  const [q, find] = useViewSetting("creativeSearch", ""),
-    [order, sort] = useViewSetting("creativeSort", "Recently edited");
-  if ((pid && !pick(d.projects, pid)) || tab !== "Overview")
-    return (
-      <>
-        <Heading>{page}</Heading>
-        <Empty>
-          This {kind} is unavailable.{" "}
-          <Btn onClick={() => go(page)}>Back to files</Btn>
-        </Empty>
-      </>
-    );
-  const inGroup = (b, f) => f === all || (b.owner === id) === (f === mine);
-  const files = boards
-    .filter(
-      (b) =>
-        inGroup(b, filter) &&
-        matches(
-          [
-            b.name,
-            pathOf(d, b.project),
-            ...(b.shots || []).map((x) => x.shot),
-            ...(b.notes || []).map((x) => x.note),
-            ...(b.images || []).map((x) => pick(d.files, x.file)?.name),
-          ].join(" "),
-          q,
-        ),
-    )
-    .sort((a, b) =>
-      order === "Name"
-        ? a.name.localeCompare(b.name)
-        : (b.updated || 0) - (a.updated || 0),
-    );
-  return (
-    <>
-      <Heading
-        sub={
-          pid ? (
-            <ProjectLocation project={pid} />
-          ) : mood ? (
-            "Reference boards across your projects"
-          ) : script ? (
-            "Scripts, scenes and breakdowns across your projects"
-          ) : (
-            "Shots and reviews across your projects"
-          )
-        }
-        actions={
-          <Btn
-            icon={Plus}
-            className="primary"
-            disabled={!editable}
-            title={
-              editable
-                ? undefined
-                : "You need an editable project to create a " + kind + "."
-            }
-            onClick={() =>
-              open(
-                mood
-                  ? "New board"
-                  : script
-                    ? "New script"
-                    : "New SceneFlow project",
-                {
-                  project: pid,
-                },
-              )
-            }
-          >
-            New {kind}
-          </Btn>
-        }
-      >
-        {page}
-      </Heading>
-      <div className="dirbar creativeFilters">
-        <div className="tabs">
-          {[all, mine, shared].map((f) => (
-            <button
-              key={f}
-              className={f === filter ? "active" : ""}
-              onClick={() => select(f)}
-            >
-              {f} <em>{boards.filter((b) => inGroup(b, f)).length}</em>
-            </button>
-          ))}
-        </div>
-        <div className="row">
-          <input
-            type="search"
-            aria-label={"Search " + kind + "s"}
-            placeholder={"Search " + kind + "s"}
-            value={q}
-            onChange={(e) => find(e.target.value)}
-          />
-          <Select
-            label={"Sort " + kind + "s"}
-            options={["Recently edited", "Name"]}
-            value={order}
-            onChange={sort}
-          />
-        </div>
-      </div>
-      {pid && (
-        <Btn
-          className="ghost green"
-          icon={ChevronLeft}
-          onClick={() => go(page)}
-        >
-          All files
-        </Btn>
-      )}
-      <section className="creativeGrid">
-        {files.map((b) => {
-          const count =
-            b.count ??
-            b.items.filter((k) => !mood || imgFile(pick(d.files, k))).length;
-          return (
-            <article key={b.id} className="panel">
-              <button
-                className="openCreative"
-                onClick={() => go(page, b.project, b.id)}
-              >
-                <span
-                  className={
-                    "creativeArt " +
-                    (mood ? "canvasArt" : script ? "scriptArt" : "filmArt")
-                  }
-                >
-                  {b.images?.length || b.shots?.length ? (
-                    <WorkCover board={b} />
-                  ) : (
-                    <Icon size={32} strokeWidth={1.6} />
-                  )}
-                </span>
-                <strong>{b.name}</strong>
-                <small>
-                  {plural(count, mood ? "item" : script ? "scene" : "shot")} ·{" "}
-                  {b.updated
-                    ? "Edited " + dates(b.updated)
-                    : "By " + name(b.owner)}
-                </small>
-              </button>
-              {b.shots?.length > 0 && (
-                <button
-                  className="takeSummary"
-                  onClick={() =>
-                    open("Project links", {
-                      project: b.project,
-                      reference: boardRef(b),
-                      view: "Shots",
-                    })
-                  }
-                >
-                  <span>
-                    Shot list <ChevronRight size={14} />
-                  </span>
-                  {b.notes.some((x) => x.status === "pending") && (
-                    <small>
-                      {b.notes.filter((x) => x.status === "pending").length}{" "}
-                      pending
-                    </small>
-                  )}
-                </button>
-              )}
-              <div className="between">
-                <span className="row">
-                  <Folder size={14} />
-                  <ProjectLocation project={b.project} />
-                </span>
-                <Btn
-                  icon={Link2}
-                  className="ghost"
-                  label={"Project links for " + b.name}
-                  onClick={() =>
-                    open("Project links", {
-                      project: b.project,
-                      reference: boardRef(b),
-                    })
-                  }
-                />
-                <Btn
-                  icon={Copy}
-                  className="ghost"
-                  label="Copy project member link"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(
-                        location.origin +
-                          location.pathname +
-                          "#/" +
-                          page +
-                          "/" +
-                          b.project +
-                          "/" +
-                          b.id,
-                      );
-                      say("Link copied · Project members only");
-                    } catch {
-                      say("Open the file to copy its address");
-                    }
-                  }}
-                />
-              </div>
-            </article>
-          );
-        })}
-      </section>
-      {!files.length && (
-        <Empty>
-          {q ? (
-            "No matches."
-          ) : !d.projects.length ? (
-            <div className="firstProject">
-              <h2>{page} lives inside a project</h2>
-              <p>
-                {d.admin
-                  ? "Create a project to keep your creative work, files and tasks together."
-                  : "Ask your supervisor for project access to get started."}
-              </p>
-              <Btn onClick={() => go("Projects")}>Go to Projects</Btn>
-            </div>
-          ) : !editable ? (
-            "You need edit access to create a " + kind + " here."
-          ) : (
-            "No " + kind + "s here yet."
-          )}
-        </Empty>
-      )}
-    </>
-  );
-}
-
 function Divisions() {
   return (
     <DivisionsPage TaskList={TaskList} Calendar={Calendar} Thread={Thread} />
@@ -3453,8 +3228,6 @@ function Dialog() {
       "Project links": ProjectLinks,
       "Link from Library": ProjectLibrary,
       "Project discussion": ProjectDiscussion,
-      "Add scene": SceneForm,
-      "Edit scene": SceneForm,
       "Review changes": ConfirmAdmin,
       Replies: Replies,
       "Manage phases": Phases,
@@ -3493,13 +3266,14 @@ function Dialog() {
       "New team": TeamForm,
       "Edit team": TeamForm,
       "New module": NewModule,
+      "Messages": EditorMessages,
       "Module details": ModuleDetails,
       "Item details": EntryForm,
       "Add to directory": EntryForm,
       "Plan production tasks": Planner,
       "Edit access": ProjectAccess,
       "View access": ProjectAccess,
-    }[m.type] || NewItem;
+    }[m.type] || Missing;
   if (
     (m.space && !d.spaces[m.space]) ||
     (m.project && !pick(d.projects, m.project)) ||
@@ -3515,6 +3289,7 @@ function Dialog() {
           "Link from Library",
           "Cutroom task file",
           "New module",
+          "Messages",
         ].includes(m.type)
           ? "prodDialog"
           : undefined
@@ -3526,7 +3301,7 @@ function Dialog() {
         if (e.target === ref.current) show(null);
       }}
     >
-      <div className="modal">
+      <div className={m.type === "Messages" ? "modal editorInbox" : "modal"}>
         <div className="between modhead">
           <h2 id="portal-dialog-title">{m.type}</h2>
           {m.type === "Notifications" && (
@@ -3622,7 +3397,9 @@ function usePortalSearch(d, go) {
   const select = (row) => {
     if (row) {
       clear();
-      go(...row.route);
+      const [type, , key, selection] = row.route;
+      const board = !selection && tools.includes(type) && pick(d.boards, key);
+      go(...(board ? boardRoute(board, savedTool(d, board)) : row.route));
     }
   };
   useEffect(() => {
@@ -3763,7 +3540,7 @@ function usePortalSearch(d, go) {
               <span>
                 <strong>{r.name}</strong>
                 <small>
-                  {r.kind}
+                  {moduleLabel(r.kind)}
                   {r.detail && " · " + r.detail}
                 </small>
               </span>
@@ -3866,51 +3643,6 @@ function RestoreProject() {
         Restore project
       </Btn>
     </div>
-  );
-}
-function NewItem() {
-  const { modal: m, d, go, send } = use();
-  const type = {
-    "New board": "Moodboard",
-    "New script": "Cutroom",
-    "New SceneFlow project": "SceneFlow",
-  }[m.type];
-  const projects = d.projects.filter((p) => canCreateInProject(p, type));
-  const [title, set] = useState(""),
-    [project, select] = useState(
-      m.project ? pick(projects, m.project)?.id : projects[0]?.id,
-    );
-  if (!type || !project)
-    return <Empty>Choose a project where you have edit access.</Empty>;
-  return (
-    <form
-      className="stack"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const data = await send(
-          { op: "board", name: title, project, type },
-          "Created",
-        );
-        if (data) go(type, project, data.boards.at(-1).id);
-      }}
-    >
-      <Field label="Project">
-        <Select
-          value={project}
-          options={projects.map((x) => [x.id, x.path])}
-          onChange={select}
-        />
-      </Field>
-      <Field label="Name">
-        <input
-          autoFocus
-          required
-          value={title}
-          onChange={(e) => set(e.target.value)}
-        />
-      </Field>
-      <button className="btn primary">Create</button>
-    </form>
   );
 }
 function Phases() {

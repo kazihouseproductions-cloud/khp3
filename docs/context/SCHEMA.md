@@ -93,11 +93,21 @@ The frontend validates these shapes in module-model.mjs and module-store.jsx usi
 | Value | Fields and checks |
 | --- | --- |
 | Project creation | Existing action with op "board", name, type, project and destination containing space, parent and tool. The type is Cutroom, SceneFlow or Moodboard. A tool can select an editor mode, such as Sheets under Cutroom or Edit under SceneFlow |
+| Project Mood board | Retain the stored type `Moodboard`. The Studio URL selects `module=writer`, `board=main` and `portalMood={boardId}`. The optional card, folder, board and boardMode select a location. No script ID is substituted. |
+| Project board document | The existing creative action carries id, project, expected and doc. The revision increments once. The client keeps title and present.items for media and pin lookups. Inside this existing document, writer contains a Base64 Yjs update, rows, items and boardPreviews. Read older cards in memory until an edit occurs. |
 | Local catalog | khp/modules/v1/preview or khp/modules/v1/protected/{user}. The workspace store holds the production document with files keyed by UUID |
 | File | id, name, tool, scope, parent, owner, grants, comments and updated in milliseconds. The picker accepts up to 160 characters. A folder must permit creation. Links change scope and clear parent. The owner and grants remain intact |
 | Authorization | Owner may link or change grants. Viewer can read, Commenter can also add comments and Editor can also write. Remove deletes a grant. Comments have by, at and text. The form accepts up to 2,000 characters. Preview roles only apply within this browser profile |
 | Editor data | The catalog namespace plus /{fileId} holds optional state, writer, flow and story records with revision and data. New records start at zero. The view derives the current actor and access from the catalog on read |
 | Frame exchange | A khp:module message carries api, kind and body with a reply port. Reads return the visible envelope. A stale document revision returns status 409. A browser attachment uses a data URL and accepts up to 96 MiB before browser quota limits. Copy creates a separate file in General |
+
+### Conversation data
+
+The browser saves `Group by type` or `Newer messages` under `khp/messages/sort/v1/{actor}`. The list takes the maximum numeric post time for each visible channel. Equal times retain source order. Conversations without a post follow dated ones.
+
+A project card post contains a verified board link and a relative `#/Moodboard/{project}/{board}/{card}` suffix. New editor roots can append `?discussion={threadId}` for matching replies. A reply references its existing parent. The parser requires a matching project or an eligible team copy with the same folder and board. Preview text omits the suffix. An incoming team selection uses the actor, editor document and item key in local storage. Team posts and live task projections stay outside the saved board.
+
+### Project module example
 
 For example, a project module can use the following existing action.
 

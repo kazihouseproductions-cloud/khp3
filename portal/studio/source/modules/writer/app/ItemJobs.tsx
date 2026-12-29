@@ -1,9 +1,9 @@
 import {useEffect,useState} from 'react'
-import {Circle,Diamond,Check,ThumbsUp,Star} from 'lucide-react'
+import {Circle,Diamond,Check,ThumbsUp,Star,Undo2,DiamondPlus} from 'lucide-react'
 
 export function JobList({jobs}){
  return jobs.map(t=>{
-  const Icon=({check:Check,circle:Circle,thumb:ThumbsUp,star:Star,diamond:Diamond})[t.symbol]||Diamond
+  const Icon=t.status==="Assigned"?DiamondPlus:({revert:Undo2,check:Check,circle:Circle,thumb:ThumbsUp,star:Star,diamond:Diamond})[t.symbol]||Diamond
   return <button key={t.id} className="dsJob" onClick={()=>parent.qStudio.showJob(t.id)}>
    <span data-state={t.symbol} title={t.status}><Icon size={16} strokeWidth={2.4}/></span>
    <span><strong>{t.title}</strong><small>{[t.owner,t.status,t.due].filter(Boolean).join(' · ')}</small></span>

@@ -1,5 +1,5 @@
 // @ts-check
-// Order follows tools42 in QBoard 70.1. Full editors are available in the picker.
+// Start with tools42 in QBoard 70.1, then include both full editors everywhere.
 export const shortcuts = [
   "Script",
   "Storyboard",
@@ -13,6 +13,14 @@ export const shortcuts = [
   "Organizer",
 ];
 export const moduleKinds = [...shortcuts, "Cutroom", "SceneFlow"];
+export const moduleLabel = (tool) =>
+  tool === "Moodboard" ? "Mood board" : tool;
+export function savedTool(d, board) {
+  const entry = d.spaces["p:" + board.project]?.entries.find(
+    (r) => r.kind === "Module" && r.ref === board.id,
+  );
+  return entry?.tool || board.type;
+}
 export function moduleQuery(tool) {
   const module = ["Storyboard", "Edit", "SceneFlow"].includes(tool)
     ? "flow"
@@ -56,7 +64,6 @@ export function scopes(d) {
   return list;
 }
 function allowed(p, tool, write = false) {
-  if (tool === "Mood board") return true;
   const k = tool === "Storyboard" ? "story" : moduleQuery(tool).module;
   const access = p?.moduleRights?.[k];
   return access === "Edit" || (!write && access === "View");
@@ -195,7 +202,7 @@ export function catalogItems(d, db, scope, type = "", query = "") {
       const p = d.projects.find((p) => p.id === b.project);
       const tool =
         b.type === "Moodboard" ? "Mood board" : entry?.tool || b.type;
-      if (!p || (b.type !== "Moodboard" && !allowed(p, tool))) return;
+      if (!p || !allowed(p, tool)) return;
       items.push({
         id: entry?.id || b.id,
         name: entry?.name || b.name,

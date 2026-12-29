@@ -41,6 +41,7 @@ import {
   pathOf,
   useViewSetting,
 } from "./shared";
+import { moduleLabel, savedTool } from "./module-model.mjs";
 import { shortcuts } from "./spaces.mjs";
 import { studioRoute } from "./studio/routes.mjs";
 
@@ -171,7 +172,7 @@ export function EntryForm() {
     const rights = pick(d.projects, project)?.moduleRights || {};
     return ["Storyboard", "Animatic"].includes(tool)
       ? rights.story
-      : shortcuts[tool]?.[0] === "Cutroom"
+      : ["Cutroom", "Moodboard"].includes(shortcuts[tool]?.[0])
         ? rights.writer
         : shortcuts[tool]?.[0] === "SceneFlow"
           ? rights.flow
@@ -194,7 +195,7 @@ export function EntryForm() {
       {row && (
         <div className="between">
           <small>
-            {row.tool || row.kind} · {name(row.by)} ·{" "}
+            {moduleLabel(row.tool || row.kind)} · {name(row.by)} ·{" "}
             {since(row.updated || row.at)}
           </small>
           <div className="row">
@@ -256,7 +257,7 @@ export function EntryForm() {
           <Field label="Tool">
             <Select
               value={value.tool}
-              options={Object.keys(shortcuts)}
+              options={Object.keys(shortcuts).map(k => [k, moduleLabel(k)])}
               onChange={(tool) => update({ tool, ref: "", name: "" })}
             />
           </Field>
@@ -520,7 +521,7 @@ export function DirectoryPane({ ctx, compact = false }) {
         r.kind,
         r.name,
         [
-          r.tool || r.kind,
+          moduleLabel(r.tool || r.kind),
           r.comments?.length ? plural(r.comments.length, "comment") : "",
         ]
           .filter(Boolean)
@@ -601,11 +602,11 @@ export function DirectoryPane({ ctx, compact = false }) {
         add(
           "Module",
           b.name,
-          b.type + " · " + pathOf(d, b.project),
-          () => go(...boardRoute(b)),
+          moduleLabel(savedTool(d,b)) + " · " + pathOf(d, b.project),
+          () => go(...boardRoute(b, savedTool(d, b))),
           {
             project: b.project,
-            caption: b.type,
+            caption: moduleLabel(savedTool(d,b)),
             pin: pin("Module", b, b.type),
             at: b.updated,
           },
