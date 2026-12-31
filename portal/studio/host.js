@@ -1,3 +1,16 @@
+import { isCanvas } from "../canvas-model.mjs";
+import { groupViews, groupQuery } from "../module-groups.mjs";
+import { groupStory } from "./group-story.mjs";
+import {aiRequest} from "../ai-client.mjs";
+import {savedInputs} from "./ai-image.mjs";
+import {retryJournal} from "./browser-retry.mjs";
+import {frontendView,supplementDesk,rememberPlans,rememberItem} from "../frontend-projection.mjs";
+import {
+  isTeamRoute,
+  studioTeams,
+  splitRoutes,
+  teamPost,
+} from "./team-routes.mjs";
 import {
   deliveryId,
   feedbackReplies,
@@ -17,6 +30,7 @@ import {
 // Do not expose the source site's account switcher or replace the Portal shell.
 const portalProjectId = qParams.get("project"),
   actorId = qParams.get("as");
+const moduleGroup = qParams.get("moduleGroup");
 const portalMood =
   !qParams.has("localModule") &&
   qParams.get("module") === "writer" &&
@@ -27,11 +41,140 @@ const selectedDesk = {
 };
 let portalPosts = [],
   portalJobs = [],
+  portalMessageWork = [],
   portalTeams = [];
-function syncPortalThreads() {
-  if (!qParams.has("localModule") && db?.messages)
-    connectThreads(db, portalPosts);
+// Transient links are specific to this Portal viewer. They never enter db.
+const workByMessage = new Map();
+function portalPostId(message) {
+  if (!message || message.direct || qParams.has("localModule")) return;
+  if (message.portalPostId && db.messages.includes(message))
+    return message.portalPostId;
+  for (const [post, row] of connectThreads(db, portalPosts))
+    if (row === message || row.id === message.id) return post;
 }
+
+// This private projection is kept outside db, which is saved as a shared desk.
+function portalTeamRows() {
+  return portalTeams
+    .filter((t) => t.eligible)
+    .flatMap((t) => t.posts.filter((p) => p.project === portalProjectId));
+}
+function portalTeamRoot(thread) {
+  return portalTeamRows().find(
+    (m) =>
+      !m.parent &&
+      m.sourceDiscussion === thread &&
+      m.portalBoard === portalTarget(),
+  );
+}
+function portalTeamLog(receive, key) {
+  return portalTeamRows().filter(
+    (m) =>
+      (receive.includes(m.channel) ||
+        (key &&
+          m.sourceDiscussion &&
+          m.sourceDiscussion === qParams.get("discussion"))) &&
+      (!key ||
+        !m.sourceDiscussion ||
+        (m.portalBoard === portalTarget() &&
+          (m.card
+            ? key === "boardCard/" + m.card || key.endsWith("/" + m.card)
+            : !m.itemKey ||
+              m.itemKey ===
+                JSON.stringify([qScope, qRoute, portalTarget(), key]) ||
+              m.itemKey === JSON.stringify([qScope, key])))),
+  );
+}
+function portalTaskHistory(task) {
+  const projectRows = taskMessages(task.id).filter(
+    (m) => deskAllowed(m) && humanMessage(m) && !m.reply,
+  );
+  const history = chatHistory(projectRows, false, true);
+  if (qParams.has("localModule")) return history;
+  const teamRows = portalTeams
+    .filter((t) => t.eligible)
+    .map((t) => {
+      const rows = portalTeamLog([t.channel]).filter(
+        (m) =>
+          task.receiveChannels?.includes(t.channel) ||
+          m.tasks?.includes(task.id),
+      );
+      return rows.length ? portalTeamHistory(t, rows) : "";
+    });
+  return history + teamRows.join("");
+}
+function portalTeamHistory(team, rows = portalTeamLog([team.channel])) {
+  return (
+    btn(
+      "Open " + E(team.name) + " in Messages to reply",
+      "qsOpenTeam:" + encodeURIComponent(team.id),
+      "tab",
+    ) +
+    rows
+      .map(
+        (m) =>
+          "<article><b>" +
+          (m.parent ? "↳ " : "") +
+          E(m.by) +
+          "</b><p>" +
+          E(m.text) +
+          "</p></article>",
+      )
+      .join("")
+  );
+}
+function syncPortalThreads() {
+  if (qParams.has("localModule") || !db?.messages) return;
+  const rows = connectThreads(db, portalPosts);
+  workByMessage.clear();
+  for (const work of portalMessageWork) {
+    const message = rows.get(work.post);
+    if (!message || message.direct) continue;
+    if (!workByMessage.has(message.id)) workByMessage.set(message.id, []);
+    workByMessage.get(message.id).push(work);
+  }
+}
+function portalWorkButtons(messageId) {
+  return (workByMessage.get(messageId) || [])
+    .map(
+      (work) =>
+        '<button class="taskRef" type="button" data-portal-work="' +
+        E(work.id) +
+        '">' +
+        I("tasks") +
+        E(
+          work.draft
+            ? "Unassigned · " + work.title
+            : "Task · " + work.title + " · " + work.phase,
+        ) +
+        "</button>",
+    )
+    .join("");
+}
+function portalWorkLinks(message) {
+  if (qParams.has("localModule") || message.direct) return "";
+  return "<span data-portal-links>" + portalWorkButtons(message.id) + "</span>";
+}
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-portal-work]");
+  if (!button || qParams.has("localModule")) return;
+  const message = button.closest("[data-message]")?.dataset.message;
+  const work = workByMessage
+    .get(message)
+    ?.find((x) => x.id === button.dataset.portalWork);
+  if (!work) return note("This task is no longer available.");
+  try {
+    await settlePortal();
+    tellPortal({
+      type: "khp:messageWork",
+      project: portalProjectId,
+      post: work.post,
+      id: work.id,
+    });
+  } catch (error) {
+    note(error.message);
+  }
+});
 window.addEventListener("message", (event) => {
   if (
     event.origin !== location.origin ||
@@ -42,7 +185,12 @@ window.addEventListener("message", (event) => {
     !Array.isArray(event.data.posts)
   )
     return;
+  portalAssistant = event.data.ai || {};
+  refreshAssistant();
   portalPosts = event.data.posts;
+  portalMessageWork = Array.isArray(event.data.messageWork)
+    ? event.data.messageWork
+    : [];
   portalJobs = event.data.jobs || [];
   portalTeams = event.data.teams || [];
   if (qReady) window.dispatchEvent(new Event("assign46"));
@@ -52,12 +200,18 @@ window.addEventListener("message", (event) => {
       $("#replyLog"),
       chatHistory(threadItems(activeThread), false, false),
     );
-  if (
-    qReady &&
-    (qPanel === "Messages" || qPanel === "Task chat") &&
-    !document.querySelector("#qbSide :focus")
-  )
-    qSide();
+  if (qReady && (qPanel === "Messages" || qPanel === "Task chat")) {
+    if (!document.querySelector("#qbSide :focus")) qSide();
+    else {
+      // Keep the focused composer and any unfinished text intact.
+      for (const slot of document.querySelectorAll(
+        "#qbSide [data-portal-links]",
+      ))
+        slot.innerHTML = portalWorkButtons(
+          slot.closest("[data-message]").dataset.message,
+        );
+    }
+  }
 });
 function portalMessageReference(ref) {
   if (!ref || qParams.has("localModule")) return ref;
@@ -75,7 +229,12 @@ async function openPortalCard(id) {
   if (!source || qParams.has("localModule")) return;
   try {
     await settlePortal();
-    tellPortal({ type: "khp:card", board: source.board, card: source.card });
+    tellPortal({
+      type: "khp:card",
+      board: source.board,
+      card: source.card,
+      selection: source,
+    });
   } catch (error) {
     note(error.message);
   }
@@ -121,6 +280,7 @@ function portalApi(path, query = {}) {
     if (val) args.set(key, val);
   return "/studio-api/" + path + "?" + args;
 }
+let standardSnapshot;
 async function portalRequest(path, init = {}) {
   const url = new URL(path, location.origin);
   const q = url.searchParams;
@@ -128,18 +288,50 @@ async function portalRequest(path, init = {}) {
     q.set("kind", qRoute);
     if (init.body?.name) q.set("filename", init.body.name);
   }
+  const local=qParams.has("localModule");
+  const write=init.method && init.method!=="GET";
+  const stateRequest=url.pathname==="/api/state";
+  const messageRequest=url.pathname==="/api/message";
+  const standard=!local && standardSnapshot && !db?.portal?.browserDemo;
+  let saved;
+  if(standard && write && (stateRequest || messageRequest)){
+    const body=JSON.parse(init.body);
+    if(messageRequest && body.channel==="Item only"){
+      const record=rememberItem(db,standardSnapshot.user,body);
+      const data=structuredClone(db);
+      if(!data.messages.some(m=>m.id===record.id))data.messages.push(record);
+      return Response.json({data,revision:rev});
+    }
+    if(stateRequest){
+      saved=body.data;
+      saved.messages=saved.messages.filter(m=>m.channel!=="Item only");
+      init={...init,body:JSON.stringify(body)};
+    }
+  }
   const r = await studioFetch(portalApi(url.pathname.slice(5), q), {
     ...init,
     headers: { ...init.headers, "x-portal-studio": "1" },
   });
-  if (r.ok && url.pathname === "/api/state" && !init.method) {
-    const state = await r.clone().json();
+  if (saved && r.ok) {
+    try {rememberPlans(saved,standardSnapshot.user,standardSnapshot)}
+    catch {note("Task saved. This browser could not retain the extended plan.")}
+  }
+  // Standalone modules also need the signed-in viewer for position and role checks.
+  if (r.ok && (stateRequest && !write || messageRequest)) {
+    const packed=r.headers.get("content-type")?.includes("application/octet-stream");
+    const state = packed ? await new Response(r.clone().body.pipeThrough(new DecompressionStream("gzip"))).json() : await r.clone().json();
     const info = state.data?.portal;
     if (info) {
+      if(!local && !info.browserDemo) {
+        if(!standardSnapshot || stateRequest && state.revision!==rev)
+          standardSnapshot=frontendView(await portalJSON(portalEndpoint,{cache:"no-store"}));
+        supplementDesk(state.data,standardSnapshot);
+      }
       actor = info.actor;
       boss = info.boss;
       supervisor = boss;
-      if (!selectedDesk.flow) selectedDesk.flow = info.flow || "";
+      if (local) return r;
+      if (!moduleGroup && !selectedDesk.flow) selectedDesk.flow = info.flow || "";
       if (portalMood) {
         const file = info.boards.find(
           (b) => b.type === "Moodboard" && b.id === portalMood,
@@ -148,7 +340,8 @@ async function portalRequest(path, init = {}) {
         state.data.suite["p/" + portalProjectId].names42.writer = file.name;
         return Response.json(state);
       }
-      if (!selectedDesk.script) selectedDesk.script = info.script || "";
+      if (!moduleGroup && !selectedDesk.script) selectedDesk.script = info.script || "";
+      if(!info.browserDemo)return Response.json(state);
     }
   }
   return r;
@@ -174,7 +367,71 @@ async function postPortal(snapshot, action, request = crypto.randomUUID()) {
     body: JSON.stringify(action),
   });
 }
-async function shareProjectCard(card, thread, text, photos) {
+async function postCardRoutes(snapshot, action, request, routes) {
+  if (!routes) return postPortal(snapshot, action, request);
+  const { recipients, topics } = splitRoutes(
+    routes,
+    studioTeams(snapshot, portalProjectId),
+  );
+  for (const t of recipients) {
+    snapshot = await postPortal(
+      snapshot,
+      {
+        ...action,
+        project: "team:" + t.id,
+        folder: portalProjectId,
+      },
+      request + "/team/" + t.id,
+    );
+    portalTeams = studioTeams(snapshot, portalProjectId);
+  }
+  if (topics.length)
+    snapshot = await postPortal(
+      snapshot,
+      { ...action, studioTopics: topics },
+      request,
+    );
+  return snapshot;
+}
+
+// A selected team receives its own Portal room post. Plain channel names
+// remain project topics. A team-only send must never fall through to project.
+async function sendPortalTeams(message) {
+  if (message.direct || qParams.has("localModule")) return message;
+  const names = message.postChannels || [message.channel];
+  if (!names.some(isTeamRoute)) return message;
+  let snapshot = await portalJSON(portalEndpoint, { cache: "no-store" });
+  const { recipients, topics } = splitRoutes(
+    names,
+    studioTeams(snapshot, portalProjectId),
+  );
+  for (const t of recipients) {
+    if (
+      message.parent &&
+      !t.posts.some(
+        (p) =>
+          p.id === message.parent && p.project === portalProjectId && !p.parent,
+      )
+    )
+      throw Error("This team thread is unavailable.");
+    const action = teamPost(
+      snapshot,
+      portalProjectId,
+      t,
+      message,
+      db.resources42?.[qScope] || [],
+    );
+    const key = await deliveryId("team", portalProjectId, t.id, message.id);
+    snapshot = await postPortal(snapshot, action, key);
+    portalTeams = studioTeams(snapshot, portalProjectId);
+  }
+  if (!topics.length) {
+    refreshLive();
+    return null;
+  }
+  return { ...message, channel: topics[0], postChannels: topics };
+}
+async function shareProjectCard(card, thread, text, photos, selection, routes) {
   const snapshot = await portalJSON(portalEndpoint, { cache: "no-store" });
   const board = snapshot.boards.find(
     (b) =>
@@ -190,11 +447,18 @@ async function shareProjectCard(card, thread, text, photos) {
         text || "Shared a reference",
         undefined,
         thread.includes(":") ? thread : undefined,
+        selection,
       )
     : {
         op: "post",
         project: board.project,
         text,
+        studioReference: {
+          ...selection,
+          kind: "writer",
+          portalBoard: portalMood,
+          moodboard: true,
+        },
         links: [{ kind: "Moodboard", id: board.id }],
       };
   const image = board.images?.find((i) => i.image === card);
@@ -210,10 +474,11 @@ async function shareProjectCard(card, thread, text, photos) {
     const [id, version] = file.id.split(":");
     action.links.push({ kind: "File", id, version: Number(version) });
   }
-  const next = await postPortal(
+  const next = await postCardRoutes(
     snapshot,
     action,
     "board-discussion/" + board.id + "/" + thread,
+    routes,
   );
   portalPosts = projectPosts(next, portalProjectId);
   const fresh = await (await portalRequest("/api/state")).json();
@@ -223,12 +488,24 @@ async function shareProjectCard(card, thread, text, photos) {
   refreshLive();
 }
 async function portalModule(scope, kind, body, compact) {
+  if (moduleGroup && !qParams.has("localModule") && scope === "p/" + portalProjectId) {
+    if (kind === "story") {
+      const snapshot = frontendView(await portalJSON(portalEndpoint, {cache:"no-store"}));
+      return groupStory(snapshot, portalProjectId, portalTarget(), body);
+    }
+    // A new group has no implicitly paired first script or timeline.
+    if (kind !== qRoute) {
+      if (body) throw Error("Open the destination document before editing it.");
+      return {revision: 0, data: null};
+    }
+  }
   if (portalMood && kind === "writer" && scope === "p/" + portalProjectId) {
     const record = await portalJSON(
       "/canvas?" + new URLSearchParams({ board: portalMood, as: actorId }),
       { cache: "no-store" },
     );
     const { board, doc } = record;
+    if (isCanvas(doc)) throw Error("Open this board in Canvas.");
     if (
       board.id !== portalMood ||
       board.type !== "Moodboard" ||
@@ -247,7 +524,8 @@ async function portalModule(scope, kind, body, compact) {
     if (p?.moduleRights.writer !== "Edit") throw Error("Edit access required.");
     if (
       body.data?.boardPreviews?.some(
-        (c) => c.image && !resources.some((f) => f.url === c.image),
+        (c) => (c.image && !resources.some((f) => f.url === c.image)) ||
+          (c.generated && !resources.some((f) => f.id === c.generated.file + ":" + c.generated.version)),
       )
     ) {
       const info = await (await portalRequest("/api/state")).json();
@@ -352,6 +630,27 @@ async function leaveStudio(params) {
     note(err.message);
   }
 }
+// A project reel uses a separate SceneFlow board in the same project. It
+// must never be saved as a task with a missing project parent.
+async function portalReel(key,title) {
+  await settlePortal();
+  const pending="khp/reel/"+JSON.stringify([actorId,actor,qScope,key]);
+  let id=sessionStorage.getItem(pending);
+  if(!id || !db.portal.boards.some(b=>b.id===id && b.type==="SceneFlow")){
+    const r=await studioFetch(portalApi("copy",{kind:"flow"}),{
+      method:"POST",headers:{"content-type":"application/json","x-portal-studio":"1"},
+      body:JSON.stringify({title:title+" · BTS",data:null})
+    });
+    const result=await r.json();
+    if(!r.ok||!result.id)throw Error(result.error||"Could not create the reel.");
+    id=result.id;
+    sessionStorage.setItem(pending,id);
+  }
+  const state=await state57();
+  if(!state.data?.portal?.boards.some(b=>b.id===id))throw Error("Reopen the project to refresh the reel.");
+  db=state.data;rev=state.revision;
+  return id;
+}
 async function portalCopy(title, kind, update, empty = false) {
   const q = window.qStudio;
   await settlePortal();
@@ -401,18 +700,72 @@ function currentPortalOrigin() {
   }
   return q.data && qNow();
 }
+let portalAssistant = {};
+function refreshAssistant() {
+  const button = document.querySelector(".portalAsk");
+  if (button) button.hidden = !portalAssistant.ask;
+  window.dispatchEvent(new Event("khp:ai-policy"));
+}
+function moodAssistant(q) {
+  const policy = () => portalAssistant.image;
+  async function save() {
+    if (!policy() || q.view) throw Error("Image creation is unavailable.");
+    await q.flush();
+    await q.waitForDocument();
+    if (!policy()) throw Error("Board access changed.");
+  }
+  return {
+    policy, save,
+    async generate(node, requestId, preview) {
+      await save();
+      const { doc } = await portalJSON(
+        "/canvas?" + new URLSearchParams({ board: portalMood, as: actorId }),
+        { cache: "no-store" },
+      );
+      const saved = savedInputs(doc, node);
+      if (!saved || saved.error || saved.stamp !== preview || saved.requestId !== requestId || !policy())
+        throw Object.assign(Error("Inputs changed. Review the saved notes."), {status:409});
+      return aiRequest(policy().demo ? actorId : undefined, "image-jobs", {
+        project: portalProjectId, board: portalMood, node, requestId, preview,
+        revision: saved.revision, estimate: policy().estimate,
+      });
+    },
+    status(id) {
+      if (!policy()) throw Error("Board access changed.");
+      return aiRequest(policy().demo ? actorId : undefined, "image-jobs/" + encodeURIComponent(id));
+    },
+    async image(ref) {
+      const snapshot = await portalJSON(portalEndpoint, {cache:"no-store"});
+      const file = snapshot.files.find(f => f.project===portalProjectId && f.id===ref.file);
+      const version = Number.isInteger(ref.version) && file?.versions[ref.version-1];
+      if (!version || !/\.(jpg|jpeg|png|webp)$/i.test(file.name))
+        throw Error("Image version unavailable.");
+      return version.demoUrl || "/media?" + new URLSearchParams({as:actorId,id:file.id,v:ref.version});
+    },
+  };
+}
 function portalControls(q) {
   const docKey = (kind, id) => [actorId, q.scope, kind, id || "new"].join("/");
   q.documentKey = docKey(qRoute, portalTarget());
   if (!qParams.has("localModule")) {
+    const restoredShares=new Map(q.recovery?.read().shares);
     const retry = document.createElement("button");
     retry.id = "retryShares";
     retry.className = "tab";
-    retry.style.display = "none";
+    retry.style.display = restoredShares.size ? "inline-flex" : "none";
+    retry.textContent = "Retry sharing (" + restoredShares.size + ")";
     retry.onclick = async () => {
       retry.disabled = true;
       try {
         await portalShares.retry();
+        for(const [id,args] of restoredShares){
+          await q.discuss(...args);
+          if(!q.recovery.read().shares?.some(([k])=>k===id))restoredShares.delete(id);
+        }
+        if(restoredShares.size){
+          retry.style.display="inline-flex";
+          retry.textContent="Retry sharing ("+restoredShares.size+")";
+        }
       } finally {
         retry.disabled = false;
       }
@@ -443,6 +796,7 @@ function portalControls(q) {
   }
   if (portalMood) {
     q.portalMood = portalMood;
+    q.moodAI = moodAssistant(q);
     q.boardSharing = new Set();
     q.openProjectCard = async (target, image, view) => {
       try {
@@ -509,17 +863,33 @@ function portalControls(q) {
   menu.setAttribute("aria-label", "Switch creative tool");
   const opt = (key, label) => menu.append(new Option(label, key));
   opt("", "Switch tool");
-  for (const type of ["Cutroom", "SceneFlow"]) {
+  if (moduleGroup) {
+    const views = groupViews(moduleGroup, {
+      writer: q.view ? "View" : "Edit", flow: q.view ? "View" : "Edit",
+      story: q.storyReadOnly ? "View" : "Edit", tabs: q.positionTabs,
+    });
+    for (const view of views) opt("group/" + view, view);
+  } else for (const type of ["Cutroom", "SceneFlow"]) {
     const boards = db.portal.boards.filter((b) => b.type === type);
     if (!boards.length) opt(type, type + " · New");
     else for (const b of boards) opt(type + "/" + b.id, type + " · " + b.name);
   }
-  opt("storyboard", "Storyboard");
-  opt("animatic", "Animatic");
+  if (!moduleGroup) {
+    opt("storyboard", "Storyboard");
+    opt("animatic", "Animatic");
+  }
   menu.onchange = () => {
     const [key, id] = menu.value.split("/");
     menu.value = "";
     if (!key) return;
+    if (key === "group") {
+      return leaveStudio({
+        ...groupQuery(moduleGroup, id),
+        project: portalProjectId,
+        [qRoute === "writer" ? "script" : "flow"]: portalTarget(),
+        groupView: id,
+      });
+    }
     const params = {
       ...selectedDesk,
       project: portalProjectId,
@@ -556,10 +926,10 @@ function portalControls(q) {
       encodeURIComponent(portalMood);
   q.openStory = (shot = "", panel = "", mode = "storyboard") =>
     leaveStudio({
-      ...selectedDesk,
       project: portalProjectId,
-      module: "flow",
-      mode,
+      ...(moduleGroup === "Cutroom"
+        ? { ...groupQuery("Cutroom", "Storyboard"), script: portalTarget(), groupView: "Storyboard" }
+        : { ...selectedDesk, module: "flow", mode }),
       shot,
       panel,
     });
@@ -598,11 +968,22 @@ function portalControls(q) {
       "portalInsert",
     );
     add("Links", "Project links", () => projectButton("Links"), "portalLinks");
+    add("Ask QBoard", "Ask QBoard", () => {
+      if (!portalAssistant.ask) return;
+      const editor = document.querySelector("iframe")?.contentDocument;
+      const card = editor?.querySelector("[data-board-entry][data-selected=true]")?.getAttribute("data-board-entry");
+      tellPortal({type:"khp:ask", project:portalProjectId, board:portalTarget(),
+        card:card || qParams.get("card"),
+        clip:qRoute==="flow" ? currentPortalOrigin()?.id || qParams.get("source") : null});
+    }, "portalAsk");
+    refreshAssistant();
   } else {
     const home = document.querySelector(".portalHome");
-    if (home) home.title = "Back to Modules";
+    if (home) home.title = qRoute === "writer" ? "Back to Cutroom" : "Back to SceneFlow";
+    const view = qParams.get("groupView");
     q.link = () =>
-      location.origin + "/#/Module/" + encodeURIComponent(portalProjectId);
+      location.origin + "/#/Module/" + encodeURIComponent(portalProjectId) +
+      (view && groupViews(moduleGroup).includes(view) ? "/" + encodeURIComponent(view) : "");
   }
   add(
     "×",

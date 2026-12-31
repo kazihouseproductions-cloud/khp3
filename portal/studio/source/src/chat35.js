@@ -29,11 +29,11 @@ function threadRoutes(task,anchor=$('#post')){
   draw()
   if(field==='receiveChannels'){
    const t=tget(id),log=host.parentNode.querySelector('#taskLog,#chatLog,#qLog')
-   if(log)updateLog(log,log.id==='qLog'?chatHistory(taskMessages(id).filter(humanMessage),false,false):artLog(t,log.id==='chatLog'?taskMessages(id):taskChatItems(t)))
+   if(log)updateLog(log,log.id==='qLog'?portalTaskHistory(t):artLog(t,log.id==='chatLog'?taskMessages(id):taskChatItems(t)))
   }
  }
  function pick(anchor,field,title){
-  const all=[...new Set([...selected(field),...channelNames()])]
+  const all=[...new Set([...selected(field),...(qParams.has('localModule')?channelNames():deskChannels().filter(n=>n!=='Item only'))])]
   const menu=pop(anchor,title,'<form class="routeForm35"><strong>'+title+'</strong><input type="search" placeholder="Find or create a thread" aria-label="Thread name"><div>'+all.map(k=>'<label class="filterItem"><input type="checkbox" value="'+E(k)+'" '+(selected(field).includes(k)?'checked':'')+'>#'+E(channelLabel(k))+'</label>').join('')+'</div><button class="tab" type="button" hidden>＋ Create thread</button><button class="primary">Apply</button></form>')
   const form=menu.querySelector('form'),input=form.querySelector('[type=search]'),create=form.querySelector('button[type=button]')
   const name=()=>input.value.trim().replace(/^#/,'').trim()

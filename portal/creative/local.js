@@ -1,3 +1,5 @@
+import { canvasAccess, canvasTasks, isCanvas } from "../canvas-model.mjs";
+import { frontendView } from "../frontend-projection.mjs";
 import { people as fallback } from "../seed.mjs";
 import { can } from "../model.mjs";
 import { areaCounts } from "../picture.mjs";
@@ -34,9 +36,17 @@ export async function init() {
   const record = await r.json();
   board = record.board;
   doc = record.doc;
-  data = await (await fetch(endpoint)).json();
+  data = frontendView(await (await fetch(endpoint)).json());
   const project = data.projects.find((p) => p.id === board.project);
   if (!project) throw Error("This project is unavailable.");
+  if (
+    params.get("canvasEditor") === "1" &&
+    (board.type !== "Moodboard" ||
+      board.id !== boardId ||
+      !isCanvas(doc) ||
+      canvasAccess(project) === "Off")
+  )
+    throw Error("This canvas is unavailable.");
   members = project;
   session = {
     actor: person(id),
@@ -53,6 +63,8 @@ export async function init() {
     board,
     doc,
     session,
+    access: canvasAccess(project),
+    tasks: canvasTasks(data, board),
     counts: areaCounts(data, board.project),
     discussion: { rev: data.rev, cards: cardThreads(data, board) },
     files: board.items
@@ -82,7 +94,8 @@ export async function projectMedia(file, version) {
 export function source(key) {
   const [file, v] = key.split(":");
   if (data?.browserDemo)
-    return data.files.find((f) => f.id === file)?.versions[(Number(v) || 1) - 1]?.demoUrl;
+    return data.files.find((f) => f.id === file)?.versions[(Number(v) || 1) - 1]
+      ?.demoUrl;
   return (
     "/media?as=" +
     encodeURIComponent(id) +
@@ -103,6 +116,23 @@ export function showError(err) {
   document.body.append(panel);
 }
 async function send(action, file, signal, request = crypto.randomUUID()) {
+  if (params.get("canvasEditor") === "1") {
+    const r = await fetch(endpoint, { cache: "no-store", signal });
+    if (!r.ok) throw Error("Reopen Canvas to check access.");
+    const current = frontendView(await r.json());
+    if (
+      current.user !== data.user ||
+      !current.boards.some(
+        (b) => b.id === boardId && b.project === board.project,
+      ) ||
+      canvasAccess(current.projects.find((p) => p.id === board.project)) !==
+        "Edit"
+    )
+      throw Error("Editing access has changed. Reopen Canvas.");
+    if (action.op === "creative" && !isCanvas(action.doc))
+      throw Error("This canvas cannot be saved.");
+    data = current;
+  }
   const header = {
     rev: data.contentRev,
     request,
@@ -117,6 +147,12 @@ async function send(action, file, signal, request = crypto.randomUUID()) {
   const result = await r.json();
   if (!r.ok) throw Error(result.error);
   data = result;
+  if (params.get("canvasEditor") === "1") {
+    parent.postMessage(
+      { type: "khp:canvasChanged", board: boardId, rev: data.rev },
+      location.origin,
+    );
+  }
 }
 export async function postCardMessage(card, text, root, request) {
   await send(cardPost(board, card, text, root), undefined, undefined, request);

@@ -17,6 +17,7 @@ import {
 import { day } from "./seed.mjs";
 import { addDays, begins } from "./calendar.mjs";
 import { pendingExtension } from "./task-work.mjs";
+import { responsible } from "./qboard-model.mjs";
 import { datePlan, moveRange, taskAction } from "./desk-data.mjs";
 import { DeskUndo, PersonFilter } from "./desk-local";
 import { isDone } from "./space-shared";
@@ -41,10 +42,7 @@ export function useCalendarTools(
   const { person, phase, department, color, calendar } = options;
   const patch = (x) => set({ ...options, ...x });
   const matches = (t) =>
-    (!person ||
-      t.owner === person ||
-      local.plans?.[t.id]?.helpers?.includes(person) ||
-      local.plans?.[t.id]?.stageOwner === person) &&
+    (!person || responsible(t, local.plans?.[t.id], person)) &&
     (!phase || t.phase === phase) &&
     (!department || department === t.department);
   const keys = unique(

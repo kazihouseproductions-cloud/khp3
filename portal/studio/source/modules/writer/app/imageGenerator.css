@@ -1,0 +1,105 @@
+.pm-card[data-kind="generator"] {
+  background: white;
+  border: 1px solid #cfd5e5;
+  border-radius: 10px;
+  color: #1a2542;
+  min-width: 245px;
+}
+.pm-generate {
+  padding: 14px;
+  font:
+    13px/1.45 Inter,
+    system-ui,
+    sans-serif;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pm-generate .genLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.pm-generate .genLine strong {
+  font-size: 15px;
+}
+.pm-generate .genLine span:first-child {
+  flex: 1;
+}
+.pm-generate .genBody {
+  cursor: auto;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 12px;
+  user-select: text;
+}
+.pm-generate .genBody img {
+  position: static;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.pm-generate .genBody label {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  font-weight: 520;
+}
+.pm-generate .genChoices {
+  display: grid;
+  gap: 5px;
+  max-height: 150px;
+  overflow: auto;
+}
+.pm-generate .genChoices label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.pm-generate .genBody span,
+.pm-generate .genBody output {
+  font-size: 12px;
+  color: #53617b;
+}
+.pm-generate .genBody output {
+  white-space: pre-wrap;
+  max-height: 170px;
+  overflow: auto;
+  background: #f6f7fc;
+  padding: 9px;
+  border-radius: 6px;
+}
+.pm-generate .genBody :is(button, select, textarea, a) {
+  font: inherit;
+  border-radius: 6px;
+  border: 1px solid #d9dfef;
+  background: #fff;
+  min-height: 30px;
+  width: auto;
+  padding: 5px 9px;
+  color: inherit;
+  cursor: pointer;
+}
+.pm-generate .genBody textarea {
+  cursor: text;
+  width: 100%;
+  resize: vertical;
+}
+.pm-generate .genBody .genAction {
+  background: #5248c5;
+  color: white;
+  border-color: #5248c5;
+  font-weight: 600;
+}
+.pm-generate .genBody button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.pm-generate .genBody :focus-visible {
+  outline: 2px solid #5447c5;
+  outline-offset: 1px;
+}
+.pm-generate .genBody [role="alert"] {
+  color: #a12a42;
+}

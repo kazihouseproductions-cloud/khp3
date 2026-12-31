@@ -61,6 +61,9 @@ export function BoardLinks({doc,boxes,scale,readOnly,canvas}:{doc:Y.Doc;boxes:Ma
    }) as Element|undefined
    const to=target?.getAttribute('data-board-entry'),from=drag!.from
    if(to&&to!==from&&boxes.has(to)&&boxes.has(from)&&canvas.current.contains(target)){
+    const store=doc.getMap<Y.Map<unknown>>('projectMoodPlacements')
+    const kind=store.get(from)?.get('kind')
+    if(kind==='generator'||(store.get(to)?.get('kind')==='generator'&&kind!=='note')){set(null);return}
     const id=JSON.stringify([from,to].sort())
     doc.transact(()=>{if(drag!.old)links.delete(drag!.old);links.set(id,{from,to})})
     pick(id)

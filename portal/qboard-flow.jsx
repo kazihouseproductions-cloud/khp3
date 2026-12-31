@@ -10,6 +10,8 @@ import {
   dates,
   pick,
   Empty,
+  MemberLink,
+  MemberNames,
 } from "./shared";
 import { TaskSymbol } from "./task-symbol";
 import {
@@ -38,7 +40,7 @@ export function StageDecision({ task, plan }) {
   }
   return (
     <section className="stack qbInset">
-      <h3>{name(plan.requestedBy || task.owner)} handed this stage to you</h3>
+      <h3><MemberLink u={plan.requestedBy || task.owner} /> handed this stage to you</h3>
       <Field label="Next stage">
         <input
           placeholder={plan.stage || "Keep current stage"}
@@ -86,18 +88,13 @@ export function ReviewQueue({ task = null, personal = false }) {
     <section className="qbQueue">
       <h3>{task ? "Review history" : "Awaiting a decision"}</h3>
       {handoffs.map((t) => (
-        <button
-          aria-label={"Handoff · " + t.title}
-          className="deskLine"
-          key={t.id}
-          onClick={() => open("Production plan", { task: t.id })}
-        >
+        <div className="deskLine memberActionRow" key={t.id}>
           <TaskSymbol task={t} small />
-          <span>{t.title}</span>
+          <button aria-label={"Handoff · " + t.title} onClick={() => open("Production plan", { task: t.id })}>{t.title}</button>
           <small>
-            Handoff from {name(local.plans[t.id].requestedBy || t.owner)}
+            Handoff from <MemberLink u={local.plans[t.id].requestedBy || t.owner} />
           </small>
-        </button>
+        </div>
       ))}
       {items.map((r) => {
         const t = pick(d.tasks, r.task);
@@ -112,11 +109,11 @@ export function ReviewQueue({ task = null, personal = false }) {
               )}
               {r.type} · {r.status}
               <small>
-                {name(r.by)} → {name(r.to)} · {dates(r.at)} · {r.reason}
+                <MemberLink u={r.by} /> → <MemberLink u={r.to} /> · {dates(r.at)} · {r.reason}
               </small>
               {r.decision && (
                 <small>
-                  {name(r.decision.by)} · {dates(r.decision.at)} ·{" "}
+                  <MemberLink u={r.decision.by} /> · {dates(r.decision.at)} ·{" "}
                   {r.decision.note || r.status}
                 </small>
               )}
@@ -167,7 +164,7 @@ export function ReviewRequest() {
         {task.title} · {ticket.type}
       </h3>
       <p>
-        {name(ticket.by)} · {ticket.reason}
+        <MemberLink u={ticket.by} /> · {ticket.reason}
       </p>
       {planRequests.includes(ticket.type) ? (
         <p>
@@ -256,18 +253,19 @@ export function ProductionSummary({ task }) {
             {totals.hours > 0 && <span>{totals.hours} h</span>}
             {totals.seconds > 0 && <span>{totals.seconds} s</span>}
             {members.length > 0 && (
-              <span>Contributors · {members.map(name).join(", ")}</span>
+              <span>Contributors · <MemberNames ids={members} /></span>
             )}
             {plan.supervisor && (
-              <small>Supervisor · {name(plan.supervisor)}</small>
+              <small>Supervisor · <MemberLink u={plan.supervisor} /></small>
             )}
-            {delegate && <small>Final reviewer · {name(delegate)}</small>}
+            {delegate && <small>Final reviewer · <MemberLink u={delegate} /></small>}
             {plan.handoff && (
-              <Btn onClick={() => open("Production plan", { task: task.id })}>
-                {plan.handoff === id
-                  ? "Review handoff"
-                  : "Waiting for " + name(plan.handoff)}
-              </Btn>
+              <>
+                {plan.handoff !== id && <small>Waiting for <MemberLink u={plan.handoff} /></small>}
+                <Btn onClick={() => open("Production plan", { task: task.id })}>
+                  {plan.handoff === id ? "Review handoff" : "View handoff"}
+                </Btn>
+              </>
             )}
           </div>
           {children.length > 0 && (

@@ -11,11 +11,12 @@ import {
   Link2,
   ListTodo,
   MessageSquare,
+  MessagesSquare,
+  CircleCheckBig,
   MousePointer2,
   Redo2,
-  Rocket,
+  PencilRuler,
   RotateCcw,
-  SquareDashed,
   StickyNote,
   Table2,
   Type,
@@ -58,6 +59,8 @@ export function Sidebar({
   boardTitle,
   onTitleChange,
   readOnlyTitle = false,
+  readOnly=false,
+  onMessages, onTasks,
   tool,
   onTool,
   onAdd,
@@ -68,6 +71,9 @@ export function Sidebar({
   boardTitle: string;
   onTitleChange: (title: string) => void;
   readOnlyTitle?: boolean;
+  readOnly?: boolean;
+  onMessages: () => void;
+  onTasks: () => void;
   tool: Tool;
   onTool: (tool: Tool) => void;
   onAdd: (kind: ItemKind) => void;
@@ -76,13 +82,10 @@ export function Sidebar({
   onBrowse: () => void;
 }) {
   return (
-    <aside className="tool-panel" aria-label="Moodboard tools">
+    <aside className="tool-panel" aria-label="Canvas tools">
       <div className="brand-heading">
-        <span className="moodboard-mark" aria-hidden="true">
-          <SquareDashed size={24} />
-          <Rocket size={24} />
-        </span>
-        <h1 className="font-semibold">Moodboard</h1>
+        <PencilRuler size={21} aria-hidden="true" />
+        <h1 className="font-semibold">Canvas</h1>
       </div>
       <BoardTitle
         key={boardTitle}
@@ -90,7 +93,7 @@ export function Sidebar({
         onChange={onTitleChange}
         readOnly={readOnlyTitle}
       />
-      <nav className="creation-tools" aria-label="Add to board">
+      {!readOnly && <nav className="creation-tools" aria-label="Add to board">
         {creationTools.map((kind) => {
           const Icon = itemIcons[kind];
           return (
@@ -118,9 +121,9 @@ export function Sidebar({
           <ArrowUpRight />
           <span>Connect</span>
         </button>
-      </nav>
-      <div className="navigation-tools" role="toolbar" aria-label="Canvas tools">
-        {pointerTools.map(({ id, label, icon: Icon, shortcut }) => (
+      </nav>}
+      <div className="navigation-tools" role="toolbar" aria-label="Canvas navigation">
+        {pointerTools.filter(({id})=>!readOnly||id!=="comment").map(({ id, label, icon: Icon, shortcut }) => (
           <button
             className="tool-button"
             type="button"
@@ -134,9 +137,15 @@ export function Sidebar({
             <span>{label}</span>
           </button>
         ))}
-        <button type="button" className="tool-button" onClick={onBrowse} title="From project" aria-label="From project">
-          <FolderOpen /><span>From project</span>
+        <button type="button" className="tool-button" onClick={onTasks} title="Canvas tasks" aria-label="Tasks">
+          <CircleCheckBig /><span>Tasks</span>
         </button>
+        <button type="button" className="tool-button" onClick={onMessages} title="Messages" aria-label="Messages">
+          <MessagesSquare /><span>Messages</span>
+        </button>
+        {!readOnly && <button type="button" className="tool-button" onClick={onBrowse} title="From project" aria-label="From project">
+          <FolderOpen /><span>From project</span>
+        </button>}
         <button type="button" className="tool-button" onClick={onProject} title="Project links" aria-label="Project links">
           <Link2 /><span>Project links</span>
         </button>
@@ -150,7 +159,6 @@ export function Sidebar({
           <span>Close board</span>
         </button>
       </div>
-      <div className="brand-footer"><strong>KHP PORTAL</strong> <span>v0.1alpha</span></div>
     </aside>
   );
 }

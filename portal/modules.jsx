@@ -1,10 +1,10 @@
 // @ts-check
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
   Layers,
   Plus,
-  ChevronRight,
-  ChevronDown,
+  MessageSquare,
+  Eye,
   FilePenLine,
   PanelsTopLeft,
   Film,
@@ -17,6 +17,7 @@ import {
   FolderOpen,
   BookOpen,
   Clapperboard,
+  PencilRuler,
   Search,
   MoreHorizontal,
   LayoutGrid,
@@ -49,6 +50,17 @@ import {
   localRole,
   visibleLocal,
 } from "./module-model.mjs";
+import {
+  groupKinds,
+  groupRoute,
+  groupViews,
+  groupsFor,
+} from "./module-groups.mjs";
+import {
+  collectionRoute,
+  studioFor,
+  studioIndex,
+} from "./workspace-navigation.mjs";
 import { boardRef } from "./creative-links.mjs";
 import { boardRoute } from "./space-directory";
 import { ProjectLocation } from "./project-navigation";
@@ -83,6 +95,10 @@ const tones = [
   "#3061a4",
 ];
 function Mark({ tool, size = 18 }) {
+  if (tool === "Feedback")
+    return <MessageSquare aria-hidden="true" size={size} color="#a86019" />;
+  if (tool === "View")
+    return <Eye aria-hidden="true" size={size} color="#0e7e91" />;
   const i = moduleKinds.indexOf(tool),
     Icon = symbols[i] || Layers;
   return (
@@ -91,31 +107,50 @@ function Mark({ tool, size = 18 }) {
 }
 function ModulePicker({
   choose,
-  selected = "",
-  disabled = false,
-  location = "",
+  selected,
+  disabled,
+  individual,
+  onSwitch,
+  family,
 }) {
+  const choices = individual
+    ? moduleKinds.filter(
+        (k) => !groupKinds.includes(k) && (!family || family === studioFor(k)),
+      )
+    : groupKinds;
   return (
-    <div
-      className={location ? "moduleTools" : "typePicker"}
-      role="group"
-      aria-labelledby={location ? "addModuleLabel" : undefined}
-      aria-label={location ? undefined : "Choose module type"}
-    >
-      {moduleKinds.map((tool) => (
+    <>
+      <div
+        className={"typePicker" + (individual ? "" : " groupTypes")}
+        role="group"
+        aria-label="Choose file type"
+      >
+        {choices.map((tool) => (
+          <button
+            type="button"
+            key={tool}
+            disabled={disabled}
+            aria-pressed={tool === selected}
+            onClick={() => choose(tool)}
+          >
+            <Mark tool={tool} size={19} />
+            <span>{tool}</span>
+          </button>
+        ))}
+      </div>
+      {!family && (
         <button
+          className="moduleKindSwitch"
           type="button"
-          key={tool}
           disabled={disabled}
-          title={location ? "Create " + tool + " in " + location : undefined}
-          aria-pressed={location ? undefined : tool === selected}
-          onClick={() => choose(tool)}
+          onClick={onSwitch}
         >
-          <Mark tool={tool} size={19} />
-          <span>{tool}</span>
+          {individual
+            ? "Create a connected group"
+            : "Create an individual file"}
         </button>
-      ))}
-    </div>
+      )}
+    </>
   );
 }
 function remember(storage, key, value) {
@@ -135,110 +170,130 @@ function recall(storage, key) {
 function contextScope(page, pid) {
   if (page === "Projects" && pid) return "p:" + pid;
   if (page === "Divisions" && pid) return "d:" + pid;
-  return page === "Modules" && pid ? pid : "General";
+  return studioIndex(page, pid) && pid ? pid : "General";
 }
-export function ModuleNav({ shrink, close }) {
-  const { go, page, pid, tab, open } = use();
-  const [expanded, toggle] = useState(
-    () => recall(sessionStorage, "khp/module-menu") === "open",
-  );
-  const current = page === "Modules",
-    scope = contextScope(page, pid);
-  const expand = (value) => {
-    toggle(value);
-    remember(sessionStorage, "khp/module-menu", value ? "open" : "closed");
-  };
+export function StudioNav({ close }) {
+  const { go, page, pid } = use();
   return (
-    <div className="group moduleNav">
-      <div className={"moduleToggle" + (current ? " current" : "")}>
-        <button
-          className={"navitem" + (current ? " selected" : "")}
-          title="Modules"
-          aria-label="Modules"
-          aria-current={current ? "page" : undefined}
-          onClick={() => {
-            expand(true);
-            go("Modules", scope);
-          }}
-        >
-          <Layers size={18} />
-          <span>Modules</span>
-        </button>
-        {!shrink && (
+    <div className="group studioNav">
+      {[...groupKinds, "Canvas"].map((family) => {
+        const Icon =
+          family === "Canvas"
+            ? PencilRuler
+            : family === "Cutroom"
+              ? BookOpen
+              : Clapperboard;
+        return (
           <button
-            aria-label="Toggle Modules"
-            aria-controls="moduleTypes"
-            aria-expanded={expanded}
-            onClick={() => expand(!expanded)}
+            key={family}
+            className={"navitem" + (page === family ? " selected" : "")}
+            title={family}
+            aria-label={family}
+            aria-current={page === family ? "page" : undefined}
+            onClick={() => {
+              close();
+              const current = contextScope(page, pid);
+              go(
+                family,
+                family === "Canvas" && current.startsWith("d:")
+                  ? "General"
+                  : current,
+              );
+            }}
           >
-            {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+            <Icon size={18} />
+            <span>{family}</span>
           </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ModuleGroup({ type, item, views, create, details, compact }) {
+  const title = item?.name || "Start a new " + type;
+  const label = item ? title + " · " + type : "New " + type;
+  return (
+    <article
+      className={
+        "toolGroup " +
+        (type === "Cutroom" ? "writerGroup" : "flowGroup") +
+        (compact ? " groupList" : "") +
+        (item ? "" : " emptyGroup")
+      }
+      aria-label={label}
+      onContextMenu={(e) => {
+        if (item && !e.target.closest("a")) {
+          e.preventDefault();
+          details(item);
+        }
+      }}
+    >
+      <div className="toolGroupHeading">
+        <Mark tool={type} size={20} />
+        <div>
+          <h3>{title}</h3>
+        </div>
+        {item && (
+          <Btn
+            icon={MoreHorizontal}
+            className="ghost"
+            label={"Options for " + label}
+            onClick={() => details(item)}
+          />
         )}
       </div>
-      <div hidden={!expanded || shrink} id="moduleTypes">
-        <button
-          className="navitem"
-          onClick={() => {
-            close();
-            open("New module", { scope });
-          }}
-        >
-          <Plus size={16} />
-          Module
-        </button>
-        {moduleKinds.map((tool) => (
-          <button
-            className={"navitem" + (current && tab === tool ? " selected" : "")}
-            aria-pressed={current && tab === tool}
-            key={tool}
-            onClick={() => go("Modules", scope, tool)}
-          >
-            <Mark tool={tool} />
-            {tool}
-          </button>
-        ))}
+      <div className="innerModules">
+        {views.map((view) => {
+          const content = (
+            <>
+              <Mark tool={view} size={19} />
+              <span>{view}</span>
+            </>
+          );
+          if (!item)
+            return (
+              <button
+                type="button"
+                key={view}
+                title={"Create " + type + " and open " + view}
+                onClick={() => create(view)}
+              >
+                {content}
+              </button>
+            );
+          return (
+            <a
+              key={view}
+              href={moduleHref(item, false, view)}
+              target="_blank"
+              rel="noopener"
+              title={title + " · Open " + view + " in a new tab"}
+            >
+              {content}
+            </a>
+          );
+        })}
       </div>
-    </div>
+    </article>
   );
 }
 function route(item) {
   if (item.local) return ["Module", item.id];
   return boardRoute(item.board, item.tool);
 }
-export function moduleHref(item, copy = false) {
+export function moduleHref(item, copy = false, view = "") {
   const url = new URL("/", location.origin);
   if (!copy && new URLSearchParams(location.search).has("as"))
     url.searchParams.set("as", id);
-  url.hash = "/" + route(item).map(encodeURIComponent).join("/");
+  url.hash =
+    "/" +
+    (view ? groupRoute(item, view) : route(item))
+      .map(encodeURIComponent)
+      .join("/");
   return url.href;
 }
-export function Modules() {
-  const { d, pid, tab, go, open, modules } = use();
-  const list = scopes(d);
-  const chosen = list.find((a) => a.id === pid) || list[0],
-    scope = chosen.id;
-  const tool = moduleKinds.includes(tab) ? tab : "";
-  const [query, search] = useState("");
-  const [compact, layout] = useState(
-    () => recall(localStorage, "khp/modules/layout/" + id) === "list",
-  );
-  const changeLayout = () => {
-    layout(!compact);
-    remember(
-      localStorage,
-      "khp/modules/layout/" + id,
-      !compact ? "list" : "icons",
-    );
-  };
-  const selectScope = (value) => {
-    search("");
-    go("Modules", value, tool || "Overview");
-  };
-  const results = catalogItems(d, modules.db, scope, tool, query);
-  const selectType = (value) => go("Modules", scope, value || "Overview");
-  const isProject = scope.startsWith("p:");
-  const newModule = (kind = tool || "Script") =>
-    open("New module", { scope, tool: kind, clearSearch: () => search("") });
+export function LocationRail({ family, list, scope, selectScope }) {
   const button = (s) => (
     <button
       key={s.id}
@@ -257,151 +312,284 @@ export function Modules() {
     </button>
   );
   return (
+    <section className="moduleScopes" aria-label={family + " locations"}>
+      <div className="scopeList">
+        {button(list[0])}
+        {["Projects", "Departments"]
+          .filter((group) => list.some((s) => s.group === group))
+          .map((group) => (
+            <div key={group}>
+              <h3>{group}</h3>
+              {list.filter((s) => s.group === group).map(button)}
+            </div>
+          ))}
+      </div>
+      <Select
+        label={family + " location"}
+        value={scope}
+        options={list.map((s) => [
+          s.id,
+          s.group ? s.group + " / " + s.label : s.name,
+        ])}
+        onChange={selectScope}
+      />
+    </section>
+  );
+}
+
+export function StudioCollection() {
+  const { d, page: family, pid, tab, go, open, modules } = use();
+  const list = scopes(d);
+  const chosen = list.find((a) => a.id === pid) || list[0],
+    scope = chosen.id;
+  const filters = moduleKinds.filter(
+    (k) => !groupKinds.includes(k) && studioFor(k) === family,
+  );
+  const tool = filters.includes(tab) ? tab : "";
+  const files = tab === "Files" || !!tool;
+  const title = files ? "individual files" : family + "s";
+  const searchLabel = "Search " + (files ? title : family);
+  const [query, search] = useState("");
+  const [compact, layout] = useState(
+    () => recall(localStorage, "khp/modules/layout/" + id) === "list",
+  );
+  const changeLayout = () => {
+    layout(!compact);
+    remember(
+      localStorage,
+      "khp/modules/layout/" + id,
+      !compact ? "list" : "icons",
+    );
+  };
+  const selectScope = (value) => {
+    search("");
+    go(family, value, ...(files ? [tool || "Files"] : []));
+  };
+  const { groups, singles: results } = groupsFor(
+    d,
+    modules.db,
+    scope,
+    tool,
+    query,
+    family,
+  );
+  const selectType = (value) => go(family, scope, value || "Files");
+  const isProject = scope.startsWith("p:");
+  const project = isProject
+    ? d.projects.find((p) => p.id === scope.slice(2))
+    : null;
+  const canCreate = (kind) =>
+    placements(d, kind).some((x) => x.scope === scope && !x.parent);
+  const firstFile = tool || filters.find(canCreate) || filters[0];
+  const canAdd = files ? filters.some(canCreate) : canCreate(family);
+  const newModule = (view = "") =>
+    open("New module", {
+      scope,
+      family,
+      individual: files,
+      tool: files ? firstFile : family,
+      view,
+      clearSearch: () => search(""),
+    });
+  const details = (item) =>
+    open("Module details", { scope, moduleId: item.id });
+  const filtering = !!(tool || query.trim());
+  const showFilters = filtering || (files ? !!results.length : !!groups.length);
+  const views = groupViews(family, project?.moduleRights);
+  const rows = groups.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const showTemplate =
+    !files && !rows.length && !filtering && canAdd && views.length > 0;
+  return (
     <>
       <Heading
         actions={
-          <Btn className="primary" icon={Plus} onClick={() => newModule()}>
-            Module
+          <Btn
+            className="primary"
+            icon={Plus}
+            disabled={!canAdd}
+            title={!canAdd ? "Edit access is required." : undefined}
+            onClick={() => newModule()}
+          >
+            {files ? "New file" : "Add new " + family}
           </Btn>
         }
       >
-        Modules
+        {family}
       </Heading>
       <div className="modulesPage">
-        <section className="moduleScopes" aria-label="Module locations">
-          <div className="scopeList">
-            {button(list[0])}
-            {["Projects", "Departments"].map((group) => (
-              <div key={group}>
-                <h3>{group}</h3>
-                {list.filter((s) => s.group === group).map(button)}
-              </div>
-            ))}
-          </div>
-          <Select
-            label="Module location"
-            value={scope}
-            options={list.map((s) => [
-              s.id,
-              s.group ? s.group + " / " + s.label : s.name,
-            ])}
-            onChange={selectScope}
-          />
-        </section>
+        <LocationRail
+          family={family}
+          list={list}
+          scope={scope}
+          selectScope={selectScope}
+        />
         <section className="moduleContents">
           <div className="between wrap modulePath">
-            <h2>
-              {isProject ? (
-                <ProjectLocation project={scope.slice(2)} />
-              ) : (
-                chosen.name
+            <div className="moduleLocationTitle">
+              <h2>
+                {isProject ? (
+                  <ProjectLocation project={scope.slice(2)} />
+                ) : (
+                  chosen.name
+                )}
+              </h2>
+              {scope !== "General" && (
+                <Btn
+                  className="ghost"
+                  icon={FolderTree}
+                  onClick={() =>
+                    go(
+                      isProject ? "Projects" : "Divisions",
+                      scope.slice(2),
+                      "Directory",
+                    )
+                  }
+                >
+                  Open directory <ArrowUpRight size={14} />
+                </Btn>
               )}
-            </h2>
-            {scope !== "General" && (
-              <Btn
-                className="ghost"
-                icon={FolderTree}
-                onClick={() =>
-                  go(
-                    isProject ? "Projects" : "Divisions",
-                    scope.slice(2),
-                    "Directory",
-                  )
-                }
-              >
-                Open directory <ArrowUpRight size={14} />
-              </Btn>
-            )}
-          </div>
-          <h3 className="moduleAdd" id="addModuleLabel">
-            + Add New
-          </h3>
-          <ModulePicker choose={newModule} location={chosen.name} />
-          <div className="moduleFilters">
-            <label className="moduleSearch">
-              <Search size={16} />
-              <input
-                type="search"
-                aria-label="Search modules"
-                placeholder="Search modules"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-            </label>
-            <Select
-              label="Module type"
-              first="All modules"
-              value={tool}
-              options={moduleKinds}
-              onChange={selectType}
-            />
-            <Btn icon={compact ? LayoutGrid : List} onClick={changeLayout}>
-              {compact ? "Icons" : "List"}
+            </div>
+            <Btn
+              className="ghost"
+              icon={files ? Layers : FileText}
+              onClick={() => go(family, scope, ...(files ? [] : ["Files"]))}
+            >
+              {files ? "Back to " + family + "s" : "Individual files"}
             </Btn>
           </div>
           {modules.error && <p role="alert">{modules.error}</p>}
           {!modules.db && !modules.error ? (
             <p role="status">Loading modules…</p>
-          ) : results.length ? (
-            <div className={compact ? "moduleFiles listMode" : "moduleFiles"}>
-              {results.map((item) => {
-                const details = () =>
-                  open("Module details", { scope, moduleId: item.id });
-                return (
-                  <article
-                    key={item.id}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      details();
-                    }}
-                  >
-                    <a
-                      href={moduleHref(item)}
-                      target="_blank"
-                      rel="noopener"
-                      title={
-                        item.name + " · " + item.tool + " · Open in new tab"
-                      }
-                    >
-                      <Mark tool={item.tool} size={compact ? 20 : 28} />
-                      <strong>{item.name}</strong>
-                      <small>{item.tool}</small>
-                      {compact && (
-                        <small>{item.updated ? since(item.updated) : ""}</small>
-                      )}
-                    </a>
-                    <Btn
-                      icon={MoreHorizontal}
-                      label={"Options for " + item.name + " · " + item.tool}
-                      className="ghost"
-                      onClick={details}
-                    />
-                  </article>
-                );
-              })}
-            </div>
           ) : (
-            <div className="moduleEmpty">
-              <Empty>
-                {query || tool
-                  ? "No matching modules here."
-                  : "No modules here yet."}
-              </Empty>
-              {query || tool ? (
-                <Btn
-                  onClick={() => {
-                    search("");
-                    selectType("");
-                  }}
-                >
-                  Clear filters
-                </Btn>
-              ) : (
-                <Btn icon={Plus} onClick={() => newModule()}>
-                  New module
-                </Btn>
+            <>
+              {showFilters && (
+                <div className="moduleFilters">
+                  <label className="moduleSearch">
+                    <Search size={16} />
+                    <input
+                      type="search"
+                      aria-label={searchLabel}
+                      placeholder={searchLabel}
+                      value={query}
+                      onChange={(e) => search(e.target.value)}
+                    />
+                  </label>
+                  {files && (
+                    <Select
+                      label="File type"
+                      first="All file types"
+                      value={tool}
+                      options={filters}
+                      onChange={selectType}
+                    />
+                  )}
+                  <Btn
+                    icon={compact ? LayoutGrid : List}
+                    onClick={changeLayout}
+                  >
+                    {compact ? "Icons" : "List"}
+                  </Btn>
+                </div>
               )}
-            </div>
+              {!files && (rows.length > 0 || showTemplate) && (
+                <div
+                  className={"moduleGroups" + (compact ? " compactGroups" : "")}
+                >
+                  {rows.map((item) => (
+                    <Fragment key={item.id}>
+                      <ModuleGroup
+                        type={family}
+                        item={item}
+                        views={item.views}
+                        create={newModule}
+                        details={details}
+                        compact={compact}
+                      />
+                    </Fragment>
+                  ))}
+                  {showTemplate && (
+                    <ModuleGroup
+                      type={family}
+                      item={null}
+                      views={views}
+                      create={newModule}
+                      details={details}
+                      compact={compact}
+                    />
+                  )}
+                </div>
+              )}
+              {files && (
+                <div className="individualModules">
+                  <h3>Individual files</h3>
+                  <div
+                    className={compact ? "moduleFiles listMode" : "moduleFiles"}
+                  >
+                    {results.map((item) => {
+                      const details = () =>
+                        open("Module details", { scope, moduleId: item.id });
+                      return (
+                        <article
+                          key={item.id}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            details();
+                          }}
+                        >
+                          <a
+                            href={moduleHref(item)}
+                            target="_blank"
+                            rel="noopener"
+                            title={
+                              item.name +
+                              " · " +
+                              item.tool +
+                              " · Open in new tab"
+                            }
+                          >
+                            <Mark tool={item.tool} size={compact ? 20 : 28} />
+                            <strong>{item.name}</strong>
+                            <small>{item.tool}</small>
+                            {compact && (
+                              <small>
+                                {item.updated ? since(item.updated) : ""}
+                              </small>
+                            )}
+                          </a>
+                          <Btn
+                            icon={MoreHorizontal}
+                            label={
+                              "Options for " + item.name + " · " + item.tool
+                            }
+                            className="ghost"
+                            onClick={details}
+                          />
+                        </article>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              {(files ? !results.length : !rows.length && !showTemplate) && (
+                <div className="moduleEmpty">
+                  <Empty>
+                    {filtering
+                      ? "No matching " + title + "."
+                      : "No " + title + " in this location."}
+                  </Empty>
+                  {filtering && (
+                    <Btn
+                      onClick={() => {
+                        search("");
+                        if (files) selectType("");
+                      }}
+                    >
+                      Clear filters
+                    </Btn>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </section>
       </div>
@@ -411,7 +599,14 @@ export function Modules() {
 
 export function NewModule() {
   const { d, modal, send, modules, show, busy, go, page } = use();
-  const [tool, select] = useState(modal.tool || "Script");
+  const [tool, select] = useState(modal.tool || "Cutroom");
+  const group = groupKinds.includes(tool);
+  const entryView =
+    group && tool === modal.tool && groupViews(tool).includes(modal.view)
+      ? modal.view
+      : "";
+  const inCollection = studioIndex(page, modal.scope);
+  const openAfter = !group || !!entryView || !inCollection;
   const [where, place] = useState({
     scope: modal.scope || "General",
     parent: modal.parent || "",
@@ -431,16 +626,16 @@ export function NewModule() {
     custom ??
     (dest && dest.scope !== "General" ? dest.name : "Untitled " + tool);
   const finish = () => {
-    if (page !== "Modules") return show(null);
+    if (!inCollection) return show(null);
     modal.clearSearch?.();
-    go("Modules", dest.scope);
+    go(...collectionRoute(tool, dest.scope));
   };
   const submit = async (e) => {
     e.preventDefault();
     if (!dest || busy || pending || !name.trim()) return;
     waiting(true);
     warn("");
-    const tab = window.open("about:blank", "_blank");
+    const tab = openAfter ? window.open("about:blank", "_blank") : null;
     if (tab) tab.opener = null;
     try {
       let item;
@@ -471,7 +666,7 @@ export function NewModule() {
             project: target.id,
             destination: { space: dest.scope, parent: dest.parent, tool: kind },
           },
-          "Module created",
+          group ? tool + " created" : "File created",
           undefined,
           undefined,
           (s) => (message = s),
@@ -494,7 +689,11 @@ export function NewModule() {
           );
         item = { board, tool };
       }
-      const url = moduleHref(item);
+      if (!openAfter) {
+        finish();
+        return;
+      }
+      const url = moduleHref(item, false, entryView);
       if (tab && !tab.closed) {
         tab.location.replace(url);
         finish();
@@ -509,7 +708,9 @@ export function NewModule() {
   if (created)
     return (
       <div className="stack">
-        <p>Module created. Open it in a new tab to continue.</p>
+        <p>
+          {group ? tool : "File"} created. Open it in a new tab to continue.
+        </p>
         <a
           className="btn primary"
           href={created}
@@ -517,20 +718,36 @@ export function NewModule() {
           rel="noopener"
           onClick={finish}
         >
-          Open module <ExternalLink size={15} />
+          Open <ExternalLink size={15} />
         </a>
       </div>
     );
   return (
     <form className="stack moduleCreate" onSubmit={submit}>
-      <ModulePicker
-        selected={tool}
-        disabled={pending}
-        choose={(k) => {
-          select(k);
-          warn("");
-        }}
-      />
+      {(!modal.family || !group) && (
+        <ModulePicker
+          family={modal.family}
+          individual={!group}
+          onSwitch={() => {
+            select(group ? "Script" : "Cutroom");
+            warn("");
+          }}
+          selected={tool}
+          disabled={pending}
+          choose={(k) => {
+            select(k);
+            warn("");
+          }}
+        />
+      )}
+      {group && (
+        <div className="moduleSummary">
+          <strong>
+            {entryView ? "Opens in " + entryView : "Included tools"}
+          </strong>
+          <p>{groupViews(tool, target?.moduleRights).join(" · ")}</p>
+        </div>
+      )}
       <Field label="Name">
         <input
           required
@@ -568,12 +785,12 @@ export function NewModule() {
       )}
       {!dest ? (
         <small role="alert">
-          Choose a location with permission to create this module.
+          Choose a location where you can create files.
         </small>
       ) : (
         !target && (
           <small>
-            This module is saved in this browser.{" "}
+            This {group ? "group" : "file"} is saved in this browser.{" "}
             {dest.scope === "General"
               ? "Only you can open it until you share it."
               : "This department has no editable project for this tool."}
@@ -592,7 +809,8 @@ export function NewModule() {
             !dest || pending || busy || !name.trim() || (!target && !modules.db)
           }
         >
-          {pending ? "Creating…" : "Create & open"} <ExternalLink size={15} />
+          {pending ? "Creating…" : openAfter ? "Create & open" : "Create group"}{" "}
+          {openAfter && <ExternalLink size={15} />}
         </Btn>
       </div>
     </form>
@@ -604,7 +822,7 @@ export function ModuleDetails() {
   const [view, switchTo] = useState("details"),
     [copied, copy] = useState(false);
   const row = catalogItems(d, modules.db, scope).find((x) => x.id === moduleId);
-  if (!row) return <Empty>This module is no longer available.</Empty>;
+  if (!row) return <Empty>This file is no longer available.</Empty>;
   const item = visibleLocal(modules.db, d, moduleId);
   const dest = scopes(d).find((s) => s.id === scope);
   const copyLink = async () => {
@@ -613,7 +831,7 @@ export function ModuleDetails() {
       await navigator.clipboard.writeText(url);
       copy(true);
     } catch {
-      window.prompt("Copy module link", url);
+      window.prompt("Copy link", url);
     }
   };
   return (
@@ -721,7 +939,7 @@ function StandaloneActions({ file, view }) {
       );
       if (link) {
         show(null);
-        go("Modules", scope);
+        go(...collectionRoute(file.tool, scope));
       } else {
         write("");
         select("");

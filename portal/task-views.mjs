@@ -1,5 +1,20 @@
 // @ts-check
 import { taskStatus } from "./task-status.mjs";
+// Assignment filters are broader than edit rights. Only the primary owner
+// and existing managers can change the task or move its phase.
+export function assignedTo(task, person) {
+  return !!person && (task.owner === person || !!task.studioAssignees?.includes(person));
+}
+
+export function studioAssignments(project, owner, others, supervisor) {
+  const assignees = owner
+    ? [...new Set([owner, ...others.filter((k) => project.participants.includes(k))])]
+    : [];
+  return {
+    studioAssignees: assignees,
+    studioSupervisor: project.participants.includes(supervisor) ? supervisor : "",
+  };
+}
 export function taskView(task, project) {
   if (task.phase === project.done) return "Complete";
   if (task.review === "Changes requested") return "Active";

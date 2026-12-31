@@ -1,0 +1,187 @@
+.canvasEditor .link-heading:has(.taskSymbol) {
+  color: #4b5573;
+  font-size: 12px;
+  font-weight: 550;
+  padding-block: 8px;
+}
+.canvasEditor .link-heading .taskSymbol {
+  width: 19px;
+  height: 19px;
+  padding: 2px;
+  background: #eeedff;
+  color: var(--portal-action);
+  border-radius: 4px;
+  stroke-width: 2.4;
+}
+.canvasEditor .tool-panel {
+  color: var(--ink, #182442);
+  border-color: #d7dff0;
+  border-radius: 12px;
+  padding: 14px;
+  width: 202px;
+  gap: 0;
+}
+.canvasEditor .brand-heading {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  height: auto;
+  min-height: 30px;
+  margin: 0 4px 9px;
+  color: #182442;
+}
+.canvasEditor .brand-heading svg {
+  color: var(--portal-action);
+}
+.canvasEditor .brand-heading h1 {
+  font-size: 19px;
+  line-height: 1.3;
+  letter-spacing: -0.6px;
+}
+.canvasEditor .creation-tools,
+.canvasEditor .navigation-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+  padding: 7px 0 0;
+  min-height: auto;
+  margin-top: 7px;
+  border-color: #e2e6f0;
+  border-bottom: none;
+}
+.canvasEditor .tool-button,
+.canvasEditor .navigation-tools .tool-button {
+  min-height: 32px;
+  height: 32px;
+  border-radius: 6px;
+  gap: 10px;
+  font-size: 13px;
+  padding: 5px 9px;
+  font-weight: 500;
+  justify-content: flex-start;
+}
+.canvasEditor .tool-button svg {
+  width: 16px;
+  height: 16px;
+}
+.canvasEditor .tool-button[aria-pressed="true"] {
+  background: #eeedff;
+  color: #4436bf;
+}
+.canvasEditor .navigation-tools .exit-button {
+  margin-top: 4px;
+}
+.canvasEditor .tool-button:hover {
+  background: #f1f3fa;
+  color: #3129a5;
+}
+.canvasSave {
+  position: fixed;
+  top: 13px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  background: #fffffff2;
+  border: 1px solid #e2e6f0;
+  border-radius: 8px;
+  padding: 5px 10px;
+  color: #56637b;
+  z-index: 48;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 60vw;
+}
+.canvasSave button {
+  color: #4436bf;
+  font-weight: 600;
+}
+.canvasSave:has(button) {
+  color: #a23244;
+}
+.canvasViewer .element-list .icon-button,
+.canvasViewer .element-list .layer-grab,
+.canvasViewer .selection-actions,
+.canvasViewer .bottom-toolbar [aria-label="Comment"] {
+  display: none;
+}
+@media (min-width: 1101px) {
+  .canvasEditor .bottom-toolbar {
+    max-width: calc(100% - 660px);
+  }
+  .canvasEditor .canvas-status {
+    left: 232px;
+    bottom: 46px;
+  }
+}
+@media (min-width: 721px) and (max-width: 1100px) {
+  .canvasEditor .canvas-status {
+    left: 230px;
+    bottom: 95px;
+  }
+}
+.canvasEditor .tool-button:focus-visible {
+  outline: 2px solid var(--portal-action);
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .canvasEditor .tool-panel {
+    left: 6px;
+    top: 6px;
+    bottom: 6px;
+    width: 56px;
+    padding: 6px;
+    overflow-x: hidden;
+  }
+  .canvasEditor .brand-heading {
+    justify-content: center;
+  }
+  .canvasEditor .tool-button span,
+  .canvasEditor .brand-heading h1,
+  .canvasEditor .board-name-field > span {
+    display: none;
+  }
+  .canvasEditor .board-name-field {
+    display: block;
+    position: fixed;
+    top: 13px;
+    left: 72px;
+    right: 68px;
+    width: auto;
+    margin: 0;
+    padding: 7px 12px;
+    border: 1px solid #d7dff0;
+    border-radius: 8px;
+    background: white;
+  }
+  .canvasEditor .board-name-field input {
+    display: block;
+    font-size: 13px;
+  }
+  .canvasSave {
+    top: auto;
+    bottom: 84px;
+    right: 18px;
+    left: auto;
+    transform: none;
+    max-width: 55vw;
+  }
+  .canvasSave:has(button) {
+    max-width: calc(100vw - 90px);
+    bottom: 128px;
+  }
+  .canvasEditor .canvas-status {
+    left: 77px;
+    bottom: 84px;
+  }
+  .canvasEditor .tool-button,
+  .canvasEditor .navigation-tools .tool-button {
+    justify-content: center;
+    width: 42px;
+    height: 38px;
+    min-height: 38px;
+  }
+}

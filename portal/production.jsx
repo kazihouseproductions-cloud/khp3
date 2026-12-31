@@ -1,4 +1,5 @@
 import { ProjectLocation } from "./project-navigation";
+import { assignedTo } from "./task-views.mjs";
 import React, { useState, useRef, useEffect } from "react";
 import {
   ArrowUpRight,
@@ -33,6 +34,7 @@ import {
   matches,
   useViewSetting,
   Badge,
+  MemberLink,
 } from "./shared";
 import { TaskSymbol } from "./task-symbol";
 import {
@@ -138,7 +140,7 @@ function useInsert(b) {
     show(null);
   };
 }
-export function FromProject({ b, initialClip, story = false, scene }) {
+export function FromProject({ b, initialClip, story = false, scene, projectWork=false }) {
   const { d, send, busy } = use();
   const insert = useInsert(b);
   const mood = b.type === "Moodboard";
@@ -146,7 +148,7 @@ export function FromProject({ b, initialClip, story = false, scene }) {
     image = mood || story || writer;
   const [anchor, setAnchor] = useState(scene || b.scenes?.[0]?.id || "");
   const [q, search] = useState(""),
-    [tab, change] = useState("Project Files");
+    [tab, change] = useState(projectWork && mood ? "Project work" : "Project Files");
   const [target, setTarget] = useState(initialClip || ""),
     [versions, setVersions] = useState({});
   const files = d.files.filter((f) => f.project === b.project);
@@ -207,9 +209,8 @@ export function FromProject({ b, initialClip, story = false, scene }) {
               <div className="prodGrow">
                 <strong>{c.title}</strong>
                 <small>
-                  {[c.target.kind, c.detail, c.owner && name(c.owner)]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  {[c.target.kind, c.detail].filter(Boolean).join(" · ")}
+                  {c.owner && <> · <MemberLink u={c.owner} /></>}
                 </small>
               </div>
               <Btn
@@ -288,7 +289,7 @@ export function FromProject({ b, initialClip, story = false, scene }) {
                   <strong title={item.name}>{item.name}</strong>
                   <small>
                     {item.folder ||
-                      "Added by " + name(item.versions[version - 1].owner)}
+                      <>Added by <MemberLink u={item.versions[version - 1].owner}/></>}
                   </small>
                   <div className="between">
                     {item.versions?.length > 1 ? (
@@ -410,7 +411,7 @@ function Compare({ shot }) {
               onError={() => fail(true)}
             />
             <small>
-              {t.stage} · {t.author || name(file.versions[t.version - 1].owner)}
+              {t.stage} · {t.author || <MemberLink u={file.versions[t.version - 1].owner} />}
             </small>
           </section>
         );
@@ -464,7 +465,7 @@ export function ShotList({ b, choose, selected, addVersion }) {
       ({ c, notes, tasks }) =>
         (filter === "All shots" ||
           (filter === "Assigned to me"
-            ? tasks.some((t) => t.owner === id)
+            ? tasks.some((t) => assignedTo(t, id))
             : filter === "Changes requested"
               ? tasks.some((t) => t.review === filter)
               : notes.some((n) => n.status === "pending"))) &&
@@ -566,23 +567,20 @@ export function ShotList({ b, choose, selected, addVersion }) {
           ))}
           {tasks.map((t) => (
             <div key={t.id} className="shotTask">
-              <button
-                className="shotNote"
-                onClick={() => open("Task details", { task: t.id })}
-              >
+              <div className="shotNote memberActionRow">
                 <span>
-                  {name(t.owner)}
+                  <MemberLink u={t.owner} />
                   {t.due && <small>Due {t.due}</small>}
                 </span>
-                <strong>
+                <button onClick={() => open("Task details", { task: t.id })}><strong>
                   <TaskSymbol task={t} small />
                   {t.title}
                   {t.review === "Changes requested" && (
                     <small>{deliveries(t).at(-1)?.decision?.note}</small>
                   )}
-                </strong>
+                </strong></button>
                 <Badge value={t.review || t.phase} />
-              </button>
+              </div>
               {t.owner === id &&
                 !["Submitted", "Approved"].includes(t.review) &&
                 t.phase !== pick(d.projects, b.project).done && (

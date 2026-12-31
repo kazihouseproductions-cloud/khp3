@@ -491,6 +491,7 @@ export function FeedbackCard({
       (entry) => {
         entry.replies ||= [];
         entry.replies.push({
+          id: crypto.randomUUID(),
           author: actor.name,
           authorId: actor.id,
           text: reply.trim(),
@@ -1119,6 +1120,9 @@ export function FeedbackCard({
                 ))}
             </p>
           ))}
+          {replyComposer && !backendEnabled && !sectionId && (
+            <small role="status">{(window.parent as any).qStudio?.feedbackAudience?.(item)}</small>
+          )}
           {replyComposer && (
             <form
               onSubmit={(e) => {

@@ -10,6 +10,18 @@ The service returns a view of records for the active user. shared.jsx installs p
 
 My week and My performance use the current account. Admin → Supervision checks the manage capability, reviewer flag or a visible summary for another person. A member filter can only select an ID present in the current summaries and people list. A supervision-only account cannot mount the organization editor or acquire an admin projection. Old Supervisor and Dashboard links reuse the same checks. Opening a project location uses the existing Projects route. The task symbol is derived locally after the existing move operation. These views need no additional endpoints.
 
+## Members and reporting lines
+
+**Browser demo.** The static build has the entire synthetic workspace in one browser. It projects active profiles and ongoing assignment counts separately from project data. A pair of active people without an existing shared channel can exchange text and replies. Attachments and project references require a shared folder. No account switch or second request supplies hidden records.
+
+Before projecting projects, the demo checks each active person’s ordinary project access, including direct grants, teams, roles and inherited rules. If their direct supervisor is active and eligible, the supervisor receives project membership where it is missing. The access appears under participants and applies to project tasks, Overview, Directory and Studio. It does not change the supervisor’s role. An exception to a supervisor exclusion applies only where the report has access. Other excluded descendants stay private. Recompute from the original rules after changes to reporting lines, team membership or access. A derived grant cannot create another grant farther up the reporting line.
+
+**Existing service.** The frontend uses the current account’s GET /api projection. The service can restrict both contacts and tasks. A historical author name alone does not make a searchable profile. Without an aggregate, the UI shows a visible count for coworkers on restricted views. The client never fetches another account’s view. Opening a profile sends no message.
+
+When an administrator adds a person or team through the project access editor, the client checks the proposed rules against the visible organization. For a newly admitted report, it includes a missing supervisor as an ordinary direct allow in the same projectAccess preview and confirmation. The review lists affected people before anything is saved. It respects existing exclusions and the administrator’s explicit draft choices. This grant persists until removed. A non-admin roster change, user- or team-wide rule edit, inherited child grant or later reporting-line change cannot be reconciled across all projects by this client.
+
+**Deferred service work.** Provide a directory of active public identities, an authorized direct-message capability and per-person ongoing task totals without hidden task IDs. Apply reporting access on the service for all grant paths, existing projects and subsequent changes. Track the grant source, preserve independent access, include changes in review and audit, and check access on every task, file, project and editor request. These are requirements for a future service change. No endpoint, database field or session policy changed here.
+
 ## Observed Portal routes
 
 | Client request | Purpose and response |
@@ -59,9 +71,19 @@ Resources combines the signed-in projection of files, space entries and availabl
 
 Project options uses the same access rules as Admin. An administrator previews an organization action of kind projectAccess, reviews affected accounts and task handoffs, then confirms against the reviewed revision. A non-admin with share can update direct membership of a visible subproject through members. Admin-managed and inherited grants are locked there. Team membership and department visibility alone do not confer project access. The server remains authoritative. The dialog stages individual or team changes. Removing a direct rule recalculates underlying access. Excluding a member can override team access. A team grant applies to the team as a unit.
 
+## Canvas integration
+
+Canvas reuses the existing project board type `Moodboard`. The frontend sends the existing board action with the project directory destination, then a creative action that initializes the returned board at expected revision zero. These are separate writes. The setup form retains a created board ID and checks the saved document before retrying initialization. The service does not expose an editor discriminator in the list response. The frontend reads the authorized document via `/canvas` to distinguish Canvas from Writer. A future list projection of the editor kind would avoid those reads.
+
+The native editor uses `/editor`, `/canvas`, `/media` and the ordinary Portal actions for project files, references, task linking, posts and replies. Edit access follows the project Writer permission and the mood tab when limited. The UI rechecks access before writes. This is a client restriction. Server enforcement of those narrower roles is outside this frontend change. No new backend, database or API schema is required.
+
 ## Module storage boundary
 
-For a project or an eligible department, the picker sends the existing board action with the selected space, parent and tool. The returned board opens through the Portal editor URL. Project files use the existing directory permissions, membership and Studio APIs. Copy link omits the preview identity. A URL is not a grant.
+Cutroom and SceneFlow filter the existing authorized catalog in the frontend. Both project lists use the same Portal snapshot. For a project or an eligible department, the picker sends the existing board action with the selected space, parent and tool. The returned board opens through the Portal editor URL. Project files use the existing directory permissions, membership and Studio APIs. Copy link omits the preview identity. A URL is not a grant.
+
+A connected group creates one parent through that same action. Its inner tools use the saved board ID. The project service has a single storyboard binding per project and can select a default partner document. For explicit new groups, `studio/group-story.mjs` uses a revisioned IndexedDB record for each board’s panels. The host reads the current Portal projection to check membership, board visibility and story access. Existing bound storyboards keep the service path. The main script or timeline still uses its existing storage.
+
+**Pending service support.** These extra panels are local to the browser profile and isolated by account in protected sessions. They are absent on another device and can be lost if site data is cleared. For synchronized panels the service would need a storyboard keyed by project and parent board, an explicit paired document ID if any, an empty first read, server-side authorization and revision checks on every write. This is a proposed contract only.
 
 The project Mood board reuses the existing canvas read and creative action. The frontend checks the file, project and Writer role, then sends the expected board revision. The existing endpoint stores the document and validates its revision. The frontend role check does not add enforcement to the service. No new column or operation is required to read the editor data. See [Schema](SCHEMA.md) for its internal representation.
 
@@ -70,6 +92,21 @@ The editor opens the existing Portal conversation controls for private and team 
 General files and the department fallback use local IndexedDB and the existing Studio UI. The local frame exchanges state, module revisions, messages, copies and media with its parent in the same origin. It does not submit standalone documents to the project APIs. The parent checks the current role before each request. Preview grants work between sample accounts in the same browser profile. Protected sessions isolate accounts. Linking a file changes its directory listing only. It does not upload it, change project membership or confer project permissions.
 
 A future standalone service would need durable document IDs, ownership, scoped listing, a project or department link, revision checks, role grants, comments, media storage, export and revocation. None of those new operations is registered on the server. The local records are outside project backups and the Workspace data export. Clearing site data removes them.
+
+## Assistant service proposals
+
+The following routes describe the frontend adapter only. No route has been added to Portal services. Only the static demo intercepts these calls in `demo-client.mjs`. Its synthetic identity header is confined to the demo. A future service must derive the actor from the authenticated session and recheck access at retrieval, review, confirmation, job creation and attachment. The protected UI remains disabled without an explicit capability envelope.
+
+| Same-origin request | Expected frontend behavior |
+| --- | --- |
+| `POST /ai/turns` | Supply a scoped question or a typed request for review. Return plain text with authorized references, explicit uncertainty, disambiguation choices or an expiring proposal. No shared write occurs here. |
+| `POST /ai/proposals/{id}/decision` | Confirm or cancel the exact actor-bound preview. Revalidate scope, eligibility, source and revision in one transaction. Stale reviews return 409. An accepted write returns its original receipt on replay. |
+| `GET /ai/receipts/{requestId}` | Recover a lost reply for the same actor and proposal. Until the outcome is known the UI offers Check result. A task success message needs a matching receipt. |
+| `GET /ai/memories` | Return the actor’s entries and enablement. The optional project ID requests only decisions visible through current source access. Updates, forgetting and the switch use the proposal path. |
+| `POST /ai/conversations/{id}/delete` | Remove conversation history separately from saved preferences. The demo discards the in-memory conversation. A durable private history and resume contract still needs agreement. |
+| `POST /ai/image-jobs` and `GET /ai/image-jobs/{id}` | Use the request ID to resume one authorized job. Verify the saved Writer revision, node, exact ordered excerpts, settings, file audience and approved price. Return phase and a versioned file reference. Attachment retries must reuse that result. |
+
+Provider credentials, retrieval indexes, tool execution, authorization, receipt retention and billing belong in the service. No protected pilot should be enabled until the session and history lifecycle, CSRF controls, stale writes, duplicate prevention and Writer file permissions are verified there. A demo job immediately reserves one synthetic version and simulates progress. It performs no external generation. The browser’s change indicator is for review only and cannot substitute for checking the exact saved input on the service.
 
 ## Deferred shared contracts
 

@@ -1,10 +1,9 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft, ArrowRight, MessageSquare } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import {
   use,
   id,
   name,
-  people,
   dates,
   since,
   Avatar,
@@ -18,18 +17,17 @@ import {
   fileUrl,
   unique,
   manager,
+  MemberLink,
 } from "./shared";
-import { TaskSymbol } from "./task-symbol";
 import { day } from "./seed.mjs";
 import { results } from "./staff.mjs";
-import { StaffMetrics } from "./staff";
 export { results };
-import { scopeData, isDone } from "./space-shared";
+import { scopeData } from "./space-shared";
 const dateShift = (s, n) =>
   new Date(Date.parse(s) + 86400000 * n).toISOString().slice(0, 10);
 const monday = (s) => dateShift(s, -((new Date(s).getUTCDay() + 6) % 7));
 export function WorkWeek({ ctx }) {
-  const { d, open } = use();
+  const { d, open, go } = use();
   const [start, set] = useState(monday(day())),
     [view, change] = useState("Grouped"),
     [person, choose] = useState(""),
@@ -63,7 +61,7 @@ export function WorkWeek({ ctx }) {
                 <td>
                   <button
                     onClick={() =>
-                      open("Member profile", { space: c.key, person: k })
+                      go("Members", k, c.key)
                     }
                   >
                     {name(k)}
@@ -169,7 +167,7 @@ export function WorkWeek({ ctx }) {
                     .filter((k) => !person || person === k)
                     .map((k) => (
                       <div className="spTile" key={k}>
-                        <b>{name(k)}</b>
+                        <b><MemberLink u={k} space={c.key} /></b>
                         {days.map((date) => {
                           const shift = c.space.shifts[k + "/" + date];
                           return (
@@ -220,7 +218,7 @@ export function WorkWeek({ ctx }) {
                 className="spLine"
                 key={k}
                 onClick={() =>
-                  open("Member profile", { space: ctx.key, person: k })
+                  go("Members", k, ctx.key)
                 }
               >
                 <Avatar u={k} />
@@ -266,7 +264,7 @@ export function ShiftForm() {
   return (
     <div className="stack">
       <b>
-        {name(person)} ·{" "}
+        <MemberLink u={person} /> ·{" "}
         {dates(date, { weekday: "long", day: "numeric", month: "long" })}
       </b>
       <div className="spFields">
@@ -295,47 +293,16 @@ export function ShiftForm() {
     </div>
   );
 }
-export function MemberInfo() {
-  const {
-      d,
-      modal: { person: k, space },
-      send,
-      show,
-      go,
-      open,
-    } = use(),
+export function MemberContext({ person: k, space }) {
+  const { d, send, open, busy } = use(),
     ctx = scopeData(d, space);
   const [text, write] = useState("");
-  if (!ctx?.members.includes(k)) return <Empty>Member unavailable.</Empty>;
+  if (!ctx?.members.includes(k)) return null;
   const tasks = ctx.tasks.filter((t) => t.owner === k),
     { scored, average } = results(d, tasks);
   const admin = ctx.division && ctx.space.manage;
   return (
     <div className="stack">
-      <div className="spLine">
-        <Avatar u={k} s={39} />
-        <span className="spFill">
-          {name(k)}
-          <small>
-            {[people[k].team, people[k].role, people[k].mode].join(" · ")}
-          </small>
-        </span>
-        {id !== k && (
-          <Btn
-            icon={MessageSquare}
-            onClick={() => go("Messages", "dm:" + [id, k].sort().join(":"))}
-          >
-            Message
-          </Btn>
-        )}
-      </div>
-      {people[k].bio && <p>{people[k].bio}</p>}
-      <StaffMetrics person={k} />
-      {d.admin && (
-        <Btn onClick={() => go("Admin", "Users", k)}>
-          Edit profile & permissions
-        </Btn>
-      )}
       {ctx.space.groups
         .filter((t) => t.members.includes(k))
         .map((t) => (
@@ -362,7 +329,7 @@ export function MemberInfo() {
             .slice(0, 5)
             .map((c) => (
               <small key={c.at}>
-                {dates(c.date)} · {c.value} · {name(c.by)}
+                {dates(c.date)} · {c.value} · <MemberLink u={c.by} />
               </small>
             ))}
           <h3>Lead notes</h3>
@@ -374,19 +341,20 @@ export function MemberInfo() {
             .map((n) => (
               <div key={n.at}>
                 <small>
-                  {name(n.by)} · {since(n.at)}
+                  <MemberLink u={n.by} /> · {since(n.at)}
                 </small>
                 <p>{n.text}</p>
               </div>
             ))}
           <div className="row">
             <input
+              aria-label="Add a lead note"
               placeholder="Add a lead note"
               value={text}
               onChange={(e) => write(e.target.value)}
             />
             <Btn
-              disabled={!text.trim()}
+              disabled={busy || !text.trim()}
               onClick={async () => {
                 if (
                   await send(
@@ -399,7 +367,7 @@ export function MemberInfo() {
                     "Note added",
                   )
                 )
-                  show(null);
+                  write("");
               }}
             >
               Save note
@@ -407,17 +375,6 @@ export function MemberInfo() {
           </div>
         </>
       )}
-      <h3>Tasks · {tasks.length}</h3>
-      {tasks.map((t) => (
-        <button
-          key={t.id}
-          className="between"
-          onClick={() => open("Task details", { task: t.id })}
-        >
-          <span><TaskSymbol task={t} small />{t.title}</span>
-          <small>{t.phase}</small>
-        </button>
-      ))}
     </div>
   );
 }

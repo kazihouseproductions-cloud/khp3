@@ -1,17 +1,51 @@
 // @ts-check
+// Storyboard as a standalone file belongs to SceneFlow. A Cutroom
+// storyboard always carries its own parent ID in the editor URL.
+export function studioFor(tool) {
+  return [
+    "SceneFlow",
+    "Edit",
+    "Storyboard",
+    "Feedback",
+    "View",
+    "Animatic",
+  ].includes(tool)
+    ? "SceneFlow"
+    : "Cutroom";
+}
+export function studioIndex(page, scope) {
+  return (
+    (page === "Cutroom" || page === "SceneFlow" || page === "Canvas") &&
+    (!scope || scope === "General" || /^[pd]:/.test(scope))
+  );
+}
+export function collectionRoute(tool, scope) {
+  const page = studioFor(tool);
+  return tool === page ? [page, scope] : [page, scope, "Files"];
+}
 // Migrate old hashes without adding a redundant entry to browser history.
 export function deskRedirect(page, section, person, me) {
   if (page === "Projects" && person === "Creative")
-    return ["Modules", "p:" + section];
+    return ["Cutroom", "p:" + section];
+  if (page === "Resources" && section === "Modules")
+    return ["Resources", "Creative files"];
+  if (page === "Modules") {
+    const family = studioFor(person);
+    const root = [family, section || "General"];
+    return person && !["Overview", family].includes(person)
+      ? [...root, person]
+      : root;
+  }
+  if (studioIndex(page, section)) return null;
   if (
     ["Moodboard", "Cutroom", "SceneFlow", "Storyboard"].includes(page) &&
     (!person || person === "Overview")
-  )
-    return [
-      "Modules",
-      section ? "p:" + section : "General",
-      page === "Moodboard" ? "Mood board" : page,
-    ];
+  ) {
+    const root = [studioFor(page), section ? "p:" + section : "General"];
+    if (page === "Moodboard") return [...root, "Mood board"];
+    if (page === "Storyboard") return [...root, "Storyboard"];
+    return root;
+  }
   if (page === "Library" || page === "Asset Browser")
     return ["Resources", "Library"];
   if (page === "Supervisor")

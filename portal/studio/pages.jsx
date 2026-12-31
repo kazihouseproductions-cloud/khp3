@@ -3,9 +3,21 @@ import { use, Btn, id, pick, endpoint } from "../shared";
 import { visibleStoryboard } from "../production.mjs";
 export { visibleStoryboard };
 import { studioParams, studioRoute } from "./routes.mjs";
+import { capabilities, imagePolicy, reference, source } from "../ai-model.mjs";
+import { groupDocument } from "../module-groups.mjs";
 import { moodParams } from "./mood-file.mjs";
 import { day } from "../seed.mjs";
-import { projectPosts, visibleJobs, teamInbox } from "../module-threads.mjs";
+import {
+  projectPosts,
+  visibleJobs,
+  cardMessageRoute,
+} from "../module-threads.mjs";
+import {
+  draftTaskFields,
+  messageTaskDraft,
+  projectMessageWork,
+} from "../message-task.mjs";
+import { studioTeams } from "./team-routes.mjs";
 import "./pages.css";
 
 export function storyPage(
@@ -30,24 +42,35 @@ export function storyPage(
   });
 }
 export function StudioFrame({ frame, board, point }) {
-  const { page, sub, anchor, go, update, say, p, tab, d, open } = use();
+  const { page, sub, anchor, go, update, say, p, tab, d, open, desk, assistant } = use();
   function sendThreads() {
     frame.current?.contentWindow?.postMessage(
       {
         type: "khp:threads",
+        ai: {
+          ask: capabilities(d).ask && !!source(d, p.id, reference("board", board)),
+          image: imagePolicy(d, p.id, board.id),
+        },
         project: p.id,
         posts: projectPosts(d, p.id),
+        messageWork: projectMessageWork(d, desk.local, p.id),
         jobs: visibleJobs(d, day()),
-        teams: teamInbox(d),
+        teams: studioTeams(d, p.id),
       },
       location.origin,
     );
   }
-  useEffect(sendThreads, [d.posts, d.tasks, d.teams, p.id]);
-  const [src] = useState(
-    () =>
-      "/studio?" +
-      (board.type === "Moodboard"
+  useEffect(sendThreads, [
+    d.ai, board,
+    d.posts,
+    d.tasks,
+    d.teams,
+    d.projects,
+    p.id,
+    desk.local.drafts,
+  ]);
+  const [src] = useState(() => {
+    const query = board.type === "Moodboard"
         ? moodParams(board, id, sub)
         : studioParams({
             page,
@@ -61,8 +84,10 @@ export function StudioFrame({ frame, board, point }) {
                 (s) => sub && s.start <= +sub && +sub < s.start + s.length,
               )?.clip,
             at: point?.at,
-          })),
-  );
+          });
+    if (groupDocument(d, board)) query.set("moduleGroup", board.type);
+    return "/studio?" + query;
+  });
   useEffect(() => {
     const receive = async (e) => {
       if (
@@ -70,9 +95,24 @@ export function StudioFrame({ frame, board, point }) {
         e.origin !== location.origin
       )
         return;
+      if (e.data?.type === "khp:ask") {
+        if (e.data.project !== p.id || e.data.board !== board.id) return;
+        const base = reference("board", board);
+        const selected = e.data.card
+          ? { ...base, kind: "card", card: e.data.card }
+          : e.data.clip ? { ...base, kind: "shot", clip: e.data.clip } : base;
+        assistant.current?.show({
+          selection: source(d, p.id, selected) ? selected : base,
+        });
+        return;
+      }
       if (e.data?.type === "khp:inbox") {
         let conversation = p.id;
-        if (e.data.person) {
+        if (e.data.team) {
+          if (!d.teams.some((t) => t.id === e.data.team))
+            return say("Team unavailable.");
+          conversation = "team:" + e.data.team;
+        } else if (e.data.person) {
           const matches = d.contacts.filter(
             (k) => k !== id && d.people[k]?.name === e.data.person,
           );
@@ -82,7 +122,15 @@ export function StudioFrame({ frame, board, point }) {
         }
         return open("Messages", { project: p.id, conversation });
       }
-      if (!["khp:navigate", "khp:task", "khp:card"].includes(e.data?.type))
+      if (
+        ![
+          "khp:navigate",
+          "khp:task",
+          "khp:card",
+          "khp:messageTask",
+          "khp:messageWork",
+        ].includes(e.data?.type)
+      )
         return;
       try {
         const res = await fetch(endpoint);
@@ -90,6 +138,33 @@ export function StudioFrame({ frame, board, point }) {
         const next = await res.json();
         if (!frame.current) return;
         update(next);
+        if (e.data.type === "khp:messageWork") {
+          const { project, post, id } = e.data;
+          const work =
+            project === p.id &&
+            projectMessageWork(next, desk.local, project).find(
+              (x) => x.id === id && x.post === post,
+            );
+          if (!work) return say("This task is no longer available.");
+          if (!work.draft) return go("Projects", project, "Task", work.id);
+          return open(
+            "New task",
+            draftTaskFields(next, desk.local, desk.local.drafts[work.id]),
+          );
+        }
+        if (e.data.type === "khp:messageTask") {
+          const { project, post, text, request } = e.data;
+          if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(request || ""))
+            return say("Reopen Messages to create this task.");
+          const changes =
+            project === p.id &&
+            next.posts.some((m) => m.project === project && m.id === post) &&
+            messageTaskDraft(next, post, text, request);
+          if (!changes) return say("This message is unavailable.");
+          if (await desk.batch(changes, "task from message"))
+            say("Added to unassigned work");
+          return;
+        }
         if (e.data.type === "khp:card") {
           const { board, card } = e.data;
           if (
@@ -99,7 +174,9 @@ export function StudioFrame({ frame, board, point }) {
                 b.project === p.id && b.type === "Moodboard" && b.id === board,
             )
           )
-            return go("Moodboard", p.id, board, card);
+            return go(
+              ...cardMessageRoute(p.id, { ...e.data.selection, board, card }),
+            );
           return say("This board is unavailable.");
         }
         if (e.data.type === "khp:task") {
@@ -119,7 +196,10 @@ export function StudioFrame({ frame, board, point }) {
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
-  }, [frame, go, update, p, id]);
+  }, [frame, go, update, p, id, d, desk, say, open]);
+  if (p.moduleRights[board.type==="SceneFlow"?"flow":"writer"]==="Off") {
+    return <p role="status">Module inactive. Your saved work is preserved.</p>;
+  }
   if (
     board.type === "Moodboard" &&
     !["Edit", "View"].includes(p.moduleRights.writer)

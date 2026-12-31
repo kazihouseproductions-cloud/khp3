@@ -3,9 +3,10 @@ import { ProjectLocation } from "./project-navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bookmark, Star, Camera, X, Mic, Crop, Pencil } from "lucide-react";
-import { use, pick, name, Btn, Select, matches } from "./shared";
+import { use, pick, name, Btn, Select, matches, MemberLink, MemberNames } from "./shared";
 import { messageLinks, audience, destinations } from "./model.mjs";
 import { messageTitle } from "./message-preview.mjs";
+import { messageTaskDraft, messageTaskFields, messageWork, sourceMessage } from "./message-task.mjs";
 import { projectPosts, connectThreads, threadTopics, threadMatches } from "./module-threads.mjs";
 import { Find } from "./desk-local";
 import { routeMatches } from "./qboard-model.mjs";
@@ -37,7 +38,9 @@ export function useModuleThreads(target, enabled) {
   return {
     kind, setKind, topic: selected, setTopic, topics,
     active: Boolean(kind || selected),
-    includes: m => threadMatches(m, kind) && (!selected || index.get(m.id)?.includes(selected)),
+    includes: m => (kind==="Canvas" || kind==="Moodboard"
+      ? (m.links || []).some(l=>l.kind==="Moodboard" && !!pick(d.boards,l.id)?.canvas===(kind==="Canvas"))
+      : threadMatches(m, kind)) && (!selected || index.get(m.id)?.includes(selected)),
   };
 }
 
@@ -81,8 +84,8 @@ export function ThreadOptions({ target, mode, setMode, query, find, modules }) {
     <div className="threadTools">
       <div className="deskBar">
         <Find label="Search messages" value={query} set={find} />
-        <Select label="Linked module" first="All modules"
-          options={["Cutroom", "SceneFlow", ["Moodboard", "Mood board"]]}
+        <Select label="Linked creative file" first="All creative files"
+          options={["Cutroom", "SceneFlow","Canvas", ["Moodboard", "Mood board"]]}
           value={modules.kind} onChange={modules.setKind} />
         {!!modules.topics.length && (
           <Select label="Editor thread" first="All editor threads"
@@ -111,19 +114,16 @@ export function ThreadOptions({ target, mode, setMode, query, find, modules }) {
             access to both projects.
           </p>
           {routed.map((m) => (
-            <button
-              key={m.id}
-              className="deskLine"
-              onClick={() => open("Replies", { post: m.parent || m.id })}
-            >
-              {name(m.author)} · {messageTitle(m)}
-            </button>
+            <div key={m.id} className="deskLine">
+              <MemberLink u={m.author} />
+              <button onClick={() => open("Replies", { post: m.parent || m.id })}>{messageTitle(m)}</button>
+            </div>
           ))}
         </details>
       )}
       <details>
         <summary>Members and alerts · {members.length}</summary>
-        <p>{members.map(name).join(", ")}</p>
+        <p><MemberNames ids={members} /></p>
         <p>
           Show matching unread messages in My week. Private messages stay in
           their original conversation.
@@ -242,9 +242,11 @@ export function ThreadOptions({ target, mode, setMode, query, find, modules }) {
 
 export function messageMatches(d, m, mode, query, local) {
   const links = messageLinks(m);
+  const work = messageWork(d, local, m);
   const text = [
     name(m.author),
     m.text,
+    ...work.map(({ task, draft }) => (task || draft).title),
     ...links.map(
       (r) =>
         pick(d.files, r.id)?.name ||
@@ -254,7 +256,7 @@ export function messageMatches(d, m, mode, query, local) {
   ].join(" ");
   if (!matches(text, query)) return false;
   if (mode === "Saved") return !!local.saved?.[m.id];
-  if (mode === "Attachments") return links.length > 0;
+  if (mode === "Attachments") return links.length > 0 || work.length > 0;
   if (mode === "Watching")
     return Object.values(local.rules || {}).some(
       (r) =>
@@ -363,17 +365,54 @@ function ChannelCopies({ message }) {
     </>
   );
 }
+export function MessageSource({ requestKey, project }) {
+  const { d, desk, open } = use();
+  const source = sourceMessage(d, desk.local, requestKey, project);
+  if (!source) return null;
+  return (
+    <button
+      type="button"
+      className="originLink"
+      title={messageTitle(source)}
+      onClick={() => open("Replies", {
+        post: source.parent || source.id,
+        focusPost: source.id,
+      })}
+    >
+      {source.parent ? "Source reply" : "Source message"}
+    </button>
+  );
+}
+
 export function MessageTools({ message: m }) {
   const {
-    desk: { local, put },
+    desk: { local, put, batch, pending, ready },
     open,
     d,
+    say,
   } = use();
   const saved = !!local.saved?.[m.id],
     reaction = local.reactions?.[m.id] || "",
     thread = m.parent || m.id;
   const watching = !!local.rules?.[thread];
   const [visible, show] = useState(false);
+  const creating = useRef(false);
+  const fields = visible && messageTaskFields(d, m.id);
+  const privateChannel = /^(dm|team):/.test(m.project);
+  async function makeDraft() {
+    if (creating.current) return;
+    const changes = messageTaskDraft(d, m.id);
+    if (!changes) return say("This message is unavailable.");
+    creating.current = true;
+    try {
+      if (await batch(changes, "task from message")) {
+        show(false);
+        say(privateChannel ? "Added to your private unassigned work" : "Added to unassigned work");
+      }
+    } finally {
+      creating.current = false;
+    }
+  }
   return (
     <div className="postTools">
       <button
@@ -422,17 +461,14 @@ export function MessageTools({ message: m }) {
           </select>
           {pick(d.projects,m.project) && !m.restricted && !m.parent && m.author===d.user &&
             <ChannelCopies message={m} />}
-          {pick(d.projects, m.project) && !m.taskId && (
-            <button
-              onClick={() =>
-                open("New task", {
-                  project: m.project,
-                  title: (m.text || "").slice(0, 100),
-                  description: m.text,
-                })
-              }
-            >
-              Make task
+          {!m.restricted && (fields || privateChannel) && (
+            <button disabled={!ready || pending} onClick={makeDraft}>
+              Create task from text{privateChannel ? " · private" : ""}
+            </button>
+          )}
+          {fields && (
+            <button onClick={() => open("New task", fields)}>
+              Create and assign
             </button>
           )}
         </>

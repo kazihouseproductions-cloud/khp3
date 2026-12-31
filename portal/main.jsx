@@ -1,3 +1,5 @@
+import {frontendView, switchModule, releaseOwnFeedback} from "./frontend-projection.mjs";
+import {workError} from "./frontend-rules.mjs";
 import React, { useEffect, useState, useRef, useLayoutEffect } from "react";
 import { conversationList, sortOptions } from "./conversation-list.mjs";
 import { createRoot } from "react-dom/client";
@@ -14,6 +16,7 @@ import {
   MoreHorizontal,
   Star,
   Users,
+  ContactRound,
   SlidersHorizontal,
   LayoutGrid,
   List,
@@ -52,6 +55,7 @@ import {
 import { day } from "./seed.mjs";
 import { current, destinations, messageLinks } from "./model.mjs";
 import { messageTitle } from "./message-preview.mjs";
+import { messageTaskKey, messageTaskFields } from "./message-task.mjs";
 import { updates as signals, suggestions } from "./updates.mjs";
 import { searchPortal } from "./search.mjs";
 import {
@@ -101,6 +105,7 @@ import {
   useViewSetting,
   Badge,
   FileSymbol,
+  MemberLink,
 } from "./shared";
 import { TaskSymbol } from "./task-symbol";
 import { taskStatus } from "./task-status.mjs";
@@ -138,9 +143,9 @@ import { savedTool, moduleLabel } from "./module-model.mjs";
 import { tools } from "./creative-links.mjs";
 import { ProjectLibrary } from "./production";
 import { canLinkAsset, filePlaces } from "./production.mjs";
-import { SourceButton } from "./creative-pages";
+import { CanvasTasks, SourceButton } from "./creative-pages";
 import { PictureButton, PictureEditor } from "./picture";
-import { SpaceIdentity, MemberInfo, ShiftForm, Expenses } from "./space-office";
+import { SpaceIdentity, ShiftForm, Expenses } from "./space-office";
 import { SpacePage, Slot, linkedPanels, DivisionsPage } from "./spaces";
 import {
   scopeData,
@@ -158,7 +163,7 @@ import { storyPage } from "./studio/pages";
 import { pictureTasks } from "./picture.mjs";
 import { SyncPanel, ReaderForm } from "./reader-panel";
 import { Wallet } from "lucide-react";
-import { Accounts, EditProfile, JournalForm, StaffProfile } from "./staff";
+import { Accounts, EditProfile, JournalForm } from "./staff";
 import { MessageTools, ThreadOptions, messageMatches, useModuleThreads } from "./message-tools";
 import {
   Database,
@@ -176,11 +181,11 @@ import {
 import { ProjectLocation, OpenBoard } from "./project-navigation";
 import {
   canSupervise,
-  deskRedirect,
+  deskRedirect, studioIndex, studioFor,
   projectTrail,
 } from "./workspace-navigation.mjs";
 import { TaskPicker } from "./task-picker";
-import { taskView, supervisorKeys } from "./task-views.mjs";
+import { assignedTo, studioAssignments, taskView, supervisorKeys } from "./task-views.mjs";
 import { ReviewRequest } from "./qboard-flow";
 import { WorkspaceData } from "./qboard-workspace";
 import { responsible, alertsFor } from "./qboard-model.mjs";
@@ -207,7 +212,8 @@ import {
   ChangeRequest,
 } from "./task-sheet";
 import { validDay } from "./task-work.mjs";
-import { ModuleNav, Modules, NewModule, ModuleDetails } from "./modules";
+import { CanvasList, NewCanvas, useCanvasCatalog } from "./canvas-pages";
+import { StudioNav, StudioCollection, NewModule, ModuleDetails } from "./modules";
 import {
   useModuleCatalog,
   ModuleStudio,
@@ -216,6 +222,10 @@ import {
 import "./type/install";
 import "./workspace.css";
 import "./appearance.css";
+import { Assistant, AskButton } from "./assistant";
+import { accessKey } from "./ai-model.mjs";
+import "./assistant.css";
+import { Members } from "./members";
 const sections = {
   Resources: LibraryBig,
   Accounts: Wallet,
@@ -229,6 +239,7 @@ const sections = {
   Cutroom: BookOpen,
   Storyboard: Columns3,
   SceneFlow: Clapperboard,
+  Members: ContactRound,
   Divisions: Users,
   Attendance: Clock3,
   Reports: ClipboardList,
@@ -245,8 +256,8 @@ const groups = [
     "Calendar",
     "Resources",
   ],
-  ["Modules"],
-  ["Studio", "Divisions", "Attendance", "Reports"],
+  ["Studios"],
+  ["Studio", "Members", "Divisions", "Attendance", "Reports"],
 ];
 function closeBoard(fallback) {
   if (history.state?.boardOrigin) history.back();
@@ -254,8 +265,8 @@ function closeBoard(fallback) {
     const [, tool, project] = location.hash.split("/");
     location.replace(
       "#/" +
-        (project && ["Moodboard", "Cutroom", "Storyboard", "SceneFlow"].includes(tool)
-          ? "Modules/p:" + project
+        (project && ["Moodboard", "Cutroom", "Storyboard", "SceneFlow", "Canvas"].includes(tool)
+          ? (tool === "Canvas" ? "Canvas" : studioFor(tool)) + "/p:" + project
           : fallback),
     );
   }
@@ -268,7 +279,7 @@ function decodePath(path) {
   }
 }
 function App() {
-  const [d, setD] = useState(),
+  const [snapshot, setD] = useState(),
     [route, setRoute] = useState(location.hash),
     [modal, show] = useState(null),
     [toast, say] = useState(""),
@@ -277,6 +288,7 @@ function App() {
     [offline, setOffline] = useState(false),
     [busy, setBusy] = useState(false),
     [now, tick] = useState(Date.now());
+  const d = useCanvasCatalog(snapshot, route);
   const locking = useRef(false);
   const desk = useDesk(say, d);
   const modules = useModuleCatalog(d);
@@ -321,9 +333,10 @@ function App() {
   const chatList = useRef({ top: 0, query: "", selected: "" });
   const [inboxVisit, refreshInbox] = useState(0);
   const lookup = usePortalSearch(d, go);
+  const assistant = useRef(null);
   const raw = decodePath(route.replace(/^#\/?/, ""))
     .split("/")
-    .map((x) => x || undefined);
+    .map((x, i) => (i === 1 ? x?.replace(/^([pd])%3A/i, "$1:") : x) || undefined);
   const redirect = deskRedirect(raw[0], raw[1], raw[2], id);
   const canonical = redirect
     ? "#/" + redirect.map(encodeURIComponent).join("/")
@@ -343,15 +356,19 @@ function App() {
   ] = redirect || raw;
   const page = requested === "Teams" ? "Divisions" : requested;
   const pid = routeId;
-  const update = (data) =>
-    setD((old) => (!old || data.rev >= old.rev ? data : old));
+  const update = (data) => {
+    const next=frontendView(data);
+    setD((old) => (!old || next.rev >= old.rev ? next : old));
+  };
   useEffect(() => {
     async function sync() {
       try {
         let r = await fetch(endpoint + "&rev=" + (d?.rev || 0));
         if (r.status === 401) return accountExpired();
         if (!r.ok) throw Error();
-        if (r.status !== 204) update(await r.json());
+        const latest=r.status!==204?await r.json():null;
+        if(latest)update(latest);
+        void releaseOwnFeedback(latest?frontendView(latest):d,endpoint,fetch);
         setOffline(false);
       } catch {
         setOffline(true);
@@ -439,6 +456,7 @@ function App() {
     }
   }, [toast]);
   function go(...parts) {
+    if (parts[0] === "Moodboard" && d?.boards.find(b=>b.id===parts[2] && b.project===parts[1])?.canvas) parts[0]="Canvas";
     const [destination, project, item] = parts;
     const next = "#/" + parts.join("/");
     if (page === "Notifications" && destination === "Notifications") {
@@ -448,12 +466,13 @@ function App() {
     }
     const focusBoard = destination === "Taskboard" && project;
     const editor =
-      (tools.includes(destination) || destination === "Storyboard") && item;
+      (tools.includes(destination) || destination === "Storyboard" || destination === "Canvas") &&
+      !studioIndex(destination, project) && item;
     const record =
       (destination === "Projects" && item === "Task") ||
       (destination === "Reports" && project);
     if ((focusBoard || editor || record) && next !== location.hash) {
-      const studioTools = ["Storyboard", ...tools];
+      const studioTools = ["Storyboard","Canvas", ...tools];
       const switching =
         (studioTools.includes(page) &&
           studioTools.includes(destination) &&
@@ -524,6 +543,17 @@ function App() {
     onRejected,
     revision,
   ) {
+    const issue=workError(d,a,desk.local.plans);
+    if(issue){say(issue);return false;}
+    if(a.op==="moduleSwitch"&&!d.browserDemo){
+      try{
+        switchModule(d,a.project,a.flags);
+        const r=await fetch(endpoint);
+        if(!r.ok)throw Error("Reopen the project to refresh access.");
+        const result=await r.json();
+        update(result);say(message);return result;
+      }catch(error){say(error.message);return false;}
+    }
     const background = a.op === "read" || (a.op === "prefs" && a.value?.recent);
     if (!background) {
       if (locking.current) return false;
@@ -582,7 +612,7 @@ function App() {
     );
   installDirectory(d);
   const supervisor = canSupervise(d);
-  const p = ["Divisions", "My tasks", "Admin", "Modules", "Module"].includes(
+  const p = ["Members", "Divisions", "My tasks", "Admin", "Module"].includes(
       page,
     )
       ? undefined
@@ -591,7 +621,6 @@ function App() {
       (m) => m.author !== id && !d.read.includes(m.id) && commentIsForMe(d, m),
     );
   const mods = {
-    Modules,
     Resources,
     Accounts: d.finance ? Accounts : Missing,
     Admin:
@@ -605,10 +634,12 @@ function App() {
     Notifications,
     Calendar: Calendar,
     Moodboard: Missing,
-    Cutroom: Missing,
+    Canvas: studioIndex(page,pid) ? CanvasList : Missing,
+    Cutroom: studioIndex(page, pid) ? StudioCollection : Missing,
     Storyboard: Missing,
-    SceneFlow: Missing,
+    SceneFlow: studioIndex(page, pid) ? StudioCollection : Missing,
     Attendance: Attendance,
+    Members,
     Divisions: Divisions,
     Reports: Reports,
     Profile: Profile,
@@ -618,7 +649,7 @@ function App() {
   const Screen =
     page === "Projects" && tab === "Task"
       ? TaskPage
-      : !["Resources", "Cutroom"].includes(page) &&
+      : !["Resources", "Cutroom", "SceneFlow"].includes(page) &&
           ["Discussion", "File"].includes(tab)
         ? RecordPage
         : mods[page] || Directory;
@@ -672,12 +703,12 @@ function App() {
       </button>
     );
   };
-  const activeTool = page === "Storyboard" ? "SceneFlow" : page;
+  const activeTool = page === "Storyboard" ? "SceneFlow" : page === "Canvas" ? "Moodboard" : page;
   const editorBoard =
     tools.includes(activeTool) &&
     p &&
     tab !== "Overview" &&
-    (tab === "studio" && page !== "Moodboard"
+    (tab === "studio" && activeTool !== "Moodboard"
       ? d.boards.find((b) => b.type === activeTool && b.project === pid) || {
           id: "studio",
           project: pid,
@@ -699,6 +730,7 @@ function App() {
       value={{
         d,
         feed,
+        assistant,
         chatList,
         desk,
         modules,
@@ -734,7 +766,7 @@ function App() {
         }
       >
         {page === "Module" ? (
-          <ModuleStudio key={pid} />
+          <ModuleStudio key={pid + "/" + tab} />
         ) : editorBoard ? (
           <LinkedEditor key={route} board={editorBoard} />
         ) : (
@@ -762,13 +794,11 @@ function App() {
                 )}
               </button>
               <div className="navscroll">
+                  {mobile && <AskButton mobile />}
                 {groups.map(([k, ...items]) =>
-                  k === "Modules" ? (
+                  k === "Studios" ? (
                     <React.Fragment key={k}>
-                      <ModuleNav
-                        shrink={shrink && !mobile}
-                        close={() => setMobile(false)}
-                      />
+                      <StudioNav close={() => setMobile(false)} />
                     </React.Fragment>
                   ) : (
                     <div className="group" key={k}>
@@ -785,7 +815,7 @@ function App() {
                 <button
                   className="identity"
                   title="Profile"
-                  onClick={() => go("Profile")}
+                  onClick={() => go("Members", id)}
                 >
                   <Avatar u={id} s={34} />
                   <span>
@@ -811,6 +841,9 @@ function App() {
                   </button>
                   <i />
                   <button onClick={() => go(page)}>{page}</button>
+                  {page === "Members" && pid && people[pid]?.active && (pid === id || d.contacts.includes(pid)) && (
+                    <><ChevronRight size={14} /><span>{name(pid)}</span></>
+                  )}
                   {page === "Divisions" && pid && pick(d.teams, pid) && (
                     <>
                       <ChevronRight size={14} />
@@ -833,6 +866,7 @@ function App() {
                     ))}
                 </div>
                 {lookup.field}
+                <AskButton />
                 {me.mode !== "Remote" && (
                   <button
                     className={
@@ -932,8 +966,8 @@ function App() {
                 <div className="content">
                   <Screen
                     key={
-                      Screen === Modules
-                        ? "Modules" + pid
+                      Screen === StudioCollection
+                        ? page + pid + (tab === "Overview" ? "/groups" : "/files")
                         : Screen === Personal
                           ? "Personal"
                           : Screen === Messages
@@ -971,6 +1005,7 @@ function App() {
           </div>
         )}
       </div>
+      <React.Fragment key={accessKey(d)}><Assistant control={assistant} /></React.Fragment>
     </ctx.Provider>
   );
 }
@@ -1135,7 +1170,7 @@ function Directory() {
           </button>
           <ProjectPages project={p} />
           <Notices project={p} direct={!tree || on} />
-          <Faces ids={users(p)} />
+          <Faces links ids={users(p)} />
           <span className="muted updated">{latest ? since(latest) : "—"}</span>
           <span className="row end">
             <StarBtn project={p.id} />
@@ -1168,7 +1203,7 @@ function Directory() {
     const { tasks, done } = counts(d, p);
     const parent = pick(d.projects, p.parent);
     const own = tasks.filter(
-      (t) => t.owner === id && t.phase !== pick(d.projects, t.project)?.done,
+      (t) => assignedTo(t, id) && t.phase !== pick(d.projects, t.project)?.done,
     ).length;
     return (
       <article className="projectCard" key={p.id}>
@@ -1318,9 +1353,7 @@ function Directory() {
                 </div>
               </div>
             ) : d.supervisor ? (
-              "No projects assigned yet. Contact " +
-              name(d.supervisor) +
-              " for access."
+              <>No projects assigned yet. Contact <MemberLink u={d.supervisor} /> for access.</>
             ) : (
               "No projects assigned yet. Ask a portal admin for access."
             )
@@ -1407,19 +1440,14 @@ function Project() {
           settings.runtime ? settings.runtime + " min" : "",
           settings.due ? "Due " + dates(settings.due) : "",
           settings.supervisor
-            ? "Supervisor · " + name(settings.supervisor)
+            ? <>Supervisor · <MemberLink u={settings.supervisor} /></>
             : "",
         ]
           .filter(Boolean)
-          .join("  ·  ")}
+          .map((item,i) => <React.Fragment key={i}>{i > 0 && " · "}{item}</React.Fragment>)}
         actions={
           <>
-            <button
-              className="row"
-              onClick={() => open("Members", { project: p.id })}
-            >
-              <Faces ids={users(p)} />
-            </button>
+            <Faces links ids={users(p)} />
             <Btn
               icon={Upload}
               onClick={() => open("Upload", { project: p.id })}
@@ -1501,7 +1529,7 @@ function Project() {
               <>
                 <div className="between">
                   <h2>
-                    {children.length ? "Subprojects & modules" : "Modules"}
+                    {children.length ? "Subprojects & creative files" : "Creative files"}
                   </h2>
                   {manager && (
                     <Btn
@@ -1544,7 +1572,7 @@ function Project() {
                       <span>
                         {x.name}
                         <small>
-                          {moduleLabel(savedTool(d, x))}
+                          {x.canvas ? "Canvas" : moduleLabel(savedTool(d, x))}
                           {x.project !== p.id &&
                             " · " + pick(d.projects, x.project)?.name}
                         </small>
@@ -1553,12 +1581,11 @@ function Project() {
                     </button>
                   ))}
                   {!boards.length && !children.length && (
-                    <Btn
-                      icon={Link2}
-                      onClick={() => go("Modules", "p:" + p.id)}
-                    >
-                      Open Modules
-                    </Btn>
+                    ["Cutroom", "SceneFlow", "Canvas"].map((family) => (
+                  <Btn key={family} icon={Link2} onClick={() => go(family, "p:" + p.id)}>
+                    Open {family}
+                  </Btn>
+                ))
                   )}
                 </div>
               </>
@@ -1578,10 +1605,13 @@ function Project() {
   );
 }
 function Missing() {
-  const { go } = use();
+  const { go, page, p } = use();
+  const kind={Cutroom:"writer",Moodboard:"writer",SceneFlow:"flow",Storyboard:"story"}[page];
+  const disabled=kind&&p?.moduleRights?.[kind]==="Off";
   return (
     <Empty>
-      This record is unavailable.{" "}
+      {disabled?"Module inactive. Your saved documents and tasks are preserved.":"This record is unavailable."}{" "}
+      {disabled && p?.managers.includes(id) && <Btn onClick={()=>go("Projects",p.id,"People")}>Project tools</Btn>}
       <Btn onClick={() => go("Projects")}>Back to projects</Btn>
     </Empty>
   );
@@ -1727,7 +1757,7 @@ function TaskList({ items, showPath = true }) {
           <span className="date">
             {t.due === day() ? "Today" : dates(t.due)}
           </span>
-          <Avatar u={t.owner} s={20} />
+          <Avatar link u={t.owner} s={20} />
         </div>
       );
     })
@@ -1875,7 +1905,7 @@ function Boards() {
                           <TaskSignals t={t} compact />
                           <div className="between">
                             <small>{dates(t.due)}</small>
-                            <Avatar u={t.owner} s={19} />
+                            <Avatar link u={t.owner} s={19} />
                           </div>
                           {(manager || t.owner === id) && (
                             <Select
@@ -2087,7 +2117,7 @@ function Personal() {
     </>
   );
 }
-function Thread({ ids, target, parent = undefined, full = false, inbox = undefined }) {
+function Thread({ ids, target, parent = undefined, full = false, inbox = undefined, focusPost = undefined }) {
   const {
     d,
     open,
@@ -2105,12 +2135,7 @@ function Thread({ ids, target, parent = undefined, full = false, inbox = undefin
     room =
       project?.name ||
       (target.startsWith("dm:")
-        ? name(
-            target
-              .split(":")
-              .slice(1)
-              .find((x) => x !== id),
-          )
+        ? <MemberLink u={target.split(":").slice(1).find((x) => x !== id)} />
         : "#" + (pick(d.teams, target.slice(5))?.name || target.slice(5)));
   const [respond, setReply] = useState(null),
     [expanded, expand] = useState([]);
@@ -2139,9 +2164,12 @@ function Thread({ ids, target, parent = undefined, full = false, inbox = undefin
   );
   const timeline = useRef(null);
   useEffect(() => {
+    if (focusPost)
+      timeline.current?.querySelector('[aria-current="true"][data-message]')
+        ?.scrollIntoView({ block: "nearest" });
     if (full && timeline.current)
       timeline.current.scrollTop = timeline.current.scrollHeight;
-  }, [target, full]);
+  }, [target, full, focusPost]);
   function reveal(messageId) {
     requestAnimationFrame(() => {
       const el = timeline.current?.querySelector(
@@ -2158,18 +2186,19 @@ function Thread({ ids, target, parent = undefined, full = false, inbox = undefin
     reveal(m.id);
   }
   const render = (m, nested = false) => {
-    const replies = d.posts.filter((r) => r.parent === m.id);
+    const replies = d.posts.filter((r) => r.parent === m.id && r.project === m.project);
     const showing = parent || filtering || expanded.includes(m.id);
     return (
       <article
         data-message={m.id}
+        aria-current={focusPost === m.id || undefined}
         key={m.id}
         className={"post" + (nested ? " nested" : "")}
       >
-        <Avatar u={m.author} />
+        <Avatar link u={m.author} />
         <div>
           <div className="row">
-            <strong>{name(m.author)}</strong>
+            <strong><MemberLink u={m.author} /></strong>
             <small title={dates(m.at) + " " + time(m.at)}>{since(m.at)}</small>
             {unread.includes(m) && <i className="dot" title="Unread" />}
             <MessageTools message={m} />
@@ -2448,23 +2477,29 @@ function Messages({ inbox = undefined }) {
               {k && <small>{k}</small>}
               {links.map(([v, n, path, u]) => {
                 const count = unread.filter((x) => x.project === v).length;
+                const selectChannel = () => {
+                  chatList.current.top = list.current.scrollTop;
+                  chatList.current.selected = v;
+                  if (inbox) inbox.select(v);
+                  else go("Messages", v);
+                };
+                const label = n + (count ? ", " + count + " unread" : "");
+                const selected = target === v;
+                const style = "channel " + (selected ? "selected" : "");
+                if (u) return (
+                  <div key={v} className={style + " directChannel"} aria-current={selected ? "page" : undefined}>
+                    <Avatar link u={u} s={20} />
+                    <MemberLink u={u}>{n}</MemberLink>
+                    <button aria-label={"Message " + label} title={"Message " + n} onClick={selectChannel}>
+                      {count > 0 && <b className="unreadCount">{count}</b>}
+                      <MessageSquare size={15} />
+                    </button>
+                  </div>
+                );
                 return (
-                  <button
-                    key={v}
-                    aria-label={n + (count ? ", " + count + " unread" : "")}
-                    title={path || n}
-                    className={"channel " + (target === v ? "selected" : "")}
-                    aria-current={target === v ? "page" : undefined}
-                    onClick={() => {
-                      chatList.current.top = list.current.scrollTop;
-                      chatList.current.selected = v;
-                      if (inbox) inbox.select(v);
-                      else go("Messages", v);
-                    }}
-                  >
-                    {u ? (
-                      <Avatar u={u} s={20} />
-                    ) : path ? (
+                  <button key={v} aria-label={label} title={path || n} className={style}
+                    aria-current={selected ? "page" : undefined} onClick={selectChannel}>
+                    {path ? (
                       <Folder
                         size={15}
                         fill={folderColor(v)}
@@ -2932,7 +2967,7 @@ function Calendar({ ctx = undefined } = {}) {
               </div>
               <Badge value={t.phase} />
               {t.owner ? (
-                <Avatar u={t.owner} s={21} />
+                <Avatar link u={t.owner} s={21} />
               ) : (
                 <Clapperboard size={18} />
               )}
@@ -3038,8 +3073,8 @@ function Attendance() {
             .filter((u) => people[u].active && status(d, u) === "On shift")
             .map((u) => (
               <div className="item" key={u}>
-                <Avatar u={u} />
-                {name(u)}
+                <Avatar link u={u} />
+                <MemberLink u={u} />
                 <small>
                   {workMode(d, u)} · Since {time(current(d, u).at)}
                 </small>
@@ -3245,7 +3280,7 @@ function Lab() {
             </Btn>
           </div>
           <p>
-            {name(who)} · {status(d, who)} · {last?.issue || last?.dir}
+            <MemberLink u={who} /> · {status(d, who)} · {last?.issue || last?.dir}
           </p>
         </div>
       )}
@@ -3324,10 +3359,8 @@ function Dialog() {
       "Edit assignment": ReaderForm,
       "Review punch": ReaderForm,
       "Edit profile": EditProfile,
-      "Staff profile": StaffProfile,
       "New entry": JournalForm,
       "Void entry": JournalForm,
-      "Member profile": MemberInfo,
       "Work hours": ShiftForm,
       "Project expenses": Expenses,
       "Restore project": RestoreProject,
@@ -3338,6 +3371,8 @@ function Dialog() {
       "New team": TeamForm,
       "Edit team": TeamForm,
       "New module": NewModule,
+      "New canvas": NewCanvas,
+      "Canvas tasks": CanvasTasks,
       "Messages": EditorMessages,
       "Module details": ModuleDetails,
       "Item details": EntryForm,
@@ -3375,7 +3410,9 @@ function Dialog() {
     >
       <div className={m.type === "Messages" ? "modal editorInbox" : "modal"}>
         <div className="between modhead">
-          <h2 id="portal-dialog-title">{m.type}</h2>
+          <h2 id="portal-dialog-title">{m.type === "New module" && m.family
+              ? m.individual ? "New file" : "New " + m.family
+              : m.type === "Module details" ? "Details" : m.type === "New module" ? "New creative file" : m.type}</h2>
           {m.type === "Notifications" && (
             <Btn
               className="ghost allNotifications"
@@ -3442,7 +3479,7 @@ function Replies() {
   const { d, modal } = use(),
     m = pick(d.posts, modal.post);
   return m ? (
-    <Thread ids={[m.project]} target={m.project} parent={m.id} />
+    <Thread ids={[m.project]} target={m.project} parent={m.id} focusPost={modal.focusPost} />
   ) : (
     <Missing />
   );
@@ -3612,7 +3649,7 @@ function usePortalSearch(d, go) {
               <span>
                 <strong>{r.name}</strong>
                 <small>
-                  {moduleLabel(r.kind)}
+                  {r.kind==="Moodboard" && pick(d.boards,r.route[2])?.canvas?"Canvas":moduleLabel(r.kind)}
                   {r.detail && " · " + r.detail}
                 </small>
               </span>
@@ -3835,10 +3872,17 @@ function Phases() {
 function TaskForm() {
   const { d, modal: m, send, show, open, go, desk, busy } = use(),
     t = pick(d.tasks, m.task);
+  const draft = desk.local.drafts?.[m.draftId];
   const previousPlan =
-    (t && desk.local.plans?.[t.id]) || desk.local.drafts?.[m.draftId]?.plan;
+    (t && desk.local.plans?.[t.id]) || draft?.plan;
+  const studio = !!d.browserDemo && !!(t?.studioId || Array.isArray(t?.studioAssignees) ||
+    t?.studioSupervisor !== undefined);
+  const allowUnassigned = studio && manager && d.browserDemo && !t.owner;
   const [supervisor, assignSupervisor] = useState(
-    previousPlan?.supervisor || "",
+    t?.studioSupervisor ?? previousPlan?.supervisor ?? "",
+  );
+  const [others, setOthers] = useState(() =>
+    (t?.studioAssignees || []).filter((k) => k !== t.owner),
   );
   const division = pick(d.teams, m.division);
   const eligible = (p) =>
@@ -3876,7 +3920,7 @@ function TaskForm() {
   const p = pick(d.projects, a.project),
     file = pick(d.files, a.file),
     [check, type] = useState(""),
-    request = useRef(m.draftId || crypto.randomUUID());
+    request = useRef(m.draftId || messageTaskKey(m.sourcePost));
   const put = (x) => set({ ...a, ...x }),
     lock = !!t && !manager && t.owner !== id;
   const input = (k, kind = "text") => (
@@ -3888,15 +3932,28 @@ function TaskForm() {
     />
   );
   const phase = a.phase || p?.phases[0];
-  if (!p || (m.task && !t)) return <Missing />;
+  if (!p || (m.task && !t) || (m.draftId && !draft)) return <Missing />;
+  const source = m.sourcePost && messageTaskFields(d, m.sourcePost);
+  if (m.sourcePost && (!source || source.project !== p.id ||
+      source.parentTask !== m.parentTask)) return <Missing />;
   const projectLead = d.spaces["p:" + p.id]?.settings.supervisor;
-  const supervisors = supervisorKeys(p, a.owner, projectLead);
+  const supervisors = studio
+    ? p.participants
+    : supervisorKeys(p, a.owner, projectLead);
   const chosen = supervisors.includes(supervisor) ? supervisor : "";
+  const studioValues = studio && studioAssignments(p, a.owner, others, chosen);
+  const coOwners = studioValues?.studioAssignees?.slice(1);
   const personOption = (k) => [
     k,
     name(k),
     [d.people[k]?.role, d.people[k]?.team].filter(Boolean).join(" · "),
   ];
+  const ownerOptions = (division ? eligible(p) : users(p))
+    .filter((k) =>
+      (manager || k === a.owner) &&
+      (!a.group || pick(d.spaces["p:" + p.id].groups, a.group)?.members.includes(k)))
+    .map(personOption);
+  if (allowUnassigned) ownerOptions.unshift(["", "Unassigned", ""]);
   return (
     <form
       className="stack"
@@ -3905,6 +3962,7 @@ function TaskForm() {
         const result = await send(
           {
             ...a,
+            ...studioValues,
             phase,
             op: "task",
             task: t?.id,
@@ -3922,7 +3980,7 @@ function TaskForm() {
           const created =
             !t && result.tasks.find((x) => x.requestKey === request.current);
           const patch = {};
-          if (chosen !== (previousPlan?.supervisor || ""))
+          if (!studio && chosen !== (previousPlan?.supervisor || ""))
             patch.supervisor = chosen;
           if (created && m.parentTask) patch.parent = m.parentTask;
           if (created && m.draftId)
@@ -3940,9 +3998,22 @@ function TaskForm() {
       }}
     >
       <fieldset className="stack" disabled={lock || busy}>
+        {source && (
+          <small>
+            Linked to the original project message
+            {source.parentTask && " under " + pick(d.tasks, source.parentTask)?.title}.
+          </small>
+        )}
+        {draft?.privateMessage && (
+          <small>
+            Project members can see the task you assign. Enter a public title.
+            The original conversation stays private.
+          </small>
+        )}
         <Field label="Project">
           {t ||
           m.references?.length ||
+          m.sourcePost ||
           m.parentTask ||
           desk.local.drafts?.[m.draftId]?.plan ? (
             <strong>
@@ -4033,20 +4104,10 @@ function TaskForm() {
               people
               label="Assignee"
               placeholder="Search members"
-              options={(division ? eligible(p) : users(p))
-                .filter(
-                  (k) =>
-                    (manager || k === a.owner) &&
-                    (!a.group ||
-                      pick(
-                        d.spaces["p:" + p.id].groups,
-                        a.group,
-                      )?.members.includes(k)),
-                )
-                .map(personOption)}
+              options={ownerOptions}
               value={a.owner}
               onChange={(owner) => {
-                if (owner === supervisor) assignSupervisor("");
+                if (!studio && owner === supervisor) assignSupervisor("");
                 put({ owner });
               }}
             />
@@ -4070,6 +4131,30 @@ function TaskForm() {
             />
             <small>Saved in this browser for review requests.</small>
           </Field>
+          {studio && a.owner && (
+            <Field label="Additional assignees">
+              {manager && (
+                <TaskPicker
+                  people
+                  label="Additional assignees"
+                  placeholder="Add a project member"
+                  options={p.participants.filter((k) =>
+                    k !== a.owner && !coOwners.includes(k)).map(personOption)}
+                  value=""
+                  onChange={(k) => setOthers([...coOwners, k])}
+                />
+              )}
+              <span className="row wrap">
+                {coOwners.map((k) => manager ? (
+                  <Btn key={k} label={"Remove " + name(k)}
+                    onClick={() => setOthers(coOwners.filter((x) => x !== k))}>
+                    {name(k)} ×
+                  </Btn>
+                ) : <span key={k}>{name(k)}</span>)}
+                {!manager && !coOwners.length && <small>None</small>}
+              </span>
+            </Field>
+          )}
           <Field label="Start date">{input("start", "date")}</Field>
           <Field label="Due date">
             <input
@@ -4338,7 +4423,7 @@ function Preview() {
             <SourceButton r={r} key={JSON.stringify(r)} />
           ))}
           <small>
-            {size(meta.size)} · {name(meta.owner)} · {dates(meta.at)} at{" "}
+            {size(meta.size)} · <MemberLink u={meta.owner} /> · {dates(meta.at)} at{" "}
             {time(meta.at)}
           </small>
           <Select

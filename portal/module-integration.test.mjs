@@ -21,18 +21,43 @@ import {
   discussionQueue,
 } from "./studio/delivery.mjs";
 
-test("old tool indexes open Modules, deep links keep their document and card", () => {
+test("separate Cutroom and SceneFlow lists preserve scope, old links and board targets", () => {
   for (const tool of ["Moodboard", "Cutroom", "SceneFlow", "Storyboard"]) {
-    assert.deepEqual(deskRedirect(tool, "head"), [
-      "Modules",
-      "p:head",
-      tool === "Moodboard" ? "Mood board" : tool,
-    ]);
     assert.equal(deskRedirect(tool, "head", "b1"), null);
   }
-  assert.deepEqual(deskRedirect("Projects", "head", "Creative"), [
-    "Modules",
+  for (const family of ["Cutroom", "SceneFlow"]) {
+    assert.equal(deskRedirect(family, undefined), null);
+    assert.equal(deskRedirect(family, "p:head"), null);
+    assert.equal(deskRedirect(family, "d:art", "Files"), null);
+    assert.deepEqual(deskRedirect(family, "head"), [family, "p:head"]);
+    assert.deepEqual(deskRedirect("Modules", "p:head", family), [
+      family,
+      "p:head",
+    ]);
+  }
+  assert.deepEqual(deskRedirect("Modules"), ["Cutroom", "General"]);
+  assert.deepEqual(deskRedirect("Modules", "p:head", "Edit"), [
+    "SceneFlow",
     "p:head",
+    "Edit",
+  ]);
+  assert.deepEqual(deskRedirect("Storyboard", "head"), [
+    "SceneFlow",
+    "p:head",
+    "Storyboard",
+  ]);
+  assert.deepEqual(deskRedirect("Moodboard", "head"), [
+    "Cutroom",
+    "p:head",
+    "Mood board",
+  ]);
+  assert.deepEqual(deskRedirect("Projects", "head", "Creative"), [
+    "Cutroom",
+    "p:head",
+  ]);
+  assert.deepEqual(deskRedirect("Resources", "Modules"), [
+    "Resources",
+    "Creative files",
   ]);
   const params = moodParams({ id: "b1", project: "head" }, "nt", "ref-sheet");
   assert.equal(params.get("module"), "writer");
@@ -195,7 +220,9 @@ test("feedback retries retain one ID, ignore drafts and cannot switch from priva
   assert.equal((await get())[0].id, first[0].id);
   assert.notEqual((await get([], "b3"))[0].id, first[0].id);
   assert.equal((await get([item])).length, 0);
-  assert.equal(replyDestination(item, null, "A", false, ["B"]), null);
+  assert.deepEqual(replyDestination(item, null, "A", false, ["B"]), {channel: item.department || "Studio"});
+  assert.deepEqual(replyDestination({department:"Lighting"}, null, "A", false, []), {channel:"Lighting"});
+  assert.deepEqual(replyDestination({}, null, "A", false, []), {channel:"Studio"});
   assert.equal(replyDestination(item, null, "A", true, []), null);
   assert.deepEqual(replyDestination(item, null, "A", true, ["B"]), {
     direct: ["A", "B"],

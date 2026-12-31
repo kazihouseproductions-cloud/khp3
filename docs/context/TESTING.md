@@ -1,5 +1,75 @@
 # Frontend verification
 
+> **30 December 2026** · Run the [QBoard PRD acceptance checks](QBOARD-PRD-PARITY.md) alongside the existing suite. They include a controlled clock, repeated reads, item-only visibility, child completion and permission changes.
+
+## Canvas verification
+
+The local Canvas run passed 273 Node tests, lint, three HTTP smoke suites, targeted type checks, production and demo builds and the desk, members and AI browser suites. The broader Portal JavaScript check retained 52 existing diagnostics. The static demo also preserved a sticky note after an immediate close, kept a second canvas blank, listed the first canvas in the Messages attachment picker and left the existing Writer board available separately. These checks used isolated fixtures.
+
+Run `node --test portal/canvas-model.test.mjs` for document identity, empty initialization, image version retention, role and tab checks, task visibility and linked project replies. Run `node portal/frontend-tests/desk.e2e.mjs` with Playwright and Chrome for the original KHP editor in a temporary Portal workspace. The browser suite covers the following flows.
+
+- Verify dotted Cutroom and SceneFlow starter borders and the separate Canvas sidebar link. Switch from a project to Canvas. Create a blank canvas, save a board-only note and explicitly share another comment to Project Messages.
+- Reply as a second project member. Follow Open comment to the selected card. Verify that project replies stay out of the document and the board-only text stays out of the message feed.
+- Make a task, use its reference to return, place the task and change its phase in another tab. The live pin must update to In review, including the same status symbol as Portal. Reload to verify the pin. Check the canvas stays out of Cutroom’s individual file list.
+- Manually verify the board name, save indicator, project picker and toolbar at 375 pixels. Use the desktop tools to create a sticky note, open a project task, and check the current project inbox. Verify an existing Writer Mood board still opens in Writer.
+
+The separate Canvas editor type check uses TypeScript with `--noEmit --allowJs --allowImportingTsExtensions --jsx react-jsx --target ES2023 --moduleResolution bundler --module esnext --skipLibCheck --types react portal/creative/mood.jsx` and the installed React type declarations.
+
+## Cutroom and SceneFlow verification
+
+Run `npm run check` and `npm run build` from the repository root. Run `node portal/frontend-tests/desk.e2e.mjs` separately with Chrome and Playwright. The tests use a temporary preview fixture. The members and AI browser suites use the web demo build. The navigation checks exercise both studio pages, project retention, legacy bookmarks, duplicate names, independent panels and file access. A second browser profile cannot test synchronization of new group panels because they live in local IndexedDB.
+
+The split-page run passed 269 Node tests, lint, all three smoke suites, the production and demo builds and the desk, members and AI browser suites. The targeted frontend type check passed. The wider `--checkJs` run on `portal/main.jsx` retained 52 earlier diagnostics. The separate Writer and SceneFlow check had 527 diagnostics, down from 529 in the same checkout. A separate Chrome pass opened all nine Cutroom and four SceneFlow tools and checked that each editor link kept the group ID and tool. At 375 pixels the project selector replaced the rail with no page overflow. These are local checks with no production deployment.
+
+## Assistant and Moodboard verification
+
+Run from the repository root using Node 24, Chrome and Playwright. The AI suite serves a synthetic build through Playwright request routing. It rejects outbound and unhandled AI requests. It does not call a provider, spend credits or exercise protected AI endpoints.
+
+```powershell
+node --test portal/ai.test.mjs
+npm run check
+$env:PORTAL_BUILD = Join-Path $PWD "portal/dist-qa-ai-check/build"
+npm run build
+node portal/frontend-tests/desk.e2e.mjs
+$env:PORTAL_BUILD = Join-Path $PWD "portal/dist-qa-ai-check/demo"
+node portal/build.mjs --web-demo
+node portal/frontend-tests/members.e2e.mjs
+node portal/frontend-tests/ai.e2e.mjs
+Remove-Item Env:PORTAL_BUILD
+```
+
+The AI pilot passed the 12 new tests and all 263 tests in the full Node suite. Lint, source, preview and protected service smoke checks, production and demo builds, and the three Chrome suites passed. The desk suite timed out once waiting for More task actions and passed unchanged on rerun. TypeScript 5.9.3 passed the scoped frontend check and the new ImageGenerator component check. The broader checks still report the same 52 Portal checkJs diagnostics and 211 existing diagnostics in the ProjectMoodBoard import graph. Comparison by file, diagnostic code and message found no new issues in either graph.
+
+- `portal/ai.test.mjs` checks source resolution, project boundaries, duplicate decisions, cancellation, stale review, lost-reply receipt lookup, personal isolation, shared memory, permission changes, active-module and budget gates, imported text selection, link direction and versioned image jobs.
+- `portal/frontend-tests/ai.e2e.mjs` covers task review, reassignment, changed input, two rapid clicks, a simulated lost response, memory controls, a late reply from a previous project, phone navigation and returning to a citation draft. It opens the real linked Writer editor, reverses two notes, reloads a running demo job, retries a failed attachment without another version and changes a note while a job runs.
+- Before enabling protected AI, repeat access revocation during retrieval and attachment, duplicate decisions across tabs and devices, actor changes, history deletion, memory expiry, exact file permissions, price changes, budget limits and recovery after a service restart. Test real message previews with read receipts disabled. These require service fixtures outside this frontend change.
+
+## QBoard 70.1 update
+
+The previous QBoard update passed 241 local tests and frontend lint. See [verification on the updated checkout](QBOARD-PRD-PARITY.md#verification-on-the-updated-checkout) for the browser checks and limits. Earlier results below document the original handoff.
+
+## Members and access verification
+
+The Members update passed all 251 Node tests, including 10 directory and reporting tests. Lint, the source, preview and protected service smoke tests, the production build, the static demo build and both Chrome suites passed. The scoped TypeScript command passed. The wider checkJs diagnostic still reports 52 existing issues across the Portal imports, down from 56 before this update. Comparison by file, code and message found no new diagnostics. All browser and service checks used local fixtures.
+
+Run from the repository root with Node, Chrome and Playwright available to Node. The browser test loads a separate synthetic build through Playwright request routing and never targets a live workspace.
+
+```powershell
+node --test portal/member-directory.test.mjs
+$env:PORTAL_BUILD = Join-Path $PWD "portal/dist-qa-members"
+node portal/build.mjs --web-demo
+node portal/frontend-tests/members.e2e.mjs
+Remove-Item Env:PORTAL_BUILD
+node portal/frontend-tests/desk.e2e.mjs
+npm run check
+npm run build
+```
+
+- The directory tests check search routes, inactive accounts, partial counts, duplicate assignees, completed work, private conversations, distinct project grants, reporting changes and branch exclusions.
+- In the isolated demo, Lina sees Nadia’s ten ongoing assignments as a total. She sees no hidden task or project names. An admin sees the ten rows, can open Head’s Overview and Directory, and can follow a task assignee back to the profile. The test covers global search, message sender links and a 360 px screen.
+- Change Samiul to Supervisor and assign Lina to him. He can open her four ongoing tasks and Paint. Restoring her previous supervisor removes that access. The test changes only its disposable fixture.
+- The separate preview suite checks that the project editor includes Lina and Samiul in one administrator review. Neither grant is saved before confirmation. It also covers the standalone module viewer’s access, blocking unapproved completion and keeping document replies local. The full browser runs are separate from npm run check.
+
 ## Setup and commands
 
 Use the KHP-PORTAL root with Node 24. The handoff has separate root and portal dependency trees. Both were already installed for this run. On a fresh checkout with no modules, npm run setup installs both locked trees. The project has no npm typecheck script and no bundled browser test runner. No package versions, scripts or lockfiles were changed.
@@ -27,7 +97,7 @@ Run `node --test portal/conversation-list.test.mjs portal/module-integration.tes
 Use the TypeScript 5.9.3 CLI. For PowerShell, set $tsc to the absolute path of an existing typescript/lib/tsc.js. If the tsc command is on PATH, replace the first two tokens of each command with tsc. The first check covers the new runtime files using their @ts-check directives and declarations.
 
 ```powershell
-node $tsc --noEmit --allowJs --jsx react-jsx --target ES2023 --moduleResolution bundler --module esnext --skipLibCheck portal/desk-data.mjs portal/cutroom-file.mjs portal/desk-types.d.ts portal/dashboard.jsx portal/task-sheet.jsx portal/resource-desk.jsx portal/task-import.jsx portal/desk-local.jsx portal/calendar-tools.jsx portal/message-tools.jsx portal/qboard-model.mjs portal/qboard-store.mjs portal/qboard-flow.jsx portal/qboard-exchange.mjs portal/qboard-workspace.jsx portal/task-status.mjs portal/task-symbol.jsx portal/project-navigation.jsx portal/workspace-navigation.mjs portal/module-model.mjs portal/module-store.jsx portal/modules.jsx portal/project-access.mjs portal/project-access.jsx portal/resource-rows.mjs portal/conversation-list.mjs portal/studio/mood-file.mjs portal/studio/delivery.mjs portal/task-picker.jsx portal/task-views.mjs
+node $tsc --noEmit --allowJs --jsx react-jsx --target ES2023 --moduleResolution bundler --module esnext --skipLibCheck portal/desk-data.mjs portal/cutroom-file.mjs portal/desk-types.d.ts portal/dashboard.jsx portal/task-sheet.jsx portal/resource-desk.jsx portal/task-import.jsx portal/desk-local.jsx portal/calendar-tools.jsx portal/message-tools.jsx portal/qboard-model.mjs portal/qboard-store.mjs portal/qboard-flow.jsx portal/qboard-exchange.mjs portal/qboard-workspace.jsx portal/task-status.mjs portal/task-symbol.jsx portal/project-navigation.jsx portal/workspace-navigation.mjs portal/module-model.mjs portal/module-store.jsx portal/modules.jsx portal/project-access.mjs portal/project-access.jsx portal/resource-rows.mjs portal/conversation-list.mjs portal/studio/mood-file.mjs portal/studio/delivery.mjs portal/task-picker.jsx portal/task-views.mjs portal/member-directory.mjs portal/members.jsx portal/demo-members.mjs portal/member-directory.test.mjs
 ```
 
 The broader diagnostic enables checkJs across the full Portal entry point and its imports, including modules shared with the service.
@@ -46,8 +116,10 @@ node $tsc --noEmit --allowJs --checkJs --jsx react-jsx --target ES2023 --moduleR
 - Browser checks also cover moving and connecting cards, reload, module filtering, image votes, score previews, workbook download, supervisor navigation, Cutroom import and download, labor undo, saved posts, an image crop and undo, drawing, upload, sending and feedback recipient selection. A second preview identity checks that the first person's board, restricted project and supervisory controls are unavailable.
 - Cross-account checks open a second tab in the same browser context, observe a new production stage, accept a handoff and review a delegated request. A proposed brief is approved by the project lead. The test verifies that Portal review and description remain unchanged. Budget access is granted and revoked while the recipient’s dialog is open.
 - The suite saves filters, reloads a draft, verifies a dismissed reminder stays off the bell and keeps the agenda item. It downloads a personal backup and restores it into a new browser profile. A task list import is staged for review, assigned and inspected for its caption and stage. A renamed Cutroom file is checked in another profile.
-- The module tests cover shortcut order, all 12 editor choices, folder and archive visibility, type and text filters, file grants, linking, view-only access and revision conflicts. The browser creates a General Word document, types text, closes and reopens it, tests a viewer and revocation in a second tab, checks the directory link and launches a project Sheets file. It also verifies layout persistence, search reset after creation and loading both variable fonts.
-- The creation test compares all 12 labels across the sidebar, page and modal. It checks that + Add New is a heading with no button. A focused browser run opened a new Mood board in General and a project, placed Model_Sheet.jpg from the project, reloaded it and confirmed the same file ID and version. The 375-pixel dialog had no horizontal overflow.
+- The module tests cover the nine Cutroom and four SceneFlow choices, group identity, per-tool permissions, legacy bindings, panel revisions, folder and archive visibility, type and text filters, file grants, linking, view-only access and revision conflicts. The browser creates a General Word document, types text, closes and reopens it, tests a viewer and revocation in a second tab, checks the directory link and launches a project Sheets file. It also verifies layout persistence, search reset after creation and loading both variable fonts.
+- The browser suite checks two direct sidebar links, no Modules entry, project retention when switching, reload, type isolation and individual creation. It creates two Cutrooms with the same name, edits Word, visits Sheets and Slides and returns to Word. The second document must stay blank. Two SceneFlow groups in one project must keep their storyboard panels separate when switching to Edit and reopening the first group. Run `node --test portal/module-groups.test.mjs portal/modules.test.mjs` for model coverage and the desk browser suite for these flows.
+- For a manual check, select Cutroom, choose a project and add a group. Switch to SceneFlow and confirm the same project is selected. Add a SceneFlow, check each list shows only its own group and open each tool. Use the Studio tool switcher. Reopen each group after a reload, check the saved links and verify the 375-pixel layout has no horizontal overflow. Test existing project storyboards separately. Additional group panels only persist in the current browser profile.
+- A focused browser run opened a new Mood board in General and a project, placed Model_Sheet.jpg from the project, reloaded it and confirmed the same file ID and version. The 375-pixel dialog had no horizontal overflow.
 - The conversation tests cover interleaving all three types, preserving avatars, folder and team icons, starring, reply activity, search, reload and selection. The browser explicitly sends one project post to two permitted team channels. The editor inbox posts a direct message under the original pair. The fresh account starts with Newer messages. The suite checks the icon-only board action, red counts, persistence across reload, reading one thread, closing the bell without reading and marking Portal updates read separately from local alerts.
 - The board test follows both legacy editor links, checks an old board without creating a revision, posts a board-only note, subscribes to a team and shares a second comment. The fixture drops the response after accepting the post. Retry produces one root. The second account replies in Messages and the first replies on the card. The unrelated script stays unchanged.
 - The integration tests exercise stale board revisions, image and task pins, archived access, filtered task and team rows, different post IDs, failed share retries and private feedback recipients. A synthetic browser fixture cannot confirm delivery on another device.
@@ -78,7 +150,7 @@ The suite also intercepts the second task in a grouped capture and returns HTTP 
 {"error":"A newer version was saved. Reopen this item before saving."}
 ```
 
-## Results for this handoff
+## Original handoff results
 
 | Check | Observed result |
 | --- | --- |

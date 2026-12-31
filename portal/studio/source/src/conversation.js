@@ -76,7 +76,18 @@ function threadNavigation(){
 }
 async function leaveThread(){const inner=dialogBox.firstElementChild;if(!inner?.classList.contains('threadSheet'))return;await inner.animate([{transform:'translateX(0)'},{transform:'translateX(65%)',opacity:0}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:150,easing:'ease-in'}).finished;if(inner===dialogBox.firstElementChild)popupBack()}
 function messageMenu(el,name,anchor=el){const m=db.messages.find(x=>x.id===el.dataset.message);if(!m)return;
- const p=pop(anchor,'Message actions','<button class="textbtn makeFrom">Create task from text</button><button class="pinMsg">'+(m.pinned?'Unpin message':'Pin to resources')+'</button>');p.querySelector('.pinMsg').onclick=async()=>{if(await save(()=>{m.pinned=!m.pinned},refreshLive))p.remove()};p.querySelector('button').onclick=async()=>{const title=name.trim().slice(0,160);if(!title)return;let t;if(await save(()=>{t=newQuickTask(title,{parent:recallable(tget(m.task))?m.task:'',department:m.direct?'':channelOf(m)});(m.linked||=[]).push(t.id)},refreshLive)){p.remove();note('Task created')}}
+ const p=pop(anchor,'Message actions','<button class="textbtn makeFrom">Create task from text</button><button class="pinMsg">'+(m.pinned?'Unpin message':'Pin to resources')+'</button>');p.querySelector('.pinMsg').onclick=async()=>{if(await save(()=>{m.pinned=!m.pinned},refreshLive))p.remove()};
+ p.querySelector('.makeFrom').onclick=async()=>{
+   const title=Array.from(name.trim()).slice(0,160).join('');if(!title)return;
+   if(typeof portalPostId==='function'&&!qParams.has('localModule')&&window.parent!==window){
+     const post=!m.direct&&portalPostId(m);
+     if(!post)return note('Open a shared project message to create a Portal task.');
+     p.remove();
+     tellPortal({type:'khp:messageTask',project:portalProjectId,post,text:title,request:crypto.randomUUID()});
+     return;
+   }
+   let t;if(await save(()=>{t=newQuickTask(title,{parent:recallable(tget(m.task))?m.task:'',department:m.direct?'':channelOf(m)});(m.linked||=[]).push(t.id)},refreshLive)){p.remove();note('Task created')}
+ }
 }
 let holdTimer,ignoreTap=0;
 document.addEventListener('pointerdown',e=>{clearTimeout(holdTimer);const el=e.target.closest('.chatLine');if(!el||e.target.closest('button,a,audio'))return;const x=e.clientX,y=e.clientY;

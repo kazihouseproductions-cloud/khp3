@@ -3,7 +3,8 @@ import { useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   X,
-  Layers,
+  BookOpen, PencilRuler,
+  Clapperboard,
   Columns3,
   FolderOpen,
   FolderPlus,
@@ -27,6 +28,7 @@ import {
   pick,
   plural,
   manager,
+  MemberLink,
 } from "./shared";
 import { ProjectLocation } from "./project-navigation";
 import { useChanges } from "./admin";
@@ -48,7 +50,9 @@ const actionIcons = {
   "New subproject": FolderPlus,
   "Manage phases": SlidersHorizontal,
   "Project expenses": Wallet,
-  Modules: Layers,
+  Canvas:PencilRuler,
+  Cutroom: BookOpen,
+  SceneFlow: Clapperboard,
 };
 export function ProjectOptions() {
   const { modal, open, go, d, send, busy } = use();
@@ -63,12 +67,14 @@ export function ProjectOptions() {
     "Upload",
     ...(manager ? ["Project settings", "New subproject", "Manage phases"] : []),
     "Project expenses",
-    "Modules",
+    "Cutroom",
+    "SceneFlow",
+    "Canvas",
   ];
   function run(action) {
     if (action === "Open project") return go("Projects", project);
     if (action === "Open board") return go("Taskboard", project);
-    if (action === "Modules") return go(action, "p:" + project);
+    if (["Cutroom","SceneFlow","Canvas"].includes(action)) return go(action, "p:" + project);
     open(action, { project, space: "p:" + project });
   }
   return (
@@ -137,6 +143,7 @@ function accessDescription({ team, detail, effective }) {
     );
   }
   const why = effective.why;
+  if (why === "Supervisor access" || why?.startsWith("Supervises ")) return why;
   if (why === "Admin" || why === "Member") return detail || why;
   if (why?.endsWith(" · All projects")) return "All projects";
   if (why === "No grant" || why === "No access") return "No access";
@@ -224,6 +231,7 @@ export function ProjectAccess() {
           {count === 1 ? "1 person" : count + " people"} with access
         </small>
       </div>
+      {editable && (d.browserDemo ? <small>Direct supervisors get access while their reports have access.</small> : d.admin && <small>Review the supervisor grants included with new members.</small>)}
       <div className="accessSearch">
         <Search size={16} aria-hidden="true" />
         <input
@@ -315,11 +323,11 @@ export function ProjectAccess() {
                             <Users size={17} aria-hidden="true" />
                           </span>
                         ) : (
-                          <Avatar u={k} s={32} />
+                          <Avatar link u={k} s={32} />
                         )}
                         <span className="accessName">
                           <strong>
-                            {label}
+                            {team ? label : <MemberLink u={k}>{label}</MemberLink>}
                             {!team && k === d.user && " (you)"}
                           </strong>
                           <small>

@@ -51,7 +51,7 @@ const size = (b) =>
   b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.ceil(b / 1024) + " KB";
 const pick = (a, k) => a.find((x) => x.id === k);
 const users = (p) => Object.keys(people).filter((u) => can(p, u));
-const name = (u) => people[u]?.name || "Former member";
+const name = (u) => u === "" ? "Unassigned" : people[u]?.name || "Former member";
 const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
 const unique = (a) => [...new Set(a)];
 const pathOf = (d, k) => pick(d.projects, k)?.path || k;
@@ -64,7 +64,45 @@ const descendants = (d, k) =>
   d.projects
     .filter((x) => x.parent === k)
     .flatMap((x) => [x.id, ...descendants(d, x.id)]);
-function Avatar({ u, s = 25 }) {
+/** @param {{u: string, key?: string, space?: string, children?: any, className?: string}} props */
+export function MemberLink({u, space = "", children = null, className = ""}) {
+  const { go, d } = use();
+  const label = name(u);
+  if (!Object.hasOwn(people, u) || !people[u].active || (u !== d.user && !d.contacts.includes(u))) return children ?? label;
+  const route = ["Members", u];
+  const photo = className === "memberPhoto";
+  if (space) route.push(space);
+  return (
+    <a className={"memberLink " + className} href={"#/" + route.join("/")}
+      title={"View " + label + "’s profile"}
+      aria-label={photo ? "View " + label + "’s profile" : undefined}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (e.button || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+        e.preventDefault();
+        go(...route);
+      }}>
+      {children ?? label}
+    </a>
+  );
+}
+export function MemberNames({ ids }) {
+  return ids.map((u, i) => (
+    <React.Fragment key={u}>{i > 0 && ", "}<MemberLink u={u} /></React.Fragment>
+  ));
+}
+/** @param {{u: string, key?: string, s?: number, link?: boolean, space?: string}} props */
+function Avatar({ u, s = 25, link = false, space = "" }) {
+  if (link) return (
+    <MemberLink u={u} space={space} className="memberPhoto"><Avatar u={u} s={s} /></MemberLink>
+  );
+  if (u === "") return (
+    <svg className="avatar" width={s} height={s} aria-label="Unassigned" viewBox="0 0 40 40">
+      <title>Unassigned</title>
+      <circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" strokeDasharray="4 3" />
+      <path d="M13 20h14" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  );
   const n =
       { aa: 0, nt: 1, si: 2, lk: 3, rm: 4, th: 5 }[u] ??
       (Number.parseInt(u, 16) || 0) % 6,
@@ -143,11 +181,11 @@ function Avatar({ u, s = 25 }) {
     </svg>
   );
 }
-function Faces({ ids }) {
+function Faces({ ids, links = false }) {
   return (
     <div className="faces" title={ids.map(name).join(", ")}>
       {ids.slice(0, 3).map((u) => (
-        <Avatar key={u} u={u} s={19} />
+        <Avatar key={u} u={u} s={19} link={links} />
       ))}
       {ids.length > 3 && <span>+{ids.length - 3}</span>}
     </div>

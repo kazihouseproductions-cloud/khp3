@@ -1,0 +1,69 @@
+.canvasGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+.canvasGrid article {
+  background: var(--surface);
+  border: 1px solid var(--border-input);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 10px;
+  min-width: 0;
+}
+.canvasGrid article:hover,
+.canvasGrid article:focus-within {
+  border-color: #a49fdb;
+}
+.canvasGrid .openCanvas {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  min-width: 0;
+  gap: 14px;
+  padding: 21px 16px;
+}
+.openCanvas svg {
+  flex: none;
+  color: var(--portal-deep);
+}
+.openCanvas strong,
+.openCanvas small {
+  display: block;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.openCanvas small {
+  color: var(--muted);
+  margin-top: 3px;
+  font-size: 13px;
+}
+.canvasStart {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  border-radius: 12px;
+  min-height: 140px;
+  gap: 8px;
+  font-weight: 600;
+  margin-top: 18px;
+}
+.canvasStart:is(:hover, :focus-visible) {
+  color: var(--portal-deep);
+  border-color: currentColor;
+  background: var(--accent-soft);
+}
+.canvasSearch {
+  margin: 0;
+  flex: 1 1 220px;
+}
+@container (max-width:575px) {
+  .canvasSearch {
+    min-width: 100%;
+  }
+}

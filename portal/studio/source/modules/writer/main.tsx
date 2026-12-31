@@ -56,16 +56,14 @@ window.boardOpen=(d)=>{
  }
  return result
  }
- q.refresh=()=>d.transact(()=>{
+ q.refresh=()=>!q.view&&d.transact(()=>{
  for(const a of visualInventory(d).items.values()){
- if(!q.view){
  const linked=(q.resources42||[]).filter(f=>f.tags50?.includes(a.key))
  if(linked.length){
  const seen=d.getMap('directoryImports50')
  for(const f of linked){const token=JSON.stringify([a.key,f.url]);if(seen.has(token))continue
  if(!gallery(a.key).some(row=>row.url===f.url))storeImage(d,a.key,f.url,f.name,'Concept')
  seen.set(token,true)}
- }
  }
  const t=q.task(a.key)
  if(!t)continue
@@ -89,9 +87,16 @@ window.boardOpen=(d)=>{
  }
 
  if(stage===(prev?.stage||'')&&t.status==='Complete'&&stage!=='Complete')setAssetStage(d,a.key,'Complete')
+ if(stage===(prev?.stage||'')&&t.status!=='Complete'&&stage!=='Complete'&&t.stage&&t.stage!==stage)setAssetStage(d,a.key,t.stage)
 
- const known=new Set(gallery(a.key).map(f=>f.url))
- for(const f of t.pictures)if(!known.has(f.url))storeImage(d,a.key,f.url,f.name||'Concept art','Concept')
+ const known=new Set(gallery(a.key).map(f=>f.url)),imports=d.getMap('deskPictureImports')
+ for(const f of t.pictures){
+   const token=JSON.stringify([a.key,t.id,f.url])
+   if(imports.has(token))continue
+   if(!known.has(f.url))storeImage(d,a.key,f.url,f.name||'Concept art','Concept')
+   // A later removal from the gallery leaves the task history intact.
+   imports.set(token,true)
+ }
  }
  })
 
@@ -116,18 +121,37 @@ window.boardOpen=(d)=>{
  }
  for(const row of rows)if(row.type==='Scene Heading')put('Scenes',row.text,row.id,'scene/'+row.id)
  for(const t of d.getMap('conversationTasks').values())if(t?.title)put('Notes',t.title,'','note/'+t.id,{owner:t.assignee?.name,due:t.dueDate})
- q.inventory=[...items.values()]
  const boardPreviews=[]
  gallery(JSON.stringify(['Scene','@project-mood-board']))
- for(const [id,entry] of d.getMap('projectMoodPlacements')){
+ const placements=projectPlacements(d)
+ for(const [id,entry] of placements){
   const folder=String(entry.get('folder')||'')
   const key=String(entry.get('key')||'')
   const imageId=entry.get('imageId')
   if(imageId&&key&&!media.has(imageId))gallery(key)
   const image=media.get(imageId)||d.getMap('referenceGallery').get(imageId)?.get('src')
-  const board=folder.startsWith('desk/')?folder.slice(5):folder.includes('Departments')?'Departments':folder.startsWith('board-overview:')?'Scenes':'main'
-  boardPreviews.push({board,folder,id,key,...(entry.get('portalSource')?{portalSource:entry.get('portalSource')}:{}),image:typeof image==='string'&&image.startsWith('/media/')?image:undefined,label:String(entry.get('text')||entry.get('fallback')||entry.get('kind')).slice(0,120),x:entry.get('x'),y:entry.get('y')})
+  // A card can be nested several folders below a custom tab.
+  let root=folder
+  const seen=new Set<string>()
+  while(root&&placements.has(root)&&!seen.has(root)){
+    seen.add(root)
+    root=String(placements.get(root)?.get('folder')||'')
+  }
+  const board=root.startsWith('desk/')?root.slice(5):root.includes('Departments')?'Departments':root.startsWith('board-overview:')?'Scenes':'main'
+  const generated=entry.get("generated")
+  boardPreviews.push({board,folder,id,key,...(generated?{generated}:{}),...(entry.get('portalSource')?{portalSource:entry.get('portalSource')}:{}),image:typeof image==='string'&&image.startsWith('/media/')?image:undefined,label:String(entry.get('text')||entry.get('fallback')||entry.get('kind')).slice(0,120),x:entry.get('x'),y:entry.get('y')})
+  if(q.portalMood){
+    const photo=d.getMap('referenceGallery').get(imageId)
+    const name=[entry.get('text'),photo?.get('name'),entry.get('fallback'),entry.get('kind')].map(v=>String(v||'').trim()).find(Boolean)||'Mood board'
+    const pictures=typeof image==='string'&&image.startsWith('/media/')?[{url:image,type:'image/jpeg',name}]:[]
+    put('Mood board',name.replace(/\s+/g,' ').slice(0,120),'','boardCard/'+id,{
+      card:id,board,folder,imageId,pictures,description:String(entry.get('description')||photo?.get('captionText')||''),
+      boardMode:board==='Departments'||board==='Scenes'?board:'Freeform',
+    })
+  }
  }
+ if(q.writerDocument)for(const item of items.values())Object.assign(item,{writerDocument:q.writerDocument,portalBoard:q.writerDocument,...(q.portalMood?{moodboard:true}:{})})
+ q.inventory=[...items.values()]
  const scriptTags=[...visualInventory(d).byBlock].flatMap(([blockId,hits])=>hits.map(({key,start,end})=>({blockId,key,start,end})))
  q.save({global46:d.getMap("plans42").get("global46"),connected:true,inventory:true,rows,boardPreviews,boardTabs:Object.fromEntries(d.getMap('boardTabs')),scriptTags,items:[...items.values()],update:b64(Y.encodeStateAsUpdate(d))}).catch(()=>{/* Qboard keeps the export warning visible. */})
  }

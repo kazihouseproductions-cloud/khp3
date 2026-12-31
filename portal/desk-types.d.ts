@@ -6,6 +6,7 @@ export interface TaskDates {
 }
 export interface UnassignedDraft extends TaskDates {
   creator?: string;
+  privateMessage?: boolean;
   plan?: LocalPlan;
   id: string;
   project?: string;
@@ -14,6 +15,10 @@ export interface UnassignedDraft extends TaskDates {
 }
 export interface Assignment extends TaskDates {
   id: string;
+  requestKey?: string;
+  studioId?: string;
+  studioSupervisor?: string;
+  studioAssignees?: string[];
   project: string;
   owner: string;
   title: string;

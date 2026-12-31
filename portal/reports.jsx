@@ -8,7 +8,7 @@ import {
   CheckSquare,
 } from "lucide-react";
 import { day } from "./seed.mjs";
-import { people, manager } from "./shared";
+import { people, manager, MemberLink } from "./shared";
 import {
   typeLabel,
   issueType,
@@ -134,30 +134,26 @@ export function Reports() {
       <div className="reportLayout">
         <section className="panel box">
           {filtered.map((r) => (
-            <button
-              key={r.id}
-              className="item requestRow"
-              onClick={() => go("Reports", r.id)}
-            >
-              <Avatar u={r.user} s={27} />
+            <div key={r.id} className="item requestRow memberActionRow">
+              <Avatar link u={r.user} s={27} />
               <span>
-                <strong>{requestTitle(r)}</strong>
+                <button className="recordLink" onClick={() => go("Reports", r.id)}><strong>{requestTitle(r)}</strong></button>
                 <small>
-                  {r.id} · {name(r.user)} · {dates(r.date)}
+                  {r.id} · <MemberLink u={r.user} /> · {dates(r.date)}
                   {r.end && r.end !== r.date ? " – " + dates(r.end) : ""}
                 </small>
                 <small>
                   {openRequest(r)
-                    ? "Next · " + name(nextActor(r))
+                    ? <>Next · <MemberLink u={nextActor(r)} /></>
                     : r.status === "Withdrawn"
-                      ? "Withdrawn by " + name(r.user)
-                      : "Reviewed by " + name(r.assigned)}{" "}
+                      ? <>Withdrawn by <MemberLink u={r.user} /></>
+                      : <>Reviewed by <MemberLink u={r.assigned} /></>}{" "}
                   · {since(r.events.at(-1).at)}
                 </small>
               </span>
               <Badge value={r.status} />
               <ChevronRight size={14} />
-            </button>
+            </div>
           ))}
           {!filtered.length && (
             <Empty>
@@ -178,7 +174,7 @@ export function Reports() {
               <span>
                 {typeLabel(k)}
                 <small>
-                  {name(d.reportRoutes[k].owner)} · {d.reportRoutes[k].label}
+                  <MemberLink u={d.reportRoutes[k].owner} /> · {d.reportRoutes[k].label}
                 </small>
               </span>
             </div>
@@ -269,9 +265,9 @@ export function NewRequest() {
         />
       </Field>
       <div className="row assignedTo">
-        <Avatar u={route.owner} s={29} />
+        <Avatar link u={route.owner} s={29} />
         <div>
-          <strong>Goes to {name(route.owner)}</strong>
+          <strong>Goes to <MemberLink u={route.owner} /></strong>
           <small>{route.label} · Only you and the assigned reviewer</small>
         </div>
       </div>
@@ -393,8 +389,8 @@ function RequestDetail({ request: r }) {
         <div className="stack">
           <section className="panel box stack">
             <div className="row">
-              <Avatar u={r.user} s={30} />
-              <strong>{name(r.user)}</strong>
+              <Avatar link u={r.user} s={30} />
+              <strong><MemberLink u={r.user} /></strong>
               <small>{people[r.user].team}</small>
             </div>
             <strong>
@@ -427,14 +423,14 @@ function RequestDetail({ request: r }) {
             <h2>Request history</h2>
             {r.events.map((x, i) => (
               <div className="item historyEvent" key={i}>
-                <Avatar u={x.by} s={22} />
+                <Avatar link u={x.by} s={22} />
                 <span>
                   <strong>
-                    {i ? x.status : "Sent to " + name(x.assigned || r.assigned)}
+                    {i ? x.status : <>Sent to <MemberLink u={x.assigned || r.assigned} /></>}
                   </strong>
-                  {x.status === "Escalated" ? " · " + name(x.assigned) : ""}
+                  {x.status === "Escalated" ? <> · <MemberLink u={x.assigned}/></> : ""}
                   <small>
-                    {name(x.by)} · {stamp(x.at)}
+                    <MemberLink u={x.by} /> · {stamp(x.at)}
                   </small>
                   {x.note && <p className="prose">{x.note}</p>}
                 </span>
@@ -447,17 +443,17 @@ function RequestDetail({ request: r }) {
             {next === id ? "Your turn" : next ? "Awaiting action" : "Closed"}
           </h2>
           <div className="row">
-            <Avatar u={r.assigned} />
+            <Avatar link u={r.assigned} />
             <div>
-              <strong>{name(r.assigned)}</strong>
+              <strong><MemberLink u={r.assigned} /></strong>
               <small>Assigned reviewer · {people[r.assigned].role}</small>
             </div>
           </div>
           {next && (
             <small>
               {r.status === "Needs information"
-                ? "Waiting for details from " + name(r.user)
-                : "Next step · " + name(next)}
+                ? <>Waiting for details from <MemberLink u={r.user}/></>
+                : <>Next step · <MemberLink u={next}/></>}
             </small>
           )}
           {(next === id || (author && r.status === "Resolved")) && (

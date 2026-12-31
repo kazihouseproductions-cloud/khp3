@@ -1,8 +1,18 @@
 # Portal workspace and production tools
 
+> **30 December 2026** · The [QBoard 70.1 requirements and frontend status](QBOARD-PRD-PARITY.md) define the acceptance rules for review, assignment, project modules, item messages and reporting. They supersede conflicting behavior in the earlier reference comparison.
+
 ## Goal
 
 A studio member should be able to plan a week, find references, give feedback and return to the original assignment without opening a second workspace. The Portal project tree, session, permissions and existing records remain authoritative. The product baseline is the 4.2 handoff. The comparison is QBoard NAS 70.1.
+
+## AI pilot acceptance
+
+- A member can ask a private question about an enabled project from the header, More, task detail or a linked editor. The scope is visible before sending. Changing it clears the conversation. Opening a source and returning preserves the draft. Ordinary search, local drafts, private messages and finance data stay outside retrieval.
+- A contributor can review a new assignment for themselves. A manager can also choose an eligible project member or reassign an open task. Only explicit confirmation writes. A stale preview requires another review. An unknown result requires a receipt check before a retry.
+- A member can save, correct, disable and forget personal preferences. Only authorized project leads can save decisions for the project. The audience and source are visible before saving. Deleting a conversation leaves saved memory intact.
+- An editor can connect notes on a saved project Moodboard, check the ordered prompt, audience, quality and estimate, and approve one job. Existing images survive input changes. Resuming a job and attaching its saved file do not create another job. A viewer can open an authorized version.
+- The browser pilot uses synthetic answers and existing sample images. Provider calls, spending, persistent private history and changes to Portal services are excluded from this release. See [the implementation and release checks](FRONTEND_ARCHITECTURE.md#ai-frontend).
 
 ## People and outcomes
 
@@ -25,6 +35,19 @@ A studio member should be able to plan a week, find references, give feedback an
 5. Make document names, work phases, dates and assigned people easy to scan. Prefer production images and recorded output over decoration. Keep controls usable by keyboard and contain horizontal scrolling inside large sheets and canvases.
 6. Preserve review history and domain checks. Changes that need a new record type must remain local or use an explicit, supported communication action. A lead may delegate a QBoard final decision to another project member. A separate Portal delivery still requires Portal approval.
 
+## Member directory and supervisor access
+
+A member looking for a coworker can browse all departments or select one, then search within position groups. A job title describes the person. Only the reporting line and permissions determine supervisory access.
+
+1. Open Members as an ordinary member. Show every active directory entry exactly once under its current position. A cleared search restores the department list. Show a reset action when nothing matches.
+2. Select a member from the directory, global search, a project roster, a task or a conversation. The same addressable profile opens without a dialog. Browser Back returns to the previous view. A message action opens the direct conversation. Assignment and recipient pickers still select people.
+3. Count ongoing tasks once per assignee, including additional studio assignees. Exclude finished work and projects in the recycle bin. A viewer can see the aggregate even if they can see none of the tasks. A hidden assignment must not reveal its title, status, deadline, folder or project name.
+4. Select an accessible task to open its details. Each visible project path segment opens that project’s Overview. The folder button opens the task’s project Directory.
+5. When a person gains project membership, their active direct supervisor gains project access as well. Include team grants and inherited membership. Changing a reporting line applies to existing projects. A lead keeps access while another report or an independent grant still qualifies. The rule stops at the direct supervisor. It grants no new role or administrative rights.
+6. Keep lead notes and attendance summaries subject to their existing checks. Inactive and unavailable members show no profile data. A copied URL confers no access.
+
+The browser demo implements these rules with synthetic records. Service mode must use the signed-in projection and identify incomplete counts as visible work. [Service requirements](BACKEND_ARCHITECTURE.md#members-and-reporting-lines) cover authoritative totals and membership reconciliation.
+
 ## QBoard and module connections
 
 Use the [active v72 comparison and acceptance checks](MODULE-CONNECTIONS.md) for cross-module work. It supplements the NAS 70.1 inventory and [Portal requirements MSG-04 and CRE-07](../product-requirements/KHP-PORTAL-PRD.md). A project message, a document note, a task update and a scheduled call are different actions. Show the destination before sending and retain the source when the recipient opens it.
@@ -33,16 +56,21 @@ Use the [active v72 comparison and acceptance checks](MODULE-CONNECTIONS.md) for
 
 | Scenario | Expected result |
 | --- | --- |
-| Discuss a Cutroom item | Choose a posting thread. Another project member sees one project post and can open the item. Replies in either direction keep the root. Clearing all destinations stops further sharing. Receiving a thread does not publish local notes. |
-| Review a SceneFlow moment | A shared shot, frame or range opens at the saved selection under the recipient’s account. Copying a link alone creates no post. Draft feedback stays out of automatic task and message dispatch. |
+| Discuss a Cutroom item | A routed top-level post appears once with its source. Item only keeps a linked asset message out of all channels. Unrouted board-only notes and nested document replies stay in the editor. Replies in Portal retain their root. Receiving a thread does not publish local notes. |
+| Review a SceneFlow moment | A shared shot, frame or range opens at the saved selection under the recipient’s account. Copying a link alone creates no post. Draft feedback stays out of automatic task and message dispatch. Release a due project correction once on the next eligible workspace read. Route new replies to the correction, then the shot, eligible direct pair, feedback department or Studio, in order. |
 | Share from a Mood board | Use the same Freeform editor for project and General boards. A project card opens with Board only selected. Project Messages shares the new comment. Keep earlier notes on the board, preserve the exact card and show incoming replies. A failed share offers Retry sharing. General files stay local. |
 | Find the source | Conversation tools can filter the owning project by linked module and available editor thread. Keep matching replies with their root. A private reply retains the same participants. A thread label within a project does not grant access to another conversation. |
 | Sort conversations | Default to Newer messages. Group by type remains available. The newest-first view shows one list across projects, teams and direct messages. A new reply moves a conversation up. Starred rows follow time order. Keep the thread, search, icons and unread counts. Remember the choice for this account on this browser. |
 | Choose an audience | All conversations inside an editor opens the same Portal inbox. Direct replies stay private. Only the author can choose Send to teams on an unrestricted project root. Require a shared source project for every team member, show the destinations and send once per selection. Each copy has its own replies. An incoming team feed is a personal viewing preference. |
-| Find a module | From the sidebar, expand Modules and choose a tool. Switch between General, a project and a department. Filter by name and type, clear an empty result and reopen the saved list or icon layout. |
-| Create a file | Show + Add New as plain text above 12 shortcuts. Keep names, icons and order identical to New module. Only the tiles and creation buttons initiate creation. Switching type keeps a custom name. Pick an available destination and create once. The selected editor opens in a new tab or an explicit link appears if blocked. Returning to Modules shows the destination without stale filters. |
+| Use Canvas | Choose a project, create an empty canvas, add notes, connect elements, save and reopen. Keep all Cutroom Mood boards and existing Writer project files independently editable. |
+| Connect Canvas to Portal | Place an authorized project task, open it from its card, create a linked task and follow its source back. Keep the current task title and status visible. A board-only comment stays off Messages. A shared comment opens its original card, and a project reply appears there without a second root. |
+| Distinguish an empty location | Give the Cutroom and SceneFlow starter a pale dotted outline and faded icons. Preserve labels, focus indication and all create actions. Use solid borders for saved groups. |
+| Find a group | Open Cutroom or SceneFlow from the sidebar. Show only the selected type at the chosen project, department or General location. Keep the same location when switching pages. Keep individual files separate. Support search, clearing empty results and a saved icon or list layout. |
+| Create a group | Add new Cutroom creates nine connected tools. Add new SceneFlow creates four. Each action creates only the type shown on that page. Only available tools are shown. Confirming creates one parent identity. Cancelling writes nothing. |
+| Switch tools | Reopen each tool under the same group and preserve edits through reload. Creating another group starts blank even when names match. Never pair a new group with the first script or timeline in a project. |
+| Create an individual file | On the relevant page choose Individual files and then New file. Switching tool keeps a custom name. Pick an available destination and create once. The editor opens in a new tab or an explicit link appears if blocked. Returning to the list clears stale filters. |
 | Work without a project | Save a General document, reopen it, share with a sample profile and revoke that profile while its editor is open. A viewer cannot save. Linking the file shows it in the destination directory and preserves its grants. Its contents stay in browser storage. |
-| Reopen a project board | Legacy tool indexes lead to Modules. Existing board, card, image and timeline links keep the selected record. Opening an older board makes no write. Editing it must preserve project and file identity, reject stale saves and leave other scripts untouched. |
+| Reopen a project board | Old links lead to the corresponding Cutroom or SceneFlow list. Existing board, card, image and timeline links keep the selected record. Opening an older board makes no write. Editing it must preserve project and file identity, reject stale saves and leave other scripts untouched. |
 | Use the refreshed interface | Page titles, sections, selected navigation, primary actions and focus are easy to distinguish at desktop and mobile widths. Keep project paths actionable and preserve the user’s own artwork, text formatting and task symbols. |
 | Check my performance | My tasks → My performance shows my completed tasks, delivery score and on-time submissions. Missing dates yield an empty history. Personal views leave team comparisons, adjustments and staff ratings in Admin → Supervision. |
 | Find a resource | A single Resources entry opens a searchable list of files, links, notes and visible Library assets. A linked project copy retains version history and discussion. The Library view can still preview and link the original. Existing Library and Asset Browser bookmarks open this view. |

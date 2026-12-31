@@ -1,3 +1,6 @@
+import {GenerateButton} from './BoardCreator'
+import {placeGenerator} from './projectBoard'
+import {ImageGenerator,useImagePolicy} from './ImageGenerator'
 import {StoryView36} from './StoryView36'
 'use client'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react'
@@ -234,7 +237,11 @@ function FreeformBoard({doc,directory,inspectScene,sceneFace,overview,scopeDepar
     jumped.current=true
     if(id){
       bringForward(id);selection.replace([id])
-      requestAnimationFrame(()=>canvas.current?.querySelector<HTMLElement>('[data-board-entry="'+CSS.escape(id)+'"]')?.scrollIntoView({block:'center',inline:'center'}))
+      requestAnimationFrame(()=>{
+        const el=canvas.current?.querySelector<HTMLElement>('[data-board-entry="'+CSS.escape(id)+'"]')
+        el?.scrollIntoView({block:'center',inline:'center'})
+        if(params.has('discussion'))el?.querySelector<HTMLButtonElement>('[data-board-discussion][aria-expanded="false"]')?.click()
+      })
     }
   },[folder,all,baseFolder])
   const visibleKey=JSON.stringify(cards.map(c=>c.id))
@@ -340,6 +347,7 @@ function FreeformBoard({doc,directory,inspectScene,sceneFace,overview,scopeDepar
     const s=scroll.current
     return s?{x:Math.round((s.scrollLeft+28)/scale),y:Math.round((s.scrollTop+28)/scale)}:{x:28,y:28}
   }
+  const imagePolicy=useImagePolicy()
   function freeSpace(count=1):Point{
     const start=insertAt(),needed=count*224-12,viewport=Math.max(needed,(scroll.current?.clientWidth||800)/scale-40)
     const nodes=canvas.current?.querySelectorAll<HTMLElement>(':scope > [data-board-entry]')
@@ -590,7 +598,13 @@ function FreeformBoard({doc,directory,inspectScene,sceneFace,overview,scopeDepar
         <button title="Pan board" aria-label="Pan board" aria-pressed={!marquee} onClick={()=>selectTool(false)}><Hand size={16}/></button>
         <button title="Select an area" aria-label="Select an area" aria-pressed={marquee} onClick={()=>selectTool(true)}><BoxSelect size={16}/></button>
         <button title="Connection nodes" aria-label="Connection nodes" aria-pressed={nodes} onClick={()=>toggleNodes(!nodes)}><GitFork size={16}/></button>
-        {(['slot','note','list','folder','frame'] as const).map(toolButton)}
+        {toolButton('slot')}
+          {!overview&&imagePolicy&&<GenerateButton create={()=>{
+            const id=placeGenerator(doc,freeSpace(2),folder)
+            configure(null);selection.replace([id]);bringForward(id)
+            requestAnimationFrame(()=>canvas.current?.querySelector('[data-board-entry="'+id+'"]')?.scrollIntoView({block:'nearest',inline:'nearest'}))
+          }}/>}
+          {(['note','list','folder','frame'] as const).map(toolButton)}
         <button type="button" className="pm-tasks-tool" aria-label="Task list" title="Task list" aria-expanded={taskPicker} onClick={()=>{configure(null);setLibrary(false);pickTask(!taskPicker)}}><ListTodo size={17}/></button></div>
         <input ref={input} hidden type="file" multiple accept={imageAccept} aria-label="Add images to project moodboard" onChange={e=>{const files=Array.from(e.currentTarget.files||[]);void importImages(files,freeSpace(files.length),folder,imageTarget.current);imageTarget.current='';e.currentTarget.value=''}}/>
         <div className="pm-tool-group" role="group" aria-label="Bring in items">{toolButton('item')}{toolButton('populate')}</div>
@@ -722,7 +736,7 @@ function FreeformBoard({doc,directory,inspectScene,sceneFace,overview,scopeDepar
             const scoped=c.scopeScene?(visualInventory(doc).byScene.get(c.scopeScene)||[]):inventory.values()
             for(const a of scoped)if(a.category===c.department){const art=assetCover(doc,a.key);if(art&&!covers.some(ref=>ref.id===art.id))covers.push(art);if(covers.length===4)break}
           }
-          const name=c.key===documentBoardKey?(clipPresentation(doc,c.imageId)?.title||'Document reference'):c.kind==='snapshot'?c.text||'Snapshot':c.kind==='shortcut'?'Source unavailable':c.kind==='list'?c.text||(c.department?departmentName(doc,c.department):'List'):c.kind==='frame'?c.text||'Frame':c.kind==='slot'?c.text||'Image slot':c.kind==='folder'?(c.department?c.text||departmentName(doc,c.department):folderTitle(c,titles,doc)):c.kind==='reference'?c.text||image?.title||image?.name||c.fallback||'Unavailable image':asset?(asset.category==='Cast'?presentationName(asset.name):displayAssetName(asset.category,asset.name)):c.fallback||(c.kind==='note'?'Note':'Unavailable item')
+          const name=c.kind==='generator'?'Generate image':c.key===documentBoardKey?(clipPresentation(doc,c.imageId)?.title||'Document reference'):c.kind==='snapshot'?c.text||'Snapshot':c.kind==='shortcut'?'Source unavailable':c.kind==='list'?c.text||(c.department?departmentName(doc,c.department):'List'):c.kind==='frame'?c.text||'Frame':c.kind==='slot'?c.text||'Image slot':c.kind==='folder'?(c.department?c.text||departmentName(doc,c.department):folderTitle(c,titles,doc)):c.kind==='reference'?c.text||image?.title||image?.name||c.fallback||'Unavailable image':asset?(asset.category==='Cast'?presentationName(asset.name):displayAssetName(asset.category,asset.name)):c.fallback||(c.kind==='note'?'Note':'Unavailable item')
           let pos=preview.get(c.id)||c,w=resizing?.id===c.id?resizing.width:c.width
           let h=resizing?.id===c.id?resizing.height:c.height
           if(c.kind==='frame'){
@@ -734,7 +748,7 @@ function FreeformBoard({doc,directory,inspectScene,sceneFace,overview,scopeDepar
             }else h=80
           }
           const stored=projectPlacements(doc).get(c.id),desk=stored?.get('deskRef'),fill=stored?.get('fill')
-          const minOnly=c.kind==='reference'&&!!image||c.kind==='asset'&&!!image||c.kind==='note'&&!desk
+          const minOnly=c.kind==='generator'||c.kind==='reference'&&!!image||c.kind==='asset'&&!!image||c.kind==='note'&&!desk
           linkBoxes.set(c.id,{x:pos.x,y:pos.y,width:c.kind==='frame'?w:widths.current.get(c.id)||w,height:c.kind==='frame'?h:heights.get(c.id)||h||120})
           return <article key={c.id} data-desk={desk?.kind} data-edge={pos.y<44||undefined} onContextMenu={e=>{
             if(isEditing(e.target))return
@@ -773,7 +787,7 @@ function FreeformBoard({doc,directory,inspectScene,sceneFace,overview,scopeDepar
             <div className="pm-side-actions" data-board-control="">
               <ArtReaction doc={doc} imageId={c.presentation==='sticker'?(c.imageId||c.key||c.id):image?.id||c.id} name={name} readOnly={readOnly}/>
               <BoardCardFeedback doc={doc} title={c.kind==='note'?c.text||'Note':name} readOnly={readOnly}
-                sourceCard={{shared36:true,card:c.id,board:baseFolder.startsWith('desk/')?baseFolder.slice(5):'main',folder,boardMode:overview||'Freeform',name:name||'Mood board'}}
+                sourceCard={{shared36:true,card:c.id,imageId:image?.id||'',board:baseFolder.startsWith('desk/')?baseFolder.slice(5):'main',folder,boardMode:overview||'Freeform',name:name||'Mood board'}}
                 scope={image&&c.kind==='reference'?{kind:'image',imageId:image.id,sceneId:c.scopeScene}:asset?{kind:'asset',assetKey:asset.key}:{kind:'project',boardCardId:c.id}}/>
             </div>
             {c.kind==='reference'&&c.key===documentBoardKey?<ClipPreview doc={doc} id={c.imageId} readOnly={readOnly}/>:c.presentation==='sticker'?<BoardTextSticker doc={doc} asset={asset} image={c.kind==='reference'?image:undefined} name={name} scene={c.scopeScene} readOnly={readOnly}
@@ -782,6 +796,7 @@ function FreeformBoard({doc,directory,inspectScene,sceneFace,overview,scopeDepar
                 categories={departmentScope?[departmentScope]:activeDepartments(doc)} view={itemView} depth={detail.depth} reset={detail.reset} inspect={()=>inspectScene?.(sceneProxy.id)} openImage={inspectImage}
                 openFolder={(category,scene)=>enterLinkedFolder(departmentCanvasId('mood',category,scene||''))} openSceneFolder={()=>enterLinkedFolder('board-scene:'+sceneProxy.id)}/>:
               sceneProxy?<LiveSceneFace doc={doc} scene={sceneProxy} number={sceneProxy.number||String(scriptScenes.indexOf(sceneProxy)+1)} showCover={false} onInspect={()=>inspectScene?.(sceneProxy.id)}/>:c.kind==='frame'?folderForm===c.id&&!readOnly?editName('frame'):<button type="button" className="pm-frame-title pm-folder-name" aria-label={'Move frame '+name} title="Click to rename · drag to move frame" onClick={e=>{if(!readOnly&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey)nameDialog(c.id)}}><Frame size={13}/>{name}</button>:
+              c.kind==='generator'?<ImageGenerator doc={doc} id={c.id} readOnly={readOnly||!!overview} policy={imagePolicy}/>:
               c.kind==='slot'?<><div className="pm-image-slot">{readOnly?<ImagePlus size={25} aria-label="Empty image slot"/>:<button type="button" aria-label="Choose image" title="Choose image" onClick={()=>{imageTarget.current=c.id;input.current?.click()}}><ImagePlus size={25} aria-hidden/></button>}</div><BoardSlotLabel doc={doc} card={c} readOnly={readOnly}/></>:
               c.kind==='snapshot'?<><CardText doc={doc} card={c} readOnly={readOnly} done={()=>{}} dragged={()=>dragged.current===c.id}/><FrozenContents doc={doc} card={c} readOnly={readOnly}/></>:
               c.kind==='list'?<MoodBoardList isolate={isolated} doc={doc} name={name} list={source||c} placement={c} all={all} titles={titles} children={children.get(sourceId)||[]} readOnly={readOnly}

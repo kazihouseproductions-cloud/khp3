@@ -4,6 +4,14 @@
 import * as Y from "yjs";
 
 export function moodParams(board, as, card) {
+  // Earlier message links escaped the entire selection as a single card ID.
+  if (card && /^[\w-]+%3f/i.test(card)) {
+    try {
+      card = decodeURIComponent(card);
+    } catch {
+      /* malformed legacy link */
+    }
+  }
   const [id, query] = (card || "").split("?");
   const params = new URLSearchParams({
     as,
@@ -15,7 +23,7 @@ export function moodParams(board, as, card) {
     ...(id ? { card: id } : {}),
   });
   const selection = new URLSearchParams(query);
-  for (const key of ["board", "folder", "boardMode"])
+  for (const key of ["board", "folder", "boardMode", "discussion"])
     if (selection.get(key)) params.set(key, selection.get(key));
   return params;
 }
@@ -42,7 +50,30 @@ function oldItems({ board, doc }) {
 const owner = JSON.stringify(["Scene", "@project-mood-board"]);
 export function readMood(record, resources, departments = []) {
   const { board, doc } = record;
-  if (doc?.writer?.update) return doc.writer;
+  if (doc?.writer?.update) {
+    // Older Writer snapshots may already contain merged legacy discussions.
+    // Mark these before showing a prompt, without copying the discussion text.
+    const merged = oldItems(record).filter(item =>
+      item.messages?.some(message => !message.projectPost),
+    );
+    if (!merged.length) return doc.writer;
+    const writer = new Y.Doc();
+    try {
+      Y.applyUpdate(writer, Uint8Array.from(atob(doc.writer.update), c => c.charCodeAt(0)));
+      let changed = false;
+      const cards = writer.getMap("projectMoodPlacements");
+      for (const item of merged) {
+        const row = cards.get(item.id);
+        if (row?.get("kind") === "note" && !row.get("mergedComments")) {
+          row.set("mergedComments", true);
+          changed = true;
+        }
+      }
+      return changed ? { ...doc.writer, update: encode(writer) } : doc.writer;
+    } finally {
+      writer.destroy();
+    }
+  }
   const d = new Y.Doc();
   d.getMap("meta").set("title", board.name);
   d.getMap("meta").set("sceneNumbers", true);
@@ -96,6 +127,8 @@ export function readMood(record, resources, departments = []) {
       width: item.width || 260,
       text: new Y.Text(text),
     };
+    if (kind === "note" && item.messages?.some(m => !m.projectPost))
+      row.set("mergedComments", true);
     if (item.projectRef) row.set("portalSource", item.projectRef);
     if (src) {
       const photo = new Y.Map();
@@ -153,7 +186,10 @@ export function moodAction(record, body, resources) {
   // Keep the projection used by existing file, task and picture links.
   const items = body.data.boardPreviews.map((card) => {
     const original = originals.get(card.id);
-    const file = card.image && resources.find((r) => r.url === card.image);
+    const file = card.generated
+      ? resources.find((r) => r.id === card.generated.file + ":" + card.generated.version)
+      : card.image && resources.find((r) => r.url === card.image);
+    if (card.generated && !file) throw Error("Refresh the board before attaching this image.");
     return {
       ...original,
       id: card.id,

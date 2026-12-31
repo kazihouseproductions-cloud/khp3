@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { assignedTo } from "./task-views.mjs";
 import {
   ChevronDown,
   ChevronRight,
@@ -31,6 +32,7 @@ import {
   Avatar,
   Badge,
   Empty,
+  MemberLink,
 } from "./shared";
 import { TaskSymbol } from "./task-symbol";
 import { NotificationItem } from "./project-pages";
@@ -40,7 +42,7 @@ import { boardRoute } from "./space-directory";
 import { savedTool } from "./module-model.mjs";
 import "./project-panels.css";
 
-const panelNames = { ...originalNames, creative: "Subprojects & modules", mood: "Mood boards" };
+const panelNames = { ...originalNames, creative: "Subprojects & creative files", mood: "Mood boards" };
 function ExtraPanel({ kind, tasks, boards, ids }) {
   const { d, p, open, go, feed } = use();
   const product = { mood: "Moodboard", shots: "SceneFlow", script: "Cutroom" }[
@@ -70,9 +72,9 @@ function ExtraPanel({ kind, tasks, boards, ids }) {
     link = (
       <Btn
         className="ghost green"
-        onClick={() => go("Modules", "p:" + p.id)}
+        onClick={() => go(product === "SceneFlow" ? "SceneFlow" : "Cutroom", "p:" + p.id, ...(kind === "mood" ? ["Mood board"] : []))}
       >
-        Modules <ArrowUpRight size={14} />
+        {product === "Moodboard" ? "Mood boards" : product} <ArrowUpRight size={14} />
       </Btn>
     );
   } else if (kind === "activity") {
@@ -158,11 +160,7 @@ function ExtraPanel({ kind, tasks, boards, ids }) {
       <button
         className="item"
         key={u}
-        onClick={() =>
-          u === id
-            ? go("Profile")
-            : go("Messages", "dm:" + [id, u].sort().join(":"))
-        }
+        onClick={() => go("Members", u, "p:" + p.id)}
       >
         <Avatar u={u} />
         <span>
@@ -206,7 +204,7 @@ function ExtraPanel({ kind, tasks, boards, ids }) {
     } else {
       const items =
         kind === "mine"
-          ? active.filter((t) => t.owner === id)
+          ? active.filter((t) => assignedTo(t, id))
           : kind === "review"
             ? active.filter(
                 (t) =>
@@ -222,20 +220,16 @@ function ExtraPanel({ kind, tasks, boards, ids }) {
             ? "No open assignments."
             : "No upcoming deadlines.";
       rows = items.map((t) => (
-        <button
-          className="item"
-          key={t.id}
-          onClick={() => open("Task details", { task: t.id })}
-        >
-          <Avatar u={t.owner} s={22} />
+        <div className="item" key={t.id}>
+          <Avatar link u={t.owner} s={22} />
           <span>
-            <TaskSymbol task={t} small />{t.title}
-            <small>
-              {name(t.owner)} · {dates(t.due)}
-            </small>
+            <button className="recordLink" onClick={() => open("Task details", {task: t.id})}>
+              <TaskSymbol task={t} small />{t.title}
+            </button>
+            <small><MemberLink u={t.owner} /> · {dates(t.due)}</small>
           </span>
           <Badge value={t.review || t.phase} />
-        </button>
+        </div>
       ));
     }
   }

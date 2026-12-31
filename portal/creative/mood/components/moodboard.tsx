@@ -29,8 +29,8 @@ type BoardUser={id:string;name:string;role:string};
 function canCreateBoard(actor?:BoardUser){return actor?.role === "Admin" || actor?.role === "Executive"}
 export function BoardWorkspace({
   document,
-  marked,
-  onAction,
+  marked, tasks,
+  onAction, readOnly=false, onMessages,
   onRename,
   onExit,
   onProject,
@@ -46,6 +46,9 @@ export function BoardWorkspace({
 }: {
   document: {title:string;history:BoardHistory};
   marked: Record<string, number>;
+  tasks: Record<string,{status:string}>;
+  readOnly?: boolean;
+  onMessages:()=>void;
   onAction: (action: BoardAction) => void;
   onRename: (title: string) => void;
   onExit: () => void;
@@ -79,6 +82,7 @@ export function BoardWorkspace({
   liveCanvas.current=canvas;
   useEffect(()=>{
     async function place(event:MessageEvent) {
+      if(readOnly)return;
       if(event.origin!==location.origin || event.source!==window.parent ||
          event.data?.type!=="khp:insert" || event.data.board!==new URLSearchParams(location.search).get("board")) return;
       try {
@@ -98,7 +102,7 @@ export function BoardWorkspace({
     }
     window.addEventListener("message",place);
     return ()=>window.removeEventListener("message",place);
-  },[]);
+  },[readOnly]);
   const locatedSource = useRef("");
   useEffect(() => {
     const key = JSON.stringify([sourceCard, sourceRow]);
@@ -140,12 +144,12 @@ export function BoardWorkspace({
       ? canvas.gesture.delta
       : 0;
   return (
-    <main className="moodboard-shell">
+    <main className={"moodboard-shell canvasEditor"+(readOnly?" canvasViewer":"")}>
       <div
         ref={canvas.canvasRef}
         className={`board-canvas tool-${tool} ${canvas.gesture?.type === "pan" ? "is-panning" : ""}`}
         role="application"
-        aria-label="Moodboard canvas"
+        aria-label="Canvas workspace"
         tabIndex={-1}
         onPointerDown={canvas.canvasDown}
         onPointerDownCapture={imagePlacement.onPointerDownCapture}
@@ -166,7 +170,7 @@ export function BoardWorkspace({
             .map((item) => (
               <CollectionCard
                 key={item.id}
-                item={{ ...item, locked: isItemLocked(item, board.items) }}
+                item={{ ...item, locked: readOnly || isItemLocked(item, board.items) }}
                 members={canvas.renderedItems.filter((child) => child.parentId === item.id)}
                 selected={selectedIds.includes(item.id)}
                 dropTarget={canvas.dropTarget === item.id}
@@ -193,10 +197,11 @@ export function BoardWorkspace({
             .map((item) => (
               <BoardCard
                 key={item.id}
+                taskStatus={tasks[item.id]?.status}
                 item={{
                   ...item,
                   messages: item.messages,
-                  locked: isItemLocked(item, board.items),
+                  locked: readOnly || isItemLocked(item, board.items),
                 }}
                 selected={selectedIds.includes(item.id)}
                 tool={tool}
@@ -313,7 +318,7 @@ export function BoardWorkspace({
             </>
           )}
         </div>
-        {activeItems.length > 0 && selectionBounds && tool === "select" && !canvas.gesture && (
+        {!readOnly && activeItems.length > 0 && selectionBounds && tool === "select" && !canvas.gesture && (
           <div
             className="selection-actions"
             role="toolbar"
@@ -449,7 +454,9 @@ export function BoardWorkspace({
       </div>
       <Sidebar
         boardTitle={document.title}
-        readOnlyTitle={Boolean(people && actor?.role === "Member")}
+        readOnly={readOnly} onMessages={onMessages}
+        onTasks={()=>onProject(selected?.kind==="image"?selected.id:undefined,"Tasks")}
+        readOnlyTitle={readOnly || Boolean(people && actor?.role === "Member")}
         onTitleChange={onRename}
         tool={tool}
         onTool={(next) => {
@@ -503,7 +510,7 @@ export function BoardWorkspace({
         }}
         canUndo={canvas.history.past.length > 0}
         canRedo={canvas.history.future.length > 0}
-        canRotate={editableSelection.length > 0}
+        canRotate={!readOnly && editableSelection.length > 0}
         onUndo={() => dispatch({ type: "undo" })}
         onRedo={() => dispatch({ type: "redo" })}
         onRotate={() => {

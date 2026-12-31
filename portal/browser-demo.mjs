@@ -13,9 +13,10 @@ import {
 import { addPictureExamples } from "./picture.mjs";
 import { addStaffExamples } from "./staff.mjs";
 import { addReaderExamples, readerPage } from "./attendance.mjs";
-import { apply, view } from "./model.mjs";
+import { view } from "./model.mjs";
+import { demoDirectory, reportingImpact, withReportingAccess } from "./demo-members.mjs";
 import { studioContext } from "./studio/records.mjs";
-import { studioCommand } from "./studio/commands.mjs";
+import { browserAction, browserStudio, checkPostRetry, browserWorkspace, releaseProjectFeedback } from "./browser-integration.mjs";
 
 export function createDemo() {
   const d = seed();
@@ -66,19 +67,25 @@ export function demoRequest(state, path, options = {}, sizes = {}) {
   }
   if (!active(org, u)) return fail("Choose an available demo profile.", 401);
   try {
+    if (!write && (pathname==="/api" || pathname==="/studio-api/state"))
+      withReportingAccess(state, (scoped) => releaseProjectFeedback(scoped, u));
     if (pathname === "/reader-review" && write && allowed(org, u, "admin"))
       return Response.json(readerPage(state, u, JSON.parse(options.body)));
     if (pathname.startsWith("/studio-api/")) {
       const q = Object.fromEntries(searchParams);
-      const context = studioContext(state, u, q);
+
       const action = pathname.slice("/studio-api/".length);
       if (action === "media")
         return fail("Use the included project media in this demo.");
       const payload = write ? JSON.parse(options.body) : null;
-      return Response.json(studioCommand(context, action, q, write, payload));
+      return Response.json(
+        withReportingAccess(state, (scoped) =>
+          browserStudio(studioContext(scoped, u, q), action, q, write, payload),
+        ),
+      );
     }
     if (pathname === "/canvas") {
-      const board = view(state, u).boards.find(
+      const board = withReportingAccess(state, scoped => view(scoped, u)).boards.find(
         (b) => b.id === searchParams.get("board"),
       );
       if (!board || board.type !== "Moodboard")
@@ -93,7 +100,9 @@ export function demoRequest(state, path, options = {}, sizes = {}) {
       );
       if (!header?.request) return fail("Missing request identifier.");
       const key = u + ":" + header.request;
-      if (!Object.hasOwn(state.changes, key)) {
+      if (Object.hasOwn(state.changes, key)) {
+        if (header.op !== "upload") checkPostRetry(state, key, JSON.parse(options.body));
+      } else {
         const upload = header.op === "upload";
         if (upload && (!(options.body instanceof Blob) || !options.body.size))
           return fail("Choose a nonempty file.");
@@ -128,7 +137,20 @@ export function demoRequest(state, path, options = {}, sizes = {}) {
           action.reviewed !== String(state.contentRev || 1)
         )
           return fail("Review the updated changes before saving.", 409);
-        const impact = apply(state, u, action);
+        let impact;
+        if (action.op === "organization") {
+          // Run the complete change on a disposable preview so the calculated
+          // reporting lines match the reviewed result without saving anything.
+          const before = action.preview ? state : structuredClone(state);
+          const after = action.preview ? structuredClone(state) : state;
+          const changes = browserAction(after, u, { ...action, preview: false }, key);
+          impact = reportingImpact(before, after, changes);
+        } else if (action.op === "members") {
+          // Edit the original roster, never the temporary supervisory rules.
+          browserAction(state, u, action, key);
+        } else {
+          withReportingAccess(state, (scoped) => browserAction(scoped, u, action, key));
+        }
         if (action.op === "organization" && action.preview) {
           const revision = state.contentRev || 1;
           return Response.json({
@@ -143,7 +165,10 @@ export function demoRequest(state, path, options = {}, sizes = {}) {
     } else if (Number(searchParams.get("rev")) === state.rev) {
       return new Response(null, { status: 204 });
     }
-    const out = view(state, u);
+    const workspace = withReportingAccess(state, (scoped) =>
+      browserWorkspace(scoped, view(scoped, u)),
+    );
+    const out = demoDirectory(state, workspace);
     out.browserDemo = true;
     if (state.temporary) out.temporaryDemo = true;
     out.files = out.files.map((f) => ({

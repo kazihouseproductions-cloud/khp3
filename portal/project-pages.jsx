@@ -13,7 +13,8 @@ import {
   ArrowDownRight,
   MessageCircle,
   File,
-  Layers,
+  BookOpen, PencilRuler,
+  Clapperboard,
 } from "lucide-react";
 import {
   use,
@@ -30,6 +31,7 @@ import {
   dates,
   matches,
   plural,
+  MemberLink,
 } from "./shared";
 import {
   alertSection,
@@ -45,7 +47,9 @@ const sections = {
   Files,
   Tasks: CheckSquare,
   Thread: MessageSquare,
-  Modules: Layers,
+  Cutroom: BookOpen,
+  SceneFlow: Clapperboard,
+  Canvas: PencilRuler,
 };
 function locationOf(d, r) {
   const project = pick(d.projects, r.project);
@@ -85,10 +89,7 @@ export function ProjectPages({ project: p, tabs = false }) {
         : Object.keys(sections)
       ).map((section) => {
         const Icon = sections[section];
-        const alerts = items.filter(
-          (r) =>
-            alertSection(r) === (section === "Modules" ? "Creative" : section),
-        );
+        const alerts = items.filter((r) => alertSection(r) === section);
         const unread = alerts.filter((r) => !d.read.includes(r.id)).length;
         const label =
           section +
@@ -109,8 +110,8 @@ export function ProjectPages({ project: p, tabs = false }) {
             title={tip}
             aria-label={label}
             onClick={() =>
-              section === "Modules"
-                ? go("Modules", "p:" + p.id)
+              ["Cutroom","SceneFlow","Canvas"].includes(section)
+                ? go(section, "p:" + p.id)
                 : go("Projects", p.id, section)
             }
           >
@@ -231,7 +232,7 @@ export function NotificationItem({ r, full = false }) {
       }
     >
       {who ? (
-        <Avatar u={r.by} s={full ? 30 : 25} />
+        <Avatar link u={r.by} s={full ? 30 : 25} />
       ) : (
         <Icon size={full ? 24 : 20} />
       )}
@@ -264,8 +265,8 @@ export function NotificationItem({ r, full = false }) {
           <strong>{r.kind}</strong> · {r.text}
         </button>
         <small>
+          {who && <><MemberLink u={r.by} /> · </>}
           {[
-            who,
             timeLabel,
             r.earlier ? "Earlier update" : r.action && "Needs action",
             r.version && "v" + r.version,

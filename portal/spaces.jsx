@@ -25,6 +25,7 @@ import {
   plural,
   matches,
   useViewSetting,
+  MemberLink,
 } from "./shared";
 
 import {
@@ -224,21 +225,21 @@ export function DivisionsPage(props) {
     return (
       <article className="panel box spDivision spStack" key={t.id}>
         <div className="between">
-          <button className="row spFill" onClick={() => go(...c.route)}>
+          <div className="row spFill memberActionRow">
             <span className="spIcon" style={{ color: space.settings.color }}>
               {space.settings.symbol || space.settings.code || (
                 <Boxes size={18} />
               )}
             </span>
             <span className="spFill">
-              <b>{t.name}</b>
+              <button className="recordLink" onClick={() => go(...c.route)}><b>{t.name}</b></button>
               <small>
                 {t.type === "Group" ? "Group" : "Division"}
-                {lead ? " · " + name(lead) : ""}
+                {lead && <> · <MemberLink u={lead} space={c.key}/></>}
               </small>
             </span>
             {!!ping.length && <em>{ping.length} unread</em>}
-          </button>
+          </div>
           <Btn
             className="ghost"
             icon={Eye}
@@ -299,13 +300,13 @@ export function DivisionsPage(props) {
         </div>
         <details className="spDetail">
           <summary>
-            <Faces ids={members} /> {plural(members.length, "member")}
+            <Faces links ids={members} /> {plural(members.length, "member")}
           </summary>
           {members.map((k) => (
             <div className="spLine" key={k}>
-              <Avatar u={k} s={21} />
+              <Avatar link u={k} space={c.key} s={21} />
               <span className="spFill">
-                {name(k)}
+                <MemberLink u={k} space={c.key}/>
                 <small>{people[k].role}</small>
               </span>
               <small>
@@ -389,16 +390,14 @@ export function DivisionsPage(props) {
       <Heading
         sub={[
           space.settings.description,
-          lead && "Lead · " + name(lead),
+          lead && <>Lead · <MemberLink u={lead} space={ctx.key}/></>,
           plural(tasks.filter((t) => immediate(d, t)).length, "immediate task"),
         ]
           .filter(Boolean)
-          .join("  ·  ")}
+          .map((item, i) => <span key={i}>{i>0 && " · "}{item}</span>)}
         actions={
           <>
-            <button onClick={() => go(...route, "People")}>
-              <Faces ids={members} />
-            </button>
+            <Faces links ids={members} />
             {!!ctx.projects.length && (
               <Btn onClick={() => open("Project expenses", { space: ctx.key })}>
                 Expenses

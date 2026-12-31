@@ -22,6 +22,7 @@ import {
   Empty,
   Avatar,
   useViewSetting,
+  MemberLink,
 } from "./shared";
 import { ProjectLocation } from "./project-navigation";
 import { TaskSymbol } from "./task-symbol";
@@ -41,9 +42,9 @@ import { DeskUndo, PersonFilter } from "./desk-local";
 import { ReviewQueue } from "./qboard-flow";
 import {
   averageScore,
-  productionOutput,
   responsible,
 } from "./qboard-model.mjs";
+import { deliveryCredit } from "./frontend-rules.mjs";
 export function scoreRow(t, options = {}) {
   const attempts = deliveries(t)
     .filter((r) => r.at && (r.due || t.due))
@@ -80,37 +81,10 @@ function Agenda({ person, team = false }) {
     work = assignments(d, person, local);
   const shift = d.summaries[person]?.shift;
   const shots = d.tasks.flatMap((t) => {
-    const plan = local.plans?.[t.id];
-    if (!plan) return [];
-    const saved = productionOutput(plan, person)
-      .filter((c) => day(c.at).startsWith(month))
-      .map((c) => ({ ...c, t }));
-    const delivered = deliveries(t).at(-1)?.at;
-    if (
-      isDone(d, t) &&
-      delivered &&
-      day(delivered).startsWith(month) &&
-      plan.seconds &&
-      !plan.credits?.some((c) => c.index === (plan.history?.length || 0))
-    ) {
-      const members = pick(d.projects, t.project).participants;
-      const who = [
-        ...new Set(
-          plan.stageOwner
-            ? [plan.stageOwner]
-            : [t.owner, ...(plan.helpers || [])],
-        ),
-      ].filter((k) => members.includes(k));
-      if (who.includes(person))
-        saved.push({
-          t,
-          stage: plan.stage || "Unspecified",
-          level: plan.level || "Unspecified",
-          seconds: plan.seconds / who.length,
-          hours: (+plan.hours || 0) / who.length,
-        });
-    }
-    return saved;
+    const row = deliveryCredit(t, pick(d.projects,t.project), local.plans?.[t.id], person);
+    if (!row) return [];
+    const date = typeof row.at === "string" ? row.at : day(row.at);
+    return date.startsWith(month) ? [row] : [];
   });
   const total = shots.reduce((sum, r) => sum + r.seconds, 0);
   const [by, group] = useState("Stage");
@@ -206,7 +180,7 @@ function Agenda({ person, team = false }) {
           )}
         </section>
         <section className="deskSide">
-          <h2>{name(person)}</h2>
+          <h2><MemberLink u={person} /></h2>
           <p>
             {shift
               ? shift.state +
@@ -262,13 +236,10 @@ function Agenda({ person, team = false }) {
             <>
               <h3>Watching</h3>
               {alerts.map((m) => (
-                <button
-                  className="deskLine"
-                  key={m.id}
-                  onClick={() => open("Replies", { post: m.parent || m.id })}
-                >
-                  {name(m.author)} · {m.text || "Attachment"}
-                </button>
+                <div key={m.id} className="deskLine">
+                  <MemberLink u={m.author} />
+                  <button onClick={() => open("Replies", { post: m.parent || m.id })}>{m.text || "Attachment"}</button>
+                </div>
               ))}
             </>
           )}
@@ -304,8 +275,7 @@ function Agenda({ person, team = false }) {
             </>
           ) : (
             <p>
-              Record stage output from a task’s production plan to see monthly
-              credits.
+              Completed tasks with footage appear in the month of submission or, if missing, completion.
             </p>
           )}
         </section>
@@ -324,7 +294,7 @@ function WorkLinks({ tasks, empty = "No matching tasks" }) {
             {t.title}
           </button>
           <small>
-            <ProjectLocation project={t.project} /> · {name(t.owner)}
+            <ProjectLocation project={t.project} /> · <MemberLink u={t.owner} />
           </small>
         </span>
         <span className="dashboardPhase">{t.review || t.phase}</span>
@@ -408,21 +378,17 @@ function Queues({ filter, choose, person, people }) {
         <section className="deskSide">
           <h2>Team workload</h2>
           {people.map((k) => (
-            <button
-              key={k}
-              className="deskLine"
-              aria-pressed={person === k}
-              onClick={() => {
-                choose("Workload", person === k ? "" : k);
-              }}
-            >
-              <Avatar u={k} />
+            <div key={k} className="deskLine memberActionRow">
+              <Avatar link u={k} />
               <span>
-                {name(k)}
+                <MemberLink u={k} />
                 <small>{d.summaries[k].shift?.state || "Remote"}</small>
               </span>
-              <strong>{assignments(d, k, local).length}</strong>
-            </button>
+              <button aria-label={"Filter by " + name(k)} aria-pressed={person === k}
+                onClick={() => choose("Workload", person === k ? "" : k)}>
+                <strong>{assignments(d, k, local).length}</strong>
+              </button>
+            </div>
           ))}
         </section>
       )}
@@ -576,19 +542,17 @@ function Delivery({ person, personal = false }) {
               <>
                 <h2>Team comparison</h2>
                 {members.map((k) => (
-                  <button
-                    key={k}
-                    className="deskLine"
-                    aria-pressed={person === k}
-                    onClick={() => go("Admin", "Supervisor", "Performance", k)}
-                  >
-                    <span>{name(k)}</span>
+                  <div key={k} className="deskLine memberActionRow">
+                  <MemberLink u={k} />
+                  <button aria-label={"Performance of " + name(k)} aria-pressed={person === k}
+                    onClick={() => go("Admin", "Supervisor", "Performance", k)}>
                     <b>
                       {preview
                         ? adjustedAverage(d, local, k)
                         : d.summaries[k].average}
                     </b>
                   </button>
+                </div>
                 ))}
               </>
             )}
@@ -706,7 +670,7 @@ export function ScoreForm() {
         show(null);
       }}
     >
-      <p>{name(person)} · QBoard performance record</p>
+      <p><MemberLink u={person} /> · QBoard performance record</p>
       {t ? (
         <>
           <h3>{t.title}</h3>
@@ -750,7 +714,7 @@ export function ScoreForm() {
               <summary>Adjustment history</summary>
               {draft.log.map((r, i) => (
                 <p key={i}>
-                  {name(r.by)} · {dates(r.at)} · {r.final ?? "Excluded"} ·{" "}
+                  <MemberLink u={r.by} /> · {dates(r.at)} · {r.final ?? "Excluded"} ·{" "}
                   {r.note}
                 </p>
               ))}

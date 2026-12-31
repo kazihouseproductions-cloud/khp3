@@ -2,6 +2,16 @@
 
 The handoff uses JavaScript modules and JSX. The new modules opt into TypeScript checking with @ts-check and import types from [desk-types.d.ts](../../portal/desk-types.d.ts). Types describe the subset used by the browser. They do not create server fields or validate JSON at runtime. Portal has no Zod schema for these flows. Native form constraints and small parsing functions check input before the existing service validates shared writes.
 
+## Assistant and image data
+
+The objects below describe the frontend pilot and proposed adapter. They add no database columns or live endpoints.
+
+- `ai-model.mjs` reads an optional `d.ai` envelope. A protected assistant requires version 1, ask and history flags plus at least one visible project with `projects[id].ask`. Actions and memory have individual flags and require receipts. Image eligibility is independent. It requires an active editable Writer project and a board grant at `projects[project].images[board]` with edit, createFile, external, budget and allowedAudience all true, plus audience and estimate. Missing grants hide creation.
+- Turns carry a conversation ID, request ID, project ID or explicit `*`, question and optional selection. Accepted reference kinds are brief, task, board, shot, card, file and project message. The client resolves ID, project and optional clip, card or version against the current projection. It ignores supplied destination URLs. Answers may include checkedAt, partial coverage, choices or an empty, indexing or unavailable state.
+- Proposal intents are create, assign, memory, forget and switch. The demo binds the original input to a user, project, content revision and ten-minute review. The decision carries only requestId and confirm or cancel. A receipt includes requestId, proposal, intent, project and the task ID where applicable. A synthetic task may have `demoSourceTask`, rendered only if the original task is still accessible in that project.
+- Chat and unsent text stay in component memory. Demo personal preferences use per-profile sessionStorage for this tab. Project decisions use the synthetic workspace. Entries carry ID, wording, project, source, changed time and optional expiry. The demo is a shared-device fixture and provides no protected storage guarantee. It never stores private chat transcripts in a workspace export.
+- Writer uses a generator placement, existing directed `moodConnections`, `inputOrder`, and explicit `excerpts` with `from`, `to` and a source stamp for notes marked `mergedComments`. Settings are stylePrompt, aspect and quality. The node stores imageJob while outstanding, imageStamp after attachment and generated as a file ID and version. Previews carry that reference. A changed input or invalid range requires review. No provider output bytes or private assistant memory enter the Writer document.
+
 ## Scoped data
 
 | Type or property | Meaning |
@@ -16,6 +26,20 @@ The handoff uses JavaScript modules and JSX. The new modules opt into TypeScript
 | Assignment | id, project, owner, title, phase and priority. Optional start, due, description, blocked, department, group, checks, file, version, review and extensions. Each check is a pair of text and completion flag |
 
 Read task-work.mjs for delivery and pending extension selection, calendar.mjs for ranges and seed.mjs for civil dates. Refer to model.mjs for complete service projections. Do not spread a complete view record into a mutation.
+
+## Directory and profile projections
+
+| Value | Frontend meaning |
+| --- | --- |
+| `user`, `contacts: string[]` | Signed-in user and authorized contact IDs. Resolve each unique ID against active entries in people. In the synthetic demo contacts includes all active accounts. |
+| `people[id]` | Display name, role (job title), accessRole, team (department), mode, optional bio and active state. The directory never requires email, payroll or a complete admin record. |
+| `assignedCounts?: Record<string, number>` | Browser-derived total of ongoing tasks per active account. An integer must be at least the visible row count. No hidden task identifiers are included. The service does not currently supply this field. |
+| `memberWork(view, id)` | Null for an unavailable ID. Otherwise returns tasks, total and complete. The complete flag describes count coverage. Work is sorted by due date with unscheduled tasks last, then title. |
+| `owner`, `studioAssignees?: string[]` | Primary and additional assignees. Count a task once per person. Its phase must differ from the project’s done phase. A review status alone does not finish it. |
+| `organization.people[id].supervisor` | Direct reporting line to an active account allowed to supervise. A task reviewer, project lead, job title or chart connection alone does not establish this relationship. |
+| `participants`, `members`, `rules` | Effective project users, stored member IDs and explicit rules. The synthetic supervisor reason is computed. Never write it back as a permanent demo grant. |
+
+Directory search results route to `["Members", userId]`. Direct messages use `dm:` followed by the two user IDs in sorted order separated by a colon. A demo-only text reply must refer to an existing root in that conversation. A project access review uses the existing organization action with kind `projectAccess` and `value.rules`. For example, a project grant may include both `"user:lk": "allow"` and `"user:si": "allow"` when Samiul supervises Lina and needs access. No new request schema or validation library is required.
 
 ## Resource and project access views
 
@@ -88,12 +112,21 @@ The projection filters stored rows against current task, member, project and pos
 | accessDraft, limits, costs | Lists of project participants who may see local BudgetTotals, a per-project ceiling and the latest manager-read summary. Exclude rejected entries and show pending requests separately. Rates, ledger detail and authority stay restricted |
 | dismissed | Personal alert identifiers for marker instances, handoffs, incoming reviews, decisions and watched posts |
 
+## Canvas project files
+
+The original KHP shape contains `title`, a revision and `present` with arrays of `items` and `connections`. An empty canvas starts at revision 1 with both arrays empty. A Writer payload stays with Writer, even when it contains a legacy projection. An uninitialized Moodboard without a saved canvas document remains a project Mood board. The React list flags for pending, error and Canvas identification never go into a project action.
+
+Images retain `assetVersionId` as file ID plus version. Saved documents clear temporary image URLs. Linked cards retain `projectRef` and the server projection supplies `pins`. A task card saves a generic title. The editor overlays the visitor’s current task title and `taskStatus` symbol from Portal. The UI overlays current task data and project replies in memory. Task references and message links use the existing Moodboard kind with the real board ID. An optional image reference includes its original version. A card post carries the project, board and card IDs. A retry uses the same request ID and a reply uses the existing parent.
+
 ## Module files and Studio envelopes
 
 The frontend validates these shapes in module-model.mjs and module-store.jsx using JavaScript guards. There is no new database table, Zod dependency or server DTO. General is the default location. A project uses p:{id} and a department uses d:{id}.
 
 | Value | Fields and checks |
 | --- | --- |
+| Connected group | A local file has `tool` set to `Cutroom` or `SceneFlow` and a new UUID. A project stores a board of that type and an entry with `kind=Module`, `ref=board.id` and `tool=board.type`. The project list filters by parent type before matching a tool name. The separate Individual files view uses the saved tool type. No child file IDs are allocated. The view is a route parameter, never a lookup by title. |
+| Tools | `groupQuery(type, view)` selects the inner editor. Cutroom Storyboard and Mood board use Writer with `board=storyboard` and `board=main`. The Writer `starter42` map indexes each starting document by `word`, `sheets` or `slides` and accepts a compatible legacy `ref`. SceneFlow uses `mode=storyboard`, `edit`, `review` or `view`. |
+| Group panels | The project supplement uses `khp/group-story/v1/` plus the JSON tuple `[environment, protectedUserOrNull, projectId, boardId]`. An absent story returns `{revision: 0, data: {shots: []}}`. Writes require the current revision and a shots array. A stale revision reports 409. General files use their own existing document key. |
 | Project creation | Existing action with op "board", name, type, project and destination containing space, parent and tool. The type is Cutroom, SceneFlow or Moodboard. A tool can select an editor mode, such as Sheets under Cutroom or Edit under SceneFlow |
 | Project Mood board | Retain the stored type `Moodboard`. The Studio URL selects `module=writer`, `board=main` and `portalMood={boardId}`. The optional card, folder, board and boardMode select a location. No script ID is substituted. |
 | Project board document | The existing creative action carries id, project, expected and doc. The revision increments once. The client keeps title and present.items for media and pin lookups. Inside this existing document, writer contains a Base64 Yjs update, rows, items and boardPreviews. Read older cards in memory until an edit occurs. |

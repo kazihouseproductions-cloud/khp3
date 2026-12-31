@@ -1,6 +1,14 @@
 # QBoard and module connections
 
+**Canvas.** A standalone project canvas uses the original KHP editor. Use Tasks to create or link project work. Place a project task to open it from a card. Use Messages for the project inbox. Board only keeps a comment on Canvas. Project Messages publishes the selected text with its card ID and receives replies on that card. The existing Cutroom Mood board and Writer project boards retain their own behavior.
+
+**Current group behavior.** Cutroom and SceneFlow have separate project lists. Switching between them retains the current location. Every new Cutroom or SceneFlow group has its own document ID. Tools inside the group share that ID, access and location. Starting another group creates a separate document, including in the same project. See [the current editor map](FRONTEND_ARCHITECTURE.md#module-navigation-and-editors) and [the storyboard storage limitation](BACKEND_ARCHITECTURE.md#module-storage-boundary).
+
+> **30 December 2026** · The [current frontend rules and test record](QBOARD-PRD-PARITY.md) follow the supplied NAS 70.1 PRD for delayed release, unlinked replies, item-only messages, progress and module switches. The v72 observations below are historical.
+
 29 December 2026 · Studio Desk v72 and KHP Portal 4.2 · Frontend review
+
+> **30 December update** · This page describes the earlier build. See [the frontend implementation and QA report](../qa/portal-frontend-integrations.md) for explicit team delivery, task and message links, status readback, card routing and retries. The [reference audit](../qa/module-integration-spec.md) records the original gaps and the future backend contract.
 
 A shared editor message should appear once in QBoard. Its replies should follow the same conversation back to the original item. A page note, a new task and a shooting call have different destinations.
 
@@ -12,9 +20,9 @@ On the active site, I matched three existing project posts between Cutroom Messa
 
 **SceneFlow.** Share a shot, frame or range → Messages keeps the selected source → The reviewer opens the shot at the saved time. Sending feedback as work creates or updates a task. Copying a link alone leaves Messages unchanged.
 
-**Mood board.** Open a project board in Modules. On a card, select Project Messages → One project conversation opens the same card → Replies appear alongside the board notes. Board only is the default on open. Sharing a new comment leaves earlier notes on the board. General files stay on the device.
+**Mood board.** Open Cutroom for a project, choose Individual files and open a Mood board. On a card, select Project Messages → One project conversation opens the same card → Replies appear alongside the board notes. Board only is the default on open. Sharing a new comment leaves earlier notes on the board. General files stay on the device.
 
-**QBoard.** Open Messages and Conversation tools → Filter by Linked module or Editor thread → Follow the source link under your own account. Thread names organize project posts. Project members remain the audience even if the label is a department. Newer messages is the default across conversations. Use Sort by to switch to Group by type. The editor’s All conversations button opens this same inbox.
+**QBoard.** Open Messages and Conversation tools → Filter by Linked creative file or Editor thread → Follow the source link under your own account. Thread names organize project posts. Project members remain the audience even if the label is a department. Newer messages is the default across conversations. Use Sort by to switch to Group by type. The editor’s All conversations button opens this same inbox.
 
 ## Action comparison
 
@@ -50,14 +58,14 @@ The reference column distinguishes **Live** observations in the interface from *
 | --- | --- | --- | --- | --- |
 | Discuss a Cutroom board card | Client · The writer’s Mood board has card discussions and sharing controls. Post to and Receive from govern different directions. | The existing discussion now carries a precise card and board link. A QBoard reply appeared inside the card, and an inline reply appeared under the same project post. The item-only note stayed off the feed. | Browser | 44, 51–52 · MSG-04 |
 | Use a live task list | Live · The board supports My tasks, Studio and department lists. | The actor’s visible Portal tasks feed these lists, including other accessible projects. The list uses Portal status symbols and opens the authorized task. Hidden work is excluded. | Tests | 19, 44, 52 · CRE-05 |
-| Post from a project Mood board | Adaptation · Older Portal boards now open in the same Writer Freeform editor as the Modules shortcut. | A card starts with Board only. Selecting Project Messages shares that comment. A tested lost response and retry left one project post. A second account replied in Messages. The author reopened the card and replied to the same root. | Browser | 34, 52 · MSG-04, CRE-01 |
+| Post from a project Mood board | Adaptation · Older Portal boards now open in the same Writer Freeform editor as the Cutroom Mood board. | A card starts with Board only. Selecting Project Messages shares that comment. A tested lost response and retry left one project post. A second account replied in Messages. The author reopened the card and replied to the same root. | Browser | 34, 52 · MSG-04, CRE-01 |
 | Link a reference image | Client · The embedded board can share a selected image or item as context for a discussion or task. | Portal already offers Make task, Link to task and project discussion for eligible references. Tests cover linked images, reciprocal project records and access boundaries. The editor keeps the project board ID, card ID and file version. The previous canvas is no longer mounted. | Tests | 51–53 · CRE-01, CRE-05 |
 
 ### QBoard
 
 | Action | Active v72 | Portal behavior and change | Evidence | Feature rows and PRD |
 | --- | --- | --- | --- | --- |
-| Find a module conversation | Live · Chat distinguishes project, team and direct conversations. A thread can include an editor source, replies and references. | Use Linked module and Editor thread in Conversation tools. Both inboxes default to Newer messages and keep the account’s chosen sort. Open board is a labeled icon in project conversations. A linked reply keeps its root in the search results. Opening the source uses the current account. | Browser | 34–37 · MSG-01–04 |
+| Find a module conversation | Live · Chat distinguishes project, team and direct conversations. A thread can include an editor source, replies and references. | Use Linked creative file and Editor thread in Conversation tools. Both inboxes default to Newer messages and keep the account’s chosen sort. Open board is a labeled icon in project conversations. A linked reply keeps its root in the search results. Opening the source uses the current account. | Browser | 34–37 · MSG-01–04 |
 | Post to several channels | Client · The client distinguishes threads and channels. | Editor labels still identify one project post. Under More → Send to teams, the author explicitly selects eligible team channels. The entire team must have access to the source project. Each confirmed copy gets a separate conversation. Retry targets unsent channels. | Browser | 34, 36, 51 · MSG-04 |
 | Use a direct message | Client · Direct conversations are separate from project feeds. | The editor’s direct picker opens the Portal conversation for the verified pair. All conversations also exposes existing inbox-only messages and replies. Direct history is never added to project state. | Browser | 34 · MSG-01, MSG-03 |
 | Watch, mention or react | Client · Messages have unread markers, mentions, reactions and replies. | All conversations uses Portal’s existing watch, reaction, bookmark, mention, attachment and read controls. Red counts follow unread messages and Portal updates. Workspace alerts have independent dismissal. Browser-only preferences and reactions retain their existing storage limits. | Code | 35–37 · MSG-01, MSG-04 |
@@ -86,7 +94,7 @@ Use two sample accounts, A and B, with access to one disposable project. Keep an
 
 4. **Feedback.** Exclude drafts and other authors from automatic clip dispatch. Check one millisecond before the hour and at the hour. Exercise immediate and manual delivery, grouped selection, reconnect and an already linked item. Verify one task per intended item.
 
-5. **Project Mood board.** Open an existing card in Modules. Post a board-only note and then share a second note. Follow the source, reply in Messages, reopen the card and choose Project Messages to respond. Expect one root, the correct card, replies in both directions and Board only on each fresh open. Simulate a lost response and verify that Retry sharing keeps one root.
+5. **Project Mood board.** Open an existing card in a project Mood board under Cutroom → Individual files. Post a board-only note and then share a second note. Follow the source, reply in Messages, reopen the card and choose Project Messages to respond. Expect one root, the correct card, replies in both directions and Board only on each fresh open. Simulate a lost response and verify that Retry sharing keeps one root.
 
 6. **Visibility.** Filter by each linked module and editor thread. Verify the root stays with a matching reply. Confirm a third account outside the project cannot see its posts. Test private conversations separately from project messages. Never substitute a project post when a private target is unavailable.
 

@@ -83,6 +83,7 @@ export type Feedback = {
   kind: "text" | "voice" | "drawing";
   created: number;
   replies?: {
+    id?: string;
     author: string;
     authorId?: string;
     text: string;

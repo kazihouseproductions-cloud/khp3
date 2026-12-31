@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { episodePercent, taskParent } from "./frontend-rules.mjs";
+import { assignedTo } from "./task-views.mjs";
 import { Plus, Archive, Trash2, Search, X } from "lucide-react";
 import {
   use,
@@ -81,10 +83,11 @@ export function scopeData(d, key, subtree = true) {
   };
 }
 export function Meter({ tasks, counts = false }) {
-  const { d } = use();
-  const leaves = leafTasks(d, tasks);
+  const { d, desk } = use();
+  const plans=desk?.local?.plans||{};
+  const leaves = leafTasks(d, tasks,plans);
   const done = leaves.filter((t) => isDone(d, t)).length,
-    percent = Math.round((100 * done) / (leaves.length || 1));
+    percent = episodePercent(d,leaves,plans);
   return (
     <span
       className="spMeter"
@@ -103,10 +106,10 @@ export function Meter({ tasks, counts = false }) {
     </span>
   );
 }
-export function leafTasks(d, tasks) {
+export function leafTasks(d, tasks, plans={}) {
   const parents = new Set(
     tasks
-      .map((t) => d.production[t.project]?.jobs[t.id]?.parent)
+      .map((t) => taskParent(d,t,plans))
       .filter(Boolean),
   );
   return tasks.filter((t) => !parents.has(t.id));
@@ -141,7 +144,7 @@ export function TaskPane({ ctx, TaskList, compact = false }) {
           ? t.group === team
           : pick(ctx.space.groups, team)?.members.includes(t.owner))) &&
       matches(t.title + " " + name(t.owner), q) &&
-      (!person || t.owner === person) &&
+      (!person || assignedTo(t, person)) &&
       (filter === "All tasks" ||
         (filter === "Completed"
           ? isDone

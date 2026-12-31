@@ -199,6 +199,14 @@ try {
   await visit("Dashboard/Delivery");
   await text("Delivery history");
   assert.equal(new URL(page.url()).hash, "#/My%20tasks/Performance");
+  // Only approved work can enter the final phase. Check a valid round trip too.
+  await visit("Taskboard/head");
+  const approved = field("Move Finalize base sculpt");
+  await approved.selectOption("Animation");
+  const approvedCard = page.locator(".kanban").filter({ hasText: "Finalize base sculpt" });
+  await approvedCard.locator('[data-status="Approved"]').waitFor();
+  await approved.selectOption("Completed");
+  await approvedCard.locator('[data-status="Complete"]').waitFor();
   await visit("My%20tasks/Sheet");
   await click("Reset");
   const statusOf = (title) =>
@@ -272,10 +280,11 @@ try {
   assert.equal(await mark.getAttribute("data-status"), "Assigned");
   for (const [phase, status] of [
     ["In progress", "In progress"],
-    ["Completed", "Complete"],
+    ["Completed", "In progress"],
     ["To do", "Assigned"],
   ]) {
     await move.selectOption(phase);
+    if (phase === "Completed") await text("Submit and approve the work before finalizing.");
     await page
       .locator(".kanban")
       .filter({ hasText: "Prepare projection tests" })
@@ -364,7 +373,8 @@ try {
   );
   await visit("My%20tasks/Sheet");
   assert.equal(await button("Assign QA inbox").count(), 0);
-  await click("More task actions");
+  await field("Sheet scope").waitFor();
+  await button("More task actions").click();
   await click("Quick capture");
   await field("Task titles · one per line").fill("QA scene A\nQA scene B");
   await field("Group under the first task").check();
@@ -878,11 +888,16 @@ try {
       await side.getByText("Creative tools", { exact: true }).count(),
       0,
     );
-    await side.getByRole("button", { name: "Modules", exact: true }).click();
-    const kinds = [
+    const sidebar = (name) => side.getByRole("button", { name, exact: true });
+    assert.equal(await sidebar("Modules").count(), 0);
+    assert.equal(await page.locator(".writerGroup.emptyGroup").evaluate(el=>getComputedStyle(el).borderTopStyle),"dotted");
+    await page.locator(".moduleGroups").waitFor();
+    assert.equal(await side.locator("#moduleTypes").count(), 0);
+    assert.equal(await sidebar("Toggle Modules").count(), 0);
+    assert.match(decodeURIComponent(page.url()), /#\/Cutroom\/General$/);
+    const cutroom = [
       "Script",
       "Storyboard",
-      "Edit",
       "Mood board",
       "Sheets",
       "Word",
@@ -890,32 +905,39 @@ try {
       "Studio inventory",
       "Picture breakdown",
       "Organizer",
-      "Cutroom",
-      "SceneFlow",
     ];
-    await page
-      .getByRole("heading", { name: "+ Add New", exact: true })
-      .waitFor();
-    assert.equal(await button("Add New").count(), 0);
-    const tools = page.locator(".moduleTools");
-    await tools.waitFor();
-    assert.deepEqual(await tools.locator("button").allTextContents(), kinds);
+    const sceneFlow = ["Storyboard", "Edit", "Feedback", "View"];
     assert.deepEqual(
-      (await side.locator("#moduleTypes button").allTextContents()).slice(1),
-      kinds,
+      await page.locator(".writerGroup .innerModules button").allTextContents(),
+      cutroom,
     );
-    await side
-      .locator("#moduleTypes")
-      .getByText("Word", { exact: true })
-      .click();
-    await page.waitForURL("**#/Modules/General/Word");
-    await field("Search modules").fill("old filter");
-    await tools.getByText("Word", { exact: true }).click();
-    await dialog.locator(".typePicker").waitFor();
+    assert.equal(await page.locator(".flowGroup").count(), 0);
+    await sidebar("SceneFlow").click();
+    await button("Add new SceneFlow").waitFor();
     assert.deepEqual(
-      await dialog.locator(".typePicker button").allTextContents(),
-      kinds,
+      await page.locator(".flowGroup .innerModules button").allTextContents(),
+      sceneFlow,
     );
+    assert.equal(await page.locator(".writerGroup").count(), 0);
+    assert.equal(await page.locator(".flowGroup.emptyGroup").evaluate(el=>getComputedStyle(el).borderTopStyle),"dotted");
+    assert.equal(await button("Add new Cutroom").count(), 0);
+    await sidebar("Cutroom").click();
+    const chooseIndividual = async (name) => {
+      await click("Individual files");
+      await click("New file");
+      assert.equal(
+        await dialog
+          .locator(".typePicker")
+          .getByText("Edit", { exact: true })
+          .count(),
+        0,
+      );
+      await dialog
+        .locator(".typePicker")
+        .getByText(name, { exact: true })
+        .click();
+    };
+    await chooseIndividual("Word");
     const moduleName = dialog.getByLabel("Name", { exact: true });
     assert.equal(await moduleName.inputValue(), "Untitled Word");
     await moduleName.fill("QA creative notes");
@@ -937,8 +959,8 @@ try {
       return child;
     };
     const documentTab = await launch();
-    assert.equal(await field("Search modules").inputValue(), "");
-    assert.equal(await field("Module type").inputValue(), "");
+    assert.equal(await field("Search individual files").inputValue(), "");
+    assert.equal(await field("File type").inputValue(), "");
     const editor = documentTab.frameLocator(".moduleStudio");
     const docBody = editor
       .frameLocator("#qbCanvas iframe")
@@ -947,16 +969,16 @@ try {
     await documentTab.keyboard.type("My weekly priorities");
     const docUrl = documentTab.url();
     await editor.locator(".portalClose").click();
-    await documentTab.waitForURL("**#/Modules/General");
+    await documentTab.waitForURL("**#/Cutroom/General/Files");
     await documentTab.goto(docUrl);
     await docBody
       .filter({ hasText: "My weekly priorities" })
       .waitFor({ timeout: 10000 });
     await documentTab.close();
     await text("QA creative notes");
-    const searchModules = field("Search modules");
+    const searchModules = field("Search individual files");
     await searchModules.fill("no results");
-    await text("No matching modules here.");
+    await text("No matching individual files.");
     await searchModules.fill("CREATIVE");
     await click("List");
     await page.locator(".moduleFiles.listMode").waitFor();
@@ -993,11 +1015,11 @@ try {
       .getByLabel("Link project", { exact: true })
       .selectOption("p:stage");
     await click("Save link");
-    await page.waitForURL("**#/Modules/p:stage");
+    await page.waitForURL("**#/Cutroom/p:stage/Files");
     await click("Open directory");
     await text("QA creative notes");
-    await visit("Modules/p:stage");
-    await tools.getByText("Sheets", { exact: true }).click();
+    await visit("Cutroom/p:stage");
+    await chooseIndividual("Sheets");
     await moduleName.fill("QA module schedule");
     const projectEditor = await launch();
     await projectEditor
@@ -1006,9 +1028,125 @@ try {
       .waitFor({ timeout: 11000 });
     assert.match(projectEditor.url(), /#\/Cutroom\/stage\//);
     await projectEditor.close();
-    await field("Module type").selectOption("Sheets");
+    await field("File type").selectOption("Sheets");
     await text("QA module schedule");
     assert.equal(await page.locator(".moduleFiles article").count(), 1);
+    const newGroup = async (kind, name) => {
+      await click("Add new " + kind);
+      await moduleName.fill(name);
+      await click("Create group");
+      await dialog.waitFor({ state: "hidden" });
+      return page
+        .locator(".toolGroup")
+        .filter({ has: page.getByRole("heading", { name, exact: true }) });
+    };
+    const toolUrl = (group, name) =>
+      group.getByRole("link", { name, exact: true }).getAttribute("href");
+    await visit("Cutroom");
+    const duplicate = await newGroup("Cutroom", "Shared title");
+    await newGroup("Cutroom", "Shared title");
+    await duplicate.nth(1).waitFor();
+    assert.deepEqual(
+      await duplicate.first().locator(".innerModules a").allTextContents(),
+      cutroom,
+    );
+    const firstWord = await toolUrl(duplicate.first(), "Word");
+    const secondWord = await toolUrl(duplicate.last(), "Word");
+    assert.notEqual(firstWord, secondWord);
+    const child = await context.newPage();
+    child.on("pageerror", (err) => errors.push(String(err)));
+    await child.goto(firstWord);
+    const frame = child.frameLocator(".moduleStudio");
+    const bodyField = frame
+      .frameLocator("#qbCanvas iframe")
+      .getByLabel("Reference document body");
+    await bodyField.click({ timeout: 13000 });
+    await child.keyboard.type("Only in group A");
+    const switcher = frame.getByLabel("Switch creative tool");
+    for (const label of ["Sheets", "Slides", "Word"]) {
+      await switcher.selectOption({ label }, { timeout: 12000 });
+      await child.waitForURL(await toolUrl(duplicate.first(), label));
+      await frame.locator("#qbCanvas iframe").waitFor();
+      const inner = await (
+        await frame.locator("#qbCanvas iframe").elementHandle()
+      ).contentFrame();
+      await inner.waitForFunction(
+        (kind) => !!window.boardDoc?.getMap("starter42").get(kind),
+        label.toLowerCase(),
+        { timeout: 13000 },
+      );
+    }
+    await bodyField.filter({ hasText: "Only in group A" }).waitFor();
+    await child.goto(secondWord);
+    await bodyField.waitFor({ timeout: 13000 });
+    assert.equal((await bodyField.innerText()).trim(), "");
+    await child.close();
+    await visit("SceneFlow/p:stage");
+    const movie = await newGroup("SceneFlow", "QA film A");
+    const otherMovie = await newGroup("SceneFlow", "QA film B");
+    assert.deepEqual(
+      await movie.locator(".innerModules a").allTextContents(),
+      sceneFlow,
+    );
+    const film = await context.newPage();
+    film.on("pageerror", (err) => errors.push(String(err)));
+    const openFilm = async (group, view) => {
+      const url = await toolUrl(group, view);
+      await film.goto(url);
+      const studio = film.frameLocator(".khEditor");
+      await studio
+        .getByLabel("Switch creative tool")
+        .waitFor({ timeout: 12000 });
+      const host = await (
+        await film.locator(".khEditor").elementHandle()
+      ).contentFrame();
+      await host.waitForFunction(
+        () => !!window.qStudio?.story()?.shots?.length,
+        null,
+        { timeout: 13000 },
+      );
+      return host;
+    };
+    const panel = await openFilm(movie, "Storyboard");
+    await panel.evaluate(async () => {
+      const story = structuredClone(window.qStudio.story());
+      story.shots[0].description = "Only in film A";
+      await window.qStudio.saveStory(story);
+    });
+    const description = async (group, view) =>
+      (await openFilm(group, view)).evaluate(
+        () => window.qStudio.story().shots[0].description,
+      );
+    assert.equal(await description(movie, "Edit"), "Only in film A");
+    assert.equal(await description(otherMovie, "Storyboard"), "");
+    assert.equal(await description(movie, "Storyboard"), "Only in film A");
+    await film.close();
+    await sidebar("Cutroom").click();
+    await page.waitForURL("**#/Cutroom/p:stage");
+    await button("Add new Cutroom").waitFor();
+    assert.equal(await page.locator(".flowGroup, .moduleFiles").count(), 0);
+    await (await newGroup("Cutroom", "QA stage script")).waitFor();
+    await sidebar("SceneFlow").click();
+    await page.waitForURL("**#/SceneFlow/p:stage");
+    await movie.waitFor();
+    assert.equal(await page.locator(".writerGroup, .moduleFiles").count(), 0);
+    await page.reload();
+    await otherMovie.waitFor();
+    await page
+      .locator(".scopeList")
+      .getByText("General", { exact: true })
+      .click();
+    await page.waitForURL("**#/SceneFlow/General");
+    await page
+      .locator(".scopeList [aria-current]")
+      .getByText("General", { exact: true })
+      .waitFor();
+    assert.equal(await movie.count(), 0);
+    await sidebar("Cutroom").click();
+    await duplicate.nth(1).waitFor();
+    console.log(
+      "Connected Cutroom and SceneFlow tools, same-name isolation and project storyboards passed",
+    );
     await visit("Projects");
     await page.evaluate(() => document.fonts.ready);
     assert.equal(
@@ -1023,7 +1161,7 @@ try {
       2,
     );
     console.log(
-      "Modules, editor reload, sharing, revocation, directory link, project Sheets and fonts passed",
+      "Cutroom and SceneFlow, editor reload, sharing, revocation, directory link, project Sheets and fonts passed",
     );
   }
   {
@@ -1177,13 +1315,13 @@ try {
     // A saved link opens the single Freeform editor and never changes the
     // stored document just by viewing it.
     await visit("Projects/head/Creative");
-    await page.locator(".moduleTools").waitFor();
-    assert.match(decodeURIComponent(page.url()), /#\/Modules\/p:head$/);
+    await page.locator(".moduleContents").waitFor();
+    assert.match(decodeURIComponent(page.url()), /#\/Cutroom\/p:head$/);
     await visit("Moodboard/head");
-    await page.locator(".moduleTools").waitFor();
+    await page.locator(".moduleContents").waitFor();
     assert.match(
       decodeURIComponent(page.url()),
-      /#\/Modules\/p:head\/Mood board$/,
+      /#\/Cutroom\/p:head\/Mood board$/,
     );
     const boardUrl = base + "/canvas?as=th&board=b1";
     const savedBoard = async () => (await page.request.get(boardUrl)).json();
@@ -1222,7 +1360,7 @@ try {
     };
     await discussion.getByLabel("Receive from team").selectOption("Animation");
     await comment("QA local card note");
-    await audience.selectOption("project");
+    await audience.selectOption({label: "Project Messages"});
     let interrupted = false;
     const dropReply = async (route) => {
       const req = route.request();
@@ -1277,7 +1415,7 @@ try {
       1,
     );
     assert.equal(await audience.inputValue(), "board");
-    await audience.selectOption("project");
+    await audience.selectOption({label: "Project Messages"});
     await discussion
       .getByRole("button", { name: "Reply", exact: true })
       .last()
@@ -1286,19 +1424,24 @@ try {
       .locator("textarea")
       .first()
       .fill("QA reply from the board");
-    const sent = page.waitForResponse(
-      (r) =>
-        r.url().includes("/studio-api/message") &&
-        r.request().method() === "POST",
-    );
+    // A board reply stays in the document even when new root posts go to Messages.
+    await discussion.getByText(/This reply stays in the document/).waitFor();
+    const sent = page.waitForResponse(r =>
+      r.url().includes("/api?as=th") && r.request().method() === "POST" &&
+      r.request().postDataJSON()?.op === "creative" && r.ok());
     await discussion
       .getByRole("button", { name: "Send reply", exact: true })
       .click();
     await sent;
+    await page.reload();
+    await openCard();
+    await discussion.getByRole("button", { name: /\d+ repl/ }).last().click();
+    await discussion.getByText("QA reply from the board", {exact:true}).first().waitFor();
     const after = await state();
+    assert.ok(!after.posts.some(p => p.text.includes("QA reply from the board")));
     assert.deepEqual(
       after.posts.filter((p) => p.parent === root.id).map((p) => p.text),
-      ["QA response from Nadia", "QA reply from the board"],
+      ["QA response from Nadia"],
     );
     assert.deepEqual(
       after.boards.find((b) => b.id === "head-script"),
@@ -1400,9 +1543,9 @@ try {
     await field("Task title").fill("QA search assigned");
     await click("Create task");
     await page.waitForURL("**/Projects/stage/Task/**");
-    await text("Supervisor · Arif Ahmed");
+    await page.locator("main small").filter({hasText:"Supervisor · Arif Ahmed"}).locator("a[href='#/Members/aa']").first().waitFor();
     await page.reload();
-    await text("Supervisor · Arif Ahmed");
+    await page.locator("main small").filter({hasText:"Supervisor · Arif Ahmed"}).locator("a[href='#/Members/aa']").first().waitFor();
     await click("Edit task");
     assert.equal(await combo("Assignee").inputValue(), "Samiul Islam");
     assert.equal(await combo("Supervisor").inputValue(), "Arif Ahmed");
@@ -1450,6 +1593,35 @@ try {
       "Unread badges persist until read and retain independent workspace alerts",
     );
   }
+  {
+    const changeUser = async (key, label, value) => {
+      await visit("Admin/Users/" + key);
+      await page.locator("main").getByLabel(label).selectOption(value);
+      await click("Review changes");
+      await click("Confirm changes");
+      await dialog.waitFor({ state: "hidden" });
+    };
+    await changeUser("si", "Access role", "supervisor");
+    await changeUser("lk", "Reports to", "si");
+    const getAudio = async () => (await state()).projects.find(p => p.id === "audio");
+    assert.ok(!(await getAudio()).participants.includes("si"));
+    await visit("Projects/audio");
+    await click("Project options");
+    await click("Edit access");
+    await field("Search users and teams").fill("Lina");
+    await click("Add Lina Karim");
+    await dialog.getByText("Supervisor access", {exact:true}).first().waitFor();
+    await click("Review changes");
+    await dialog.getByText(/Samiul Islam/).first().waitFor();
+    assert.ok(!(await getAudio()).participants.includes("si"));
+    await click("Confirm changes");
+    await dialog.waitFor({ state:"hidden" });
+    const result = await getAudio();
+    assert.ok(["si","lk"].every(key=>result.participants.includes(key)));
+    await visit("Projects/audio","si");
+    await page.locator('.projectTabs .active[data-page="Overview"]').waitFor();
+    console.log("Project access review included the new member and supervisor in one save");
+  }
   for (const width of [375, 768, 1320]) {
     await page.setViewportSize({ width, height: 800 });
     for (const route of [
@@ -1463,9 +1635,14 @@ try {
       "Taskboard/stage",
       "Projects/stage",
       "Calendar",
-      "Modules",
-      "Modules/p:head",
+      "Cutroom",
+      "SceneFlow",
+      "Cutroom/p:head",
+      "SceneFlow/p:head",
+      "Canvas/p:head",
       "Projects/stage/Directory",
+      "Members",
+      "Members/nt",
       "Resources",
       "Resources/Library",
       "Resources/Modules",
@@ -1484,6 +1661,155 @@ try {
         .evaluate((el) => el.scrollWidth - el.clientWidth);
       assert.equal(overflow, 0, route + " overflowed at " + width);
     }
+  }
+  {
+    await page.setViewportSize({ width: 1320, height: 820 });
+    await visit("Cutroom/p:head");
+    const sidebar = page.locator("aside .navscroll");
+    await sidebar.getByRole("button", { name: "Canvas", exact: true }).click();
+    await page.waitForURL("**#/Canvas/p:head");
+    await click("New canvas");
+    await dialog.getByLabel("Name", { exact: true }).fill("QA Canvas");
+    await click("Create canvas");
+    const frame = page.frameLocator(".khEditor");
+    const tools = frame.getByLabel("Canvas tools");
+    const tool = (name) => tools.getByRole("button", { name, exact: true });
+    await tools.waitFor({ timeout: 12000 });
+    const id = page.url().split("/").at(-1);
+    const saved = async () =>
+      (await page.request.get(base + "/canvas?as=th&board=" + id)).json();
+    assert.equal((await saved()).doc.present.items.length, 0);
+    await tool("Comment").click();
+    await frame
+      .getByLabel("Canvas workspace")
+      .click({ position: { x: 420, y: 176 } });
+    const input = frame.getByLabel("Comment reply");
+    await input.fill("QA Canvas board only");
+    const send = frame.getByRole("button", { name: "Post reply", exact: true });
+    await send.click();
+    const destination = frame.getByLabel("Post to", { exact: true });
+    assert.equal(await destination.inputValue(), "board");
+    await input.fill("QA Canvas project comment");
+    await destination.selectOption("project");
+    await send.click();
+    await frame
+      .locator(".comment-messages")
+      .getByText("QA Canvas project comment", { exact: true })
+      .first()
+      .waitFor();
+    const snap = await state();
+    assert(!snap.posts.some((p) => p.text.includes("QA Canvas board only")));
+    const roots = snap.posts.filter((p) =>
+      p.text.startsWith("QA Canvas project comment"),
+    );
+    assert.equal(roots.length, 1);
+    const root = roots[0];
+    assert.equal(root.links[0].id, id);
+    const card = (await saved()).doc.present.items.find(
+      (i) => i.kind === "comment",
+    ).id;
+    await tool("Messages").click();
+    await dialog
+      .getByRole("button", { name: /Canvas · QA Canvas · Open comment/ })
+      .first()
+      .waitFor();
+    await close();
+    const reviewer = await context.newPage();
+    reviewer.on("pageerror", (e) => errors.push(String(e)));
+    await reviewer.goto(base + "/?as=nt#/Messages/head");
+    const row = reviewer.locator('[data-message="' + root.id + '"]');
+    await row
+      .getByRole("button", { name: "Reply", exact: true })
+      .first()
+      .click();
+    await reviewer
+      .locator(".discussion textarea")
+      .last()
+      .fill("QA Canvas cross-account reply");
+    await reviewer.getByRole("button", { name: "Send", exact: true }).click();
+    await frame
+      .getByText("QA Canvas cross-account reply", { exact: true })
+      .first()
+      .waitFor({ timeout: 14000 });
+    await reviewer.keyboard.press("Escape");
+    await row
+      .getByRole("button", { name: /Canvas · QA Canvas · Open comment/ })
+      .click();
+    await reviewer
+      .frameLocator(".khEditor")
+      .locator('[data-card-id="' + card + '"].is-selected')
+      .waitFor({ timeout: 10000 });
+    assert.ok(reviewer.url().includes("/" + id + "/" + card));
+    await reviewer.close();
+    await tool("Tasks").click();
+    await click("Make task");
+    await dialog
+      .getByLabel("Task title", { exact: true })
+      .fill("QA Canvas linked task");
+    await click("Create task");
+    const source = page
+      .locator(".taskSources")
+      .getByRole("button", { name: "QA Canvas", exact: true });
+    await source.waitFor();
+    const taskUrl = page.url();
+    await source.click();
+    await tool("Tasks").click();
+    await dialog
+      .getByText("QA Canvas linked task", { exact: true })
+      .first()
+      .waitFor();
+    await click("Place a project task");
+    await dialog
+      .getByRole("button", { name: "Place QA Canvas linked task", exact: true })
+      .click();
+    const pin = frame
+      .locator(".open-project-card")
+      .filter({ hasText: "QA Canvas linked task" });
+    await pin.waitFor({ timeout: 10000 });
+    const taskTab = await context.newPage();
+    await taskTab.goto(taskUrl);
+    await taskTab
+      .getByLabel("Task phase", { exact: true })
+      .selectOption({ label: "Review" });
+    await frame
+      .locator('.link-heading .taskSymbol[data-status="In review"]')
+      .waitFor({ timeout: 13000 });
+    await taskTab.close();
+    await page.reload();
+    await frame
+      .locator(".open-project-card")
+      .filter({ hasText: "QA Canvas linked task" })
+      .waitFor();
+    const doc = (await saved()).doc;
+    assert.equal(doc.writer, undefined);
+    assert.equal(
+      doc.present.items.find((i) => i.projectRef?.kind === "Task").title,
+      "Project task",
+    );
+    assert.equal(
+      doc.present.items.find((i) => i.id === card).messages.length,
+      1,
+    );
+    await tool("Close board").click();
+    await page.waitForURL("**#/Projects/head/Task/*");
+    await sidebar.getByRole("button", { name: "Canvas", exact: true }).click();
+    await page
+      .locator(".openCanvas")
+      .filter({ hasText: "QA Canvas" })
+      .waitFor();
+    await sidebar.getByRole("button", { name: "Cutroom", exact: true }).click();
+    await click("Individual files");
+    await page.locator(".moduleFiles").waitFor();
+    assert.equal(
+      await page
+        .locator(".moduleFiles")
+        .getByText("QA Canvas", { exact: true })
+        .count(),
+      0,
+    );
+    console.log(
+      "Canvas creation, board-only comments, Messages, cross-account replies, task pins and Writer separation passed",
+    );
   }
   await page.route("**/api?**", (route) =>
     route.fulfill({ status: 503, body: "Offline" }),

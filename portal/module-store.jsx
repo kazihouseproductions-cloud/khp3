@@ -1,5 +1,7 @@
 // @ts-check
 import { useEffect, useRef, useState } from "react";
+import { collectionRoute } from "./workspace-navigation.mjs";
+import { groupKinds, groupQuery, groupViews } from "./module-groups.mjs";
 import { openWorkspace } from "./qboard-store.mjs";
 import {
   editorRequest,
@@ -30,7 +32,7 @@ export function useModuleCatalog(d) {
         }
       } catch {
         if (live)
-          warn("Browser storage is unavailable. Personal modules cannot load.");
+          warn("Browser storage is unavailable. Personal files cannot load.");
       }
     };
     openWorkspace(namespace, refresh)
@@ -45,7 +47,7 @@ export function useModuleCatalog(d) {
       })
       .catch(() => {
         if (live)
-          warn("Browser storage is unavailable. Personal modules cannot load.");
+          warn("Browser storage is unavailable. Personal files cannot load.");
       });
     window.addEventListener("focus", refresh);
     return () => {
@@ -78,7 +80,7 @@ async function upload(blob) {
 // same-origin frame receives a response. No standalone request goes to Portal.
 export function ModuleStudio() {
   const app = use(),
-    { d, pid, go, modules } = app;
+    { d, pid, tab, go, modules } = app;
   const current = useRef(app);
   current.current = app;
   const frame = useRef(null),
@@ -100,9 +102,14 @@ export function ModuleStudio() {
         return;
       const { modules, d, go } = current.current;
       const data = event.data;
-      if (data === "khp:close") return go("Modules", file.scope);
+      if (data === "khp:close") return go(...collectionRoute(file.tool, file.scope));
       if (data?.type === "khp:navigate") {
         const params = data.params;
+        if (params.groupView && params.project === pid &&
+            groupViews(file.tool).includes(params.groupView)) {
+          select(null);
+          return go("Module",pid,params.groupView);
+        }
         const target = params.module === "writer" ? params.script : params.flow;
         if (target && target !== pid && visibleLocal(modules.db, d, target))
           return go("Module", target);
@@ -194,17 +201,22 @@ export function ModuleStudio() {
     return (
       <Empty>
         <p role="alert">{error}</p>
-        <Btn onClick={() => go("Modules")}>Back to Modules</Btn>
+        <Btn onClick={() => go("Cutroom")}>Cutroom</Btn>
+        <Btn onClick={() => go("SceneFlow")}>SceneFlow</Btn>
       </Empty>
     );
   if (!ready || !file)
     return (
       <div role="status" className="loading">
-        Opening module…
+        Opening file…
       </div>
     );
   const query = new URLSearchParams({
-    ...(extra || moduleQuery(file.tool)),
+    ...(extra || (groupViews(file.tool).includes(tab)
+       ? groupQuery(file.tool, tab)
+       : moduleQuery(file.tool))),
+    ...(groupKinds.includes(file.tool) ? {moduleGroup: file.tool} : {}),
+    ...(!extra && groupViews(file.tool).includes(tab) ? {groupView: tab} : {}),
     as: d.user,
     localModule: pid,
     project: pid,
@@ -239,7 +251,7 @@ export function mountLocalEditor() {
   css.href = "/studio.css";
   document.head.append(css);
   document.body.innerHTML =
-    '<aside id="side"></aside><main><header><span><b>KHP Portal</b><span id="crumb">Modules</span></span><div><button id="bell"></button><button id="profile"></button></div></header><div id="view"></div></main><nav id="mobile"></nav><dialog id="modal"></dialog><div id="toast" role="status"></div>';
+    '<aside id="side"></aside><main><header><span><b>KHP Portal</b><span id="crumb">Studio</span></span><div><button id="bell"></button><button id="profile"></button></div></header><div id="view"></div></main><nav id="mobile"></nav><dialog id="modal"></dialog><div id="toast" role="status"></div>';
   const script = document.createElement("script");
   script.src = "/studio.js";
   script.onerror = () => {

@@ -36,6 +36,8 @@ import {
   descendants,
   fileUrl,
   imgFile,
+  MemberLink,
+  MemberNames,
 } from "./shared";
 import { TaskSymbol } from "./task-symbol";
 import { productionRows, itemRoute } from "./spaces.mjs";
@@ -110,17 +112,16 @@ export function ProgressPane({ ctx }) {
       if (!rows.some(filterTask)) return null;
       return (
         <div key={k}>
-          <button
-            className="spLine"
-            onClick={() => toggle({ ...expand, [k]: !on })}
-            aria-expanded={on}
-          >
-            {on ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-            {person && <Avatar u={n} s={21} />}
-            <span className="spFill">{person ? name(n) : n}</span>
+          <div className="spLine memberActionRow">
+            <button aria-label={"Toggle " + (person ? name(n) : n)}
+              onClick={() => toggle({ ...expand, [k]: !on })} aria-expanded={on}>
+              {on ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+            </button>
+            {person && <Avatar link u={n} s={21} />}
+            <span className="spFill">{person ? <MemberLink u={n}/> : n}</span>
             <small>{plural(rows.length, "task")}</small>
             <Meter tasks={rows} counts={counts} />
-          </button>
+          </div>
           {on && <div className="spBranch">{level(rows, depth + 1, k)}</div>}
         </div>
       );
@@ -164,7 +165,7 @@ export function ProgressPane({ ctx }) {
   );
 }
 export function EpisodePane({ ctx }) {
-  const { go, open, d } = use();
+  const { go, open, d, desk } = use();
   const [detail, set] = useState("Medium"),
     [by, group] = useState("Stage"),
     [fold, collapse] = useState({});
@@ -185,7 +186,7 @@ export function EpisodePane({ ctx }) {
   function row(p, depth = 0) {
     const x = settings(p),
       ids = [p.id, ...descendants(d, p.id)].filter((k) => pick(projects, k)),
-      items = leafTasks(d, ctx.division ? ctx.tasks : d.tasks).filter((t) =>
+      items = leafTasks(d, ctx.division ? ctx.tasks : d.tasks,desk.local.plans).filter((t) =>
         ids.includes(t.project),
       ),
       kids = children(p);
@@ -231,7 +232,7 @@ export function EpisodePane({ ctx }) {
           </button>
           {detail !== "Simple" && <small>{stage}</small>}
           <Meter tasks={items} />
-          {detail === "Full" && <Faces ids={credits} />}
+          {detail === "Full" && <Faces links ids={credits} />}
           <Btn
             icon={Folder}
             label={"Directory of " + p.name}
@@ -273,7 +274,7 @@ export function EpisodePane({ ctx }) {
               </Btn>
             )}
             <small>
-              Credits · {credits.map(name).join(", ") || "Unassigned"}
+              Credits · {credits.length ? <MemberNames ids={credits} /> : "Unassigned"}
             </small>
           </div>
         )}
@@ -520,7 +521,7 @@ export function SheetPane({ ctx, shots = false, compact = false }) {
         area: x.id,
       });
     const b = pick(d.boards, x.board);
-    if (!b) return go("Modules", "p:" + x.project);
+    if (!b) return go("Projects", x.project, "Directory");
     go(...itemRoute(b, x));
   }
   const swap = (i, j) => {
@@ -726,9 +727,11 @@ export function SheetPane({ ctx, shots = false, compact = false }) {
             ? "No matching items."
             : "Scenes, shots and script inventory appear here as you build them."}
           {!ctx.division && (
-            <Btn onClick={() => go("Modules", "p:" + ctx.target.id)}>
-              Open Modules
-            </Btn>
+            ["Cutroom", "SceneFlow"].map((family) => (
+              <Btn key={family} onClick={() => go(family, "p:" + ctx.target.id)}>
+                Open {family}
+              </Btn>
+            ))
           )}
         </Empty>
       )}

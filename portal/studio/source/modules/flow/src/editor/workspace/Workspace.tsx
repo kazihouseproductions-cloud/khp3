@@ -234,7 +234,7 @@ export default function Workspace({
   const [linkText,setLinkText]=useState('')
   const [linkStatus,setLinkStatus]=useState('')
   const allowEdit = canEditTimeline(session.actor);
-  useEffect(()=>{const mode=new URLSearchParams(parent.location.search).get('mode');if(permit62(mode)&&((allowEdit&&mode==='edit')||mode==='view'))setPreferences(p=>({...p,mode}))},[allowEdit])
+  useEffect(()=>{const mode=new URLSearchParams(parent.location.search).get('mode');if(permit62(mode)&&((allowEdit&&mode==='edit')||mode==='view'||mode==='review'))setPreferences(p=>({...p,mode}))},[allowEdit])
   const allowApprove = canApproveReview(session.actor);
   const [cinema, setCinema] = useState(false);
   const [boardMode,setBoardMode]=useState(()=>parent.qStudio.storyMode?'story':'')
@@ -646,9 +646,18 @@ export default function Workspace({
   const [range,setRange] = useState<TimelineRange|null>(null)
   useEffect(()=>setRange(null),[project.activeSequenceId,projectId,duration])
   async function shareMoment(selection?:TimelineRange){
-    const shot=parent.qStudio.moment(selection?.start)
+    if (selection && !(selection.start >= 0 && selection.end > selection.start && selection.end <= duration))
+      return notify("Choose a range within the current timeline.");
+    try {
+      await parent.qStudio.flush?.();
+    } catch {
+      return notify("Save the timeline before sharing this moment.");
+    }
+    const cursor = parent.qStudio.time;
+    const at = selection && (cursor < selection.start || cursor >= selection.end) ? selection.start : cursor;
+    const shot = parent.qStudio.moment(at);
     if(!shot)return notify('Move the playhead onto a shot')
-    const ref=selection ? {...shot,at:selection.start,rangeStart:selection.start,rangeEnd:selection.end} : shot
+    const ref=selection ? {...shot,rangeStart:selection.start,rangeEnd:selection.end} : shot
     pause();setQuickCommentOpen(false);setDeskLink(ref);setLinkText('');setLinkStatus('Copying…')
     try{await parent.qStudio.copyMoment(ref);setLinkStatus('Timecode copied');notify('Timecode copied')}catch{setLinkStatus('Copy again to allow clipboard access')}
   }
@@ -669,7 +678,7 @@ export default function Workspace({
    }
    window.addEventListener('keydown',key,true);document.addEventListener('pointerdown',away,true);document.addEventListener('pointermove',away);parent.document.addEventListener('pointerdown',away,true)
    return()=>{clearTimeout(timer);window.removeEventListener('keydown',key,true);document.removeEventListener('pointerdown',away,true);document.removeEventListener('pointermove',away);parent.document.removeEventListener('pointerdown',away,true)}
-  },[range,link,linkText])
+  },[range,link,linkText,duration])
   const [handTool, setHandTool] = useState(false);
   const toggleHandTool = useCallback(() => {
     setHandTool((active) => !active);
@@ -1005,7 +1014,7 @@ export default function Workspace({
       const p = ws.latest.current.project,
         f = p.feedback.find((f) => f.id === id),
         c = f && p.clips.find((c) => c.id === f.clipId);
-      if (!f || !c) {
+      if (!f || !c || (f.versionId && !c.versions.some((v) => v.id === f.versionId))) {
         notify("This feedback is unavailable.");
         return false;
       }
@@ -1018,7 +1027,7 @@ export default function Workspace({
       setReviewId(
         t !== at ||
           timeline?.id !== c.id ||
-          (f.versionId !== c.active && preferences.mode !== "review")
+          (f.versionId !== c.active && (id === feedbackId || preferences.mode !== "review"))
           ? id
           : null,
       );
@@ -1031,7 +1040,7 @@ export default function Workspace({
       if (panel) setMobile(panel);
       return true;
     },
-    [ws.latest, pause, position, notify, preferences.mode],
+    [ws.latest, pause, position, notify, preferences.mode, feedbackId],
   );
   const openFeedback = useCallback(
     (id: string) => {
@@ -1062,12 +1071,25 @@ export default function Workspace({
   useEffect(() => {
     if (ws.ready && feedbackId && openedFeedback.current !== feedbackId) {
       openedFeedback.current = feedbackId;
-      const shot=ws.latest.current.project.clips.find(c=>c.id===feedbackId)
+      const current = ws.latest.current.project;
+      const shot = current.clips.find((c) => c.id === feedbackId && !c.spacer);
       if(shot){
-        const start=parent.qStudio.at??shot.start,end=parent.qStudio.sharedEnd
-        seek(start);setSelection([shot.id])
-        if(end>start&&end<=duration)setRange({start,end})
-      }else openFeedback(feedbackId);
+        const { at, sharedStart: start, sharedEnd: end } = parent.qStudio;
+        const target = at ?? shot.start;
+        if (!Number.isFinite(target) || target < shot.start || target >= shot.start + shot.length) {
+          notify("This frame is no longer in the linked shot.");
+          return;
+        }
+        seek(target);
+        setSelection([shot.id]);
+        if (Number.isFinite(start) && start >= 0 && end > start && end <= duration)
+          setRange({start, end});
+      } else {
+        const note = current.feedback.find((f) => f.id === feedbackId && f.status !== "draft");
+        if (!note) notify("This SceneFlow source is unavailable.");
+        else if (!note.clipId && !note.versionId) parent.qStudio.jumpItem(note.id, "Tasks");
+        else openFeedback(feedbackId);
+      }
     }
   }, [ws.ready, feedbackId, openFeedback]);
   const command = useCallback(

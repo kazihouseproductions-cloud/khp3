@@ -1,0 +1,218 @@
+.btn.askTop,
+.btn.askMore {
+  color: var(--action);
+  font-weight: 620;
+  white-space: nowrap;
+}
+.btn.askMore {
+  width: 100%;
+  justify-content: flex-start;
+}
+.aiPanel {
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(460px, 100vw);
+  max-width: 100%;
+  max-height: 100dvh;
+  height: 100dvh;
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: -8px 0 38px #19233b12;
+  line-height: 1.5;
+  overflow: hidden;
+}
+.aiPanel::backdrop {
+  background: #101b342e;
+}
+.aiLayout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.aiHead,
+.aiRow,
+.aiActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.aiHead,
+.aiContext,
+.aiCompose {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.aiHead h2,
+.aiRow select,
+.aiRow textarea,
+.aiSelection span {
+  flex: 1;
+  min-width: 0;
+}
+.aiHint,
+.aiPanel small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.aiHint,
+.aiSelection,
+.aiContext .aiActions {
+  margin-top: 10px;
+}
+.aiPanel :is(textarea, input, select) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border-input);
+  border-radius: 7px;
+  padding: 9px 11px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.aiPanel textarea {
+  resize: vertical;
+  max-height: 20dvh;
+}
+.aiScroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+  padding: 16px 20px;
+  overflow-wrap: anywhere;
+}
+.aiEntry,
+.aiReview,
+.aiMemory,
+.aiSuggestions,
+.aiCompose,
+.aiError {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.aiEntry,
+.aiReview {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.aiScroll > :first-child {
+  border-top: none;
+  padding-top: 0;
+}
+.aiEntry p,
+.aiReview p,
+.aiMemory p {
+  white-space: pre-wrap;
+}
+.aiSource button:first-child,
+.aiSuggestions button {
+  display: flex;
+  text-align: left;
+  width: 100%;
+  gap: 9px;
+  padding: 6px 2px;
+  align-items: center;
+  color: var(--action);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.aiSource button span {
+  flex: 1;
+  min-width: 0;
+}
+.aiSource .taskSymbol {
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  color: var(--state-ink);
+  background: var(--state-bg);
+  border-radius: 6px;
+}
+.aiSource button small {
+  display: block;
+  font-weight: 450;
+  text-transform: capitalize;
+}
+.aiSource svg,
+.aiSuggestions svg {
+  flex-shrink: 0;
+}
+.aiSuggestions button {
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.aiSource button:hover,
+.aiSuggestions button:hover {
+  text-decoration: underline;
+}
+.aiActions {
+  flex-wrap: wrap;
+}
+.aiReview .aiActions {
+  justify-content: flex-end;
+}
+.aiReview .taskPicker {
+  position: relative;
+}
+.aiPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.aiPair > * {
+  min-width: 0;
+}
+.aiError {
+  color: #a12a42;
+  padding: 12px 0;
+}
+.aiCompose {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.aiCompose .aiRow {
+  align-items: flex-end;
+}
+.aiPanel .btn {
+  white-space: normal;
+  height: auto;
+  min-height: 34px;
+}
+.aiPanel :focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+@media (max-width: 850px) {
+  .app .btn.askTop {
+    display: none;
+  }
+  .aiPanel {
+    width: 100%;
+    border: 0;
+  }
+  .aiPanel :is(textarea, input, select) {
+    font-size: 16px;
+  }
+  .aiPair {
+    grid-template-columns: 1fr;
+  }
+  .aiHead,
+  .aiContext,
+  .aiCompose,
+  .aiScroll {
+    padding: 12px 16px;
+  }
+  .aiContext {
+    max-height: 40dvh;
+    overflow: auto;
+  }
+}

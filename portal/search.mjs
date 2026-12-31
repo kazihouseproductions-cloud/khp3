@@ -1,3 +1,4 @@
+import { directoryIds } from "./member-directory.mjs";
 import { messageTitle } from "./message-preview.mjs";
 import { boardRef, moment, sourceRoute, cueTime } from "./creative-links.mjs";
 import { taskRoute } from "./task-work.mjs";
@@ -52,15 +53,13 @@ export function searchPortal(d, value) {
         entry.id,
       ]);
   }
-  for (const u of d.contacts) {
+  for (const u of directoryIds(d)) {
     const person = people[u];
     add(
       "Member",
       person.name,
       person.role + " · " + person.team,
-      u === d.user
-        ? ["Profile"]
-        : ["Messages", "dm:" + [u, d.user].sort().join(":")],
+      ["Members", u],
       u,
     );
   }

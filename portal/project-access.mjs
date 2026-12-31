@@ -1,4 +1,5 @@
 // @ts-check
+import { supervisorGrants } from "./member-directory.mjs";
 import {
   accessSource,
   allowed,
@@ -12,6 +13,41 @@ const pick = (rows, key) => rows.find((x) => x.id === key);
 export const canEditProjectAccess = (d, p) =>
   Boolean(p && (d.admin || (p.parent && d.rights.includes("share"))));
 
+function modify(p, who, mode) {
+  const copy = { ...p, rules: { ...p.rules }, members: [...p.members] };
+  if (mode === "inherit") delete copy.rules[who];
+  else copy.rules[who] = mode;
+  if (who.startsWith("user:"))
+    copy.members = copy.members.filter((k) => k !== who.slice(5));
+  return copy;
+}
+
+// A service admin can review a direct grant in the existing project transaction.
+// Do not rewrite explicit exclusions or turn unrelated edits into new grants.
+export function projectRules(d, target, draft) {
+  if (d.browserDemo || !d.admin || !Object.keys(draft).length) return draft;
+  const current = pick(d.projects, target);
+  if (!current) return draft;
+  const updated = Object.entries(draft).reduce(
+    (p, [who, mode]) => modify(p, who, mode),
+    current,
+  );
+  const projects = d.projects.map((p) => (p.id === target ? updated : p));
+  const rules = { ...draft };
+  const grants = supervisorGrants(d.admin, projects, updated);
+  for (const [lead, reports] of grants) {
+    const who = "user:" + lead;
+    if (
+      Object.hasOwn(rules, who) ||
+      accessSource(d.admin, projects, updated, lead).why !== "No grant"
+    )
+      continue;
+    if (reports.some((k) => !accessSource(d.admin, d.projects, current, k).ok))
+      rules[who] = "allow";
+  }
+  return rules;
+}
+
 // Admin's full-page editor and the project dialog must preview the same effective
 // grants. Resolve drafts on copies so changing the UI never mutates a projection.
 export function accessRows(d, kind, target, draft) {
@@ -22,19 +58,12 @@ export function accessRows(d, kind, target, draft) {
     who.startsWith("team:")
       ? pick(org.teams, who.slice(5))?.name
       : org.people[who.slice(5)]?.name;
-  const modify = (p, who, mode) => {
-    const copy = { ...p, rules: { ...p.rules }, members: [...p.members] };
-    if (mode === "inherit") delete copy.rules[who];
-    else copy.rules[who] = mode;
-    if (who.startsWith("user:"))
-      copy.members = copy.members.filter((k) => k !== who.slice(5));
-    return copy;
-  };
+  const reviewed = projectMode ? projectRules(d, target, draft) : draft;
   const projects = d.projects.map((p) =>
     projectMode
       ? p.id !== target
         ? p
-        : Object.entries(draft).reduce(
+        : Object.entries(reviewed).reduce(
             (result, [who, mode]) => modify(result, who, mode),
             p,
           )
@@ -42,13 +71,32 @@ export function accessRows(d, kind, target, draft) {
         ? modify(p, subject, draft[p.id])
         : p,
   );
+  const grants = new Map();
+  function effectiveUser(p, key) {
+    const source = accessSource(org, projects, p, key);
+    if (
+      projectMode &&
+      source.ok &&
+      reviewed["user:" + key] &&
+      !draft["user:" + key]
+    )
+      return { ok: true, why: "Supervisor access" };
+    if (source.ok || !d.browserDemo) return source;
+    if (!grants.has(p.id)) grants.set(p.id, supervisorGrants(org, projects, p));
+    const reports = grants.get(p.id).get(key);
+    return reports
+      ? {
+          ok: true,
+          why:
+            "Supervises " + reports.map((k) => org.people[k].name).join(", "),
+        }
+      : source;
+  }
   const byTeam = (p, who) => {
     const branch = ancestry(projects, p);
     const source = teamGrant(branch, who);
     const members = teamUsers(org, pick(org.teams, who.slice(5)));
-    const count = members.filter(
-      (k) => accessSource(org, projects, p, k).ok,
-    ).length;
+    const count = members.filter((k) => effectiveUser(p, k).ok).length;
     return {
       ...source,
       why: source.from ? "From " + source.from + " · " : "",
@@ -67,9 +115,7 @@ export function accessRows(d, kind, target, draft) {
     const p = pick(projects, projectMode ? target : key),
       who = projectMode ? key : subject,
       team = who.startsWith("team:");
-    const effective = team
-      ? byTeam(p, who)
-      : accessSource(org, projects, p, who.slice(5));
+    const effective = team ? byTeam(p, who) : effectiveUser(p, who.slice(5));
     const locked = !team && allowed(org, who.slice(5), "admin");
     const base = directRule(pick(d.projects, p.id), who);
     return {

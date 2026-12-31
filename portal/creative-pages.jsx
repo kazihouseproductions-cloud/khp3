@@ -1,3 +1,5 @@
+import { CanvasFrame } from "./canvas-pages";
+import { canvasAccess } from "./canvas-model.mjs";
 import { ProjectLocation } from "./project-navigation";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -30,6 +32,7 @@ import {
   Field,
   Empty,
   Tabs,
+  MemberLink,
 } from "./shared";
 import { TaskSymbol } from "./task-symbol";
 import {
@@ -68,6 +71,7 @@ import { moduleLabel } from "./module-model.mjs";
 import { StudioFrame, storyPage } from "./studio/pages";
 
 const types = {
+  Canvas: "Canvases",
   Moodboard: "Mood boards",
   Cutroom: "Cutroom scripts",
   SceneFlow: "SceneFlow projects",
@@ -101,12 +105,12 @@ function choices(d, b, withDetails = true) {
 export function ReferencePicker({ project, value, onChange, task, owner }) {
   const { d } = use();
   const [adding, set] = useState(false);
-  const groups = tools
+  const groups = [...tools, "Canvas"]
     .filter((k) => task || k !== "Cutroom")
     .map((k) => [
       types[k],
       d.boards
-        .filter((b) => b.project === project.id && b.type === k)
+        .filter((b) => b.project === project.id && !b.checkingCanvas && (b.canvas ? "Canvas" : b.type) === k)
         .flatMap((b) => choices(d, b)),
     ]);
   if (task) {
@@ -151,7 +155,7 @@ export function ReferencePicker({ project, value, onChange, task, owner }) {
                     <ProjectLocation project={file.project} /> · v{r.version}
                   </>
                 ) : (
-                  r.kind
+                  pick(d.boards,r.id)?.canvas ? "Canvas" : r.kind
                 )}
                 {restricted && " · Assignee has no access"}
               </small>
@@ -212,7 +216,8 @@ export function ReferencePicker({ project, value, onChange, task, owner }) {
 
 export function SourceButton({ r }) {
   const { d, go, open } = use();
-  const { file, label } = describe(d, r);
+  const { file, label, b } = describe(d, r);
+  const tool = b?.canvas ? "Canvas" : r.kind;
   return (
     <div className="sourceButton locationRow">
       <CreativeIcon kind={r.kind} size={17} />
@@ -220,7 +225,7 @@ export function SourceButton({ r }) {
         <button
           className="recordLink"
           type="button"
-          title={"Open in " + r.kind}
+          title={"Open in " + tool}
           onClick={() =>
             r.kind === "File"
               ? open("File details", { file: r.id, v: r.version })
@@ -237,7 +242,7 @@ export function SourceButton({ r }) {
           ) : r.feedback ? (
             "SceneFlow feedback"
           ) : (
-            r.kind
+            tool
           )}
         </small>
       </span>
@@ -326,6 +331,7 @@ export function TaskReferences({ task }) {
     board = origin && pick(d.boards, origin.board);
   const deep =
     board &&
+    !origin.unavailable &&
     board.project === task.project &&
     (origin.route ||
       studioRoute({
@@ -335,22 +341,30 @@ export function TaskReferences({ task }) {
         source: origin.item,
         ...(origin.asset ? { item: origin.asset } : {}),
       }));
-  if (!refs.length) return null;
+  const area=origin?.route?.[0];
+  const inactive=area && pick(d.projects,task.project)?.moduleRights?.[area==="Cutroom"||area==="Moodboard"?"writer":"flow"]==="Off";
+  if (!refs.length && !deep && !origin?.unavailable && !inactive) return null;
   return (
     <section className="panel box taskSources">
+      {inactive && <p role="status">Module inactive. The task and original source are preserved.</p>}
+      {origin?.unavailable && <p role="status">Original source unavailable. Saved references are historical.</p>}
+      {origin?.requestedStatus && !origin.unavailable && (
+        <p role="status">SceneFlow requested {origin.requestedStatus}. Use Portal review controls to decide this change.</p>
+      )}
       <div className="between">
         <h3>References</h3>
-        {deep && (
+        {deep && !inactive && (
           <button className="inlineAction" onClick={() => go(...deep)}>
             Open in {deep[0]} <ArrowUpRight size={14} />
           </button>
         )}
-        <button
-          className="inlineAction"
-          onClick={() => go("Modules", "p:" + task.project)}
-        >
-          All modules <ChevronRight size={14} />
-        </button>
+        <div className="row wrap">
+          {["Cutroom", "SceneFlow", "Canvas"].map((family) => (
+            <button key={family} className="inlineAction" onClick={() => go(family, "p:" + task.project)}>
+              {family} <ChevronRight size={14} />
+            </button>
+          ))}
+        </div>
       </div>
       <div className="referencePreview">
         {file &&
@@ -406,21 +420,14 @@ function RelatedTasks({ tasks }) {
     <section className="relatedWork">
       <h3>Linked tasks</h3>
       {tasks.map((t) => (
-        <button
-          className="sourceButton"
-          type="button"
-          key={t.id}
-          onClick={() => open("Task details", { task: t.id })}
-        >
+        <div className="sourceButton memberActionRow" key={t.id}>
           <TaskSymbol task={t} small />
           <span>
-            {t.title}
-            <small>
-              {name(t.owner)} · {t.review || t.phase}
-            </small>
+            <button type="button" onClick={() => open("Task details", { task: t.id })}>{t.title}</button>
+            <small><MemberLink u={t.owner} /> · {t.review || t.phase}</small>
           </span>
           <ChevronRight size={15} />
-        </button>
+        </div>
       ))}
     </section>
   );
@@ -501,6 +508,46 @@ function SourceActions({ r }) {
   );
 }
 
+export function CanvasTasks() {
+  const { d, modal, open } = use();
+  const ref = modal.reference;
+  const b = pick(d.boards, ref.id);
+  if (!b?.canvas || b.project !== modal.project)
+    return <Empty>Canvas unavailable.</Empty>;
+  const tasks = workTasks(d, ref).filter(
+    (t) => !t.restricted && t.project === b.project,
+  );
+  const writable = canvasAccess(pick(d.projects, b.project)) === "Edit";
+  return (
+    <div className="stack">
+      <div>
+        <ProjectLocation project={b.project} />
+        <h3>{b.name}</h3>
+      </div>
+      {writable && <SourceActions r={ref} />}
+      {tasks.length ? (
+        <RelatedTasks tasks={tasks} />
+      ) : (
+        <Empty>No linked tasks yet.</Empty>
+      )}
+      {writable && (
+        <Btn
+          icon={Plus}
+          onClick={() =>
+            open("Project links", {
+              project: b.project,
+              reference: ref,
+              view: "From project",
+              projectWork: true,
+            })
+          }
+        >
+          Place a project task
+        </Btn>
+      )}
+    </div>
+  );
+}
 export function ProjectDiscussion() {
   const { d, modal: m, show, say, go } = use();
   const posts = d.posts.filter(
@@ -524,7 +571,7 @@ export function ProjectDiscussion() {
       {posts.slice(-3).map((x) => (
         <div key={x.id} className="workPost">
           <small>
-            {name(x.author)} · {since(x.at)}
+            <MemberLink u={x.author} /> · {since(x.at)}
           </small>
           <MessageBody message={x} />
           <button
@@ -559,7 +606,7 @@ export function ProjectLinks() {
   if (!b) return <Empty>Item unavailable.</Empty>;
   const inEditor =
     (b.id === tab || tab === "studio") &&
-    ["Moodboard", "SceneFlow", "Storyboard", "Cutroom"].includes(page);
+    ["Moodboard", "SceneFlow", "Storyboard", "Cutroom","Canvas"].includes(page);
   const sections = [
     "Links",
     "Connect",
@@ -567,7 +614,7 @@ export function ProjectLinks() {
     ...(pick(d.projects, b.project)?.moduleRights.story !== "Off"
       ? ["Storyboard"]
       : []),
-    ...(inEditor ? ["From project"] : []),
+    ...(inEditor && (!b.canvas || canvasAccess(pick(d.projects,b.project))==="Edit") ? ["From project"] : []),
   ];
   const choose = (x) => {
     set(x);
@@ -626,6 +673,7 @@ export function ProjectLinks() {
           b={b}
           scene={r.scene}
           initialClip={placing}
+          projectWork={!!m.projectWork}
           story={m.story ?? page === "Storyboard"}
         />
       )}
@@ -754,7 +802,7 @@ export function ProjectLinks() {
 }
 
 export function LinkedEditor({ board }) {
-  const { open, update, say, sub, anchor, d, closeBoard, go } = use();
+  const { open, update, say, sub, anchor, d, closeBoard, go, page,p } = use();
   const frame = useRef();
   useEffect(() => {
     async function onProject(event) {
@@ -814,7 +862,7 @@ export function LinkedEditor({ board }) {
             : shot
               ? moment(b, shot, at)
               : boardRef(b);
-        open("Project links", {
+        open(view==="Tasks" && board.canvas ? "Canvas tasks" : "Project links", {
           project: b.project,
           reference,
           story: event.data.story,
@@ -878,6 +926,12 @@ export function LinkedEditor({ board }) {
         </div>
       </section>
     );
+  }
+  if(board.type==="Moodboard"){
+    if(canvasAccess(p)==="Off")return <Empty>This board is unavailable.</Empty>;
+    if(board.checkingCanvas)return <p role="status">Opening board…</p>;
+    if(board.canvasError)return <Empty>Could not open the board. <Btn onClick={d.retryCanvases}>Retry</Btn></Empty>;
+    if(board.canvas||page==="Canvas")return <CanvasFrame board={board} frame={frame}/>;
   }
   return <StudioFrame frame={frame} board={board} point={destination.target} />;
 }

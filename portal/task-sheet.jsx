@@ -16,10 +16,15 @@ import {
   matches,
   unique,
   useViewSetting,
+  MemberLink,
+  MemberNames,
 } from "./shared";
 import { ProjectLocation } from "./project-navigation";
 import { TaskSymbol } from "./task-symbol";
+import { MessageSource } from "./message-tools";
+import { draftTaskFields } from "./message-task.mjs";
 import { taskStatus } from "./task-status.mjs";
+import { studioAssignments } from "./task-views.mjs";
 
 import { immediate, isDone, unplanned } from "./space-shared";
 import { taskRoute, deliveries } from "./task-work.mjs";
@@ -84,7 +89,7 @@ export function Dictate({ append }) {
 export function UnassignedDrafts() {
   const {
     d,
-    desk: { local, put, undo },
+    desk: { local, put, undo, batch },
     open,
     busy,
   } = use();
@@ -110,16 +115,7 @@ export function UnassignedDrafts() {
               aria-label={"Assign " + draft.title}
               disabled={busy || !d.projects.length}
               onClick={() =>
-                open("New task", {
-                  draftId: draft.id,
-                  title: draft.title,
-                  description: draft.description,
-                  start: draft.start,
-                  date: draft.due,
-                  project:
-                    draft.project ||
-                    d.projects.find((p) => p.phases.length)?.id,
-                })
+                open("New task", draftTaskFields(d, local, draft))
               }
             >
               <strong>{draft.title}</strong>
@@ -133,10 +129,16 @@ export function UnassignedDrafts() {
               · {dates(draft.due)}
             </small>
           </span>
+          <MessageSource requestKey={draft.id} project={draft.project} />
           <Btn
             label={"Discard " + draft.title}
             disabled={busy}
-            onClick={() => put("drafts", draft.id, null, "discard draft")}
+            onClick={() => local.messageSources?.[draft.id]
+              ? batch([
+                  ["drafts", draft.id, null],
+                  ["messageSources", draft.id, null],
+                ], "discard draft")
+              : put("drafts", draft.id, null, "discard draft")}
           >
             Discard
           </Btn>
@@ -450,7 +452,7 @@ export function PlanTask() {
         <TaskSymbol task={t} small />
         {t.title}
       </h3>
-      <p>Task owner · {name(t.owner)}</p>
+      <p>Task owner · <MemberLink u={t.owner} /></p>
       <StageDecision task={t} plan={old} />
       {stale && (
         <p role="alert">Plan changed. Reopen to see the new version.</p>
@@ -579,7 +581,7 @@ export function PlanTask() {
         {old.decision && !old.handoff && (
           <small>Last handoff · {old.decision}</small>
         )}
-        {old.stageOwner && <small>Stage owner · {name(old.stageOwner)}</small>}
+        {old.stageOwner && <small>Stage owner · <MemberLink u={old.stageOwner} /></small>}
       </fieldset>
       {(old.history?.length || old.handoffs?.length || old.credits?.length) >
         0 && (
@@ -587,18 +589,18 @@ export function PlanTask() {
           <summary>Stage history and credits</summary>
           {(old.history || []).map((r, i) => (
             <p key={i}>
-              {dates(r.at)} · {name(r.by)} · {r.from || "Start"} →{" "}
+              {dates(r.at)} · <MemberLink u={r.by} /> · {r.from || "Start"} →{" "}
               {r.to || "No stage"}
             </p>
           ))}
           {(old.handoffs || []).map((r, i) => (
             <p key={i}>
-              {dates(r.at)} · {name(r.by)} · {r.decision}
+              {dates(r.at)} · <MemberLink u={r.by} /> · {r.decision}
             </p>
           ))}
           {(old.credits || []).map((c) => (
             <p key={c.index}>
-              {dates(c.at)} · {c.stage} · {c.people.map(name).join(", ")} ·{" "}
+              {dates(c.at)} · {c.stage} · <MemberNames ids={c.people} /> ·{" "}
               {c.seconds} s · {c.hours} h
             </p>
           ))}
@@ -657,7 +659,7 @@ export function ChangeRequest() {
     [reason, write] = useState(""),
     [recipient, choose] = useState(
       modal.recipient ||
-        desk.local.plans?.[t.id]?.supervisor ||
+        (t.studioSupervisor ?? desk.local.plans?.[t.id]?.supervisor) ||
         delegate ||
         d.spaces["p:" + p.id]?.settings.supervisor ||
         "",
@@ -872,13 +874,20 @@ export function TaskSheet() {
   for (const m of d.posts)
     if (m.taskId) comments.set(m.taskId, (comments.get(m.taskId) || 0) + 1);
   const { totals } = taskTree(d.tasks, plans, d.projects);
+  function assignedPeople(t) {
+    const plan = plans[t.id] || {};
+    const participants = pick(d.projects, t.project).participants;
+    return {
+      supervisor: (t.studioSupervisor ?? plan.supervisor) || d.spaces["p:" + t.project]?.settings.supervisor,
+      contributors: unique([...(plan.helpers || []), ...(t.studioAssignees || [])])
+        .filter((k) => participants.includes(k) && k !== t.owner),
+    };
+  }
   function values(t) {
     const plan = plans[t.id] || {},
       sum = totals.get(t.id);
     const submitted = deliveries(t).at(-1)?.at;
-    const supervisor =
-      plan.supervisor || d.spaces["p:" + t.project]?.settings.supervisor;
-    const participants = pick(d.projects, t.project).participants;
+    const {supervisor,contributors} = assignedPeople(t);
     return {
       Task: t.title,
       Owner: name(t.owner),
@@ -900,10 +909,7 @@ export function TaskSheet() {
       Notes: plan.description ?? t.description,
       Messages: comments.get(t.id) || 0,
       Review: t.review,
-      Contributors: (plan.helpers || [])
-        .filter((k) => participants.includes(k))
-        .map(name)
-        .join(", "),
+      Contributors: contributors.map(name).join(", "),
       Supervisor: supervisor ? name(supervisor) : "",
       Delivered: submitted ? day(submitted) : "",
       Score: scores.get(t.id),
@@ -1130,34 +1136,32 @@ export function TaskSheet() {
                     {fields.map((k) => (
                       <td key={k}>
                         {k === "Task" ? (
-                          <button
-                            className="sheetTask"
-                            aria-label={t.title}
-                            onClick={() => go(...taskRoute(t))}
-                            aria-description={
-                              v.Parent
-                                ? "Subtask of " + v.Parent
-                                : taskStatus(
-                                    t,
-                                    pick(d.projects, t.project)?.done,
-                                    day(),
-                                  )
-                            }
-                            title={
-                              v.Parent ? "Subtask of " + v.Parent : undefined
-                            }
-                          >
-                            <TaskSymbol task={t} small />
-                            <span>
-                              {v.Parent && <span aria-hidden="true">↳ </span>}
-                              {t.title}
-                              {plans[t.id]?.handoff && (
-                                <small>
-                                  Handoff · {name(plans[t.id].handoff)}
-                                </small>
-                              )}
-                            </span>
-                          </button>
+                          <>
+                            <button
+                              className="sheetTask"
+                              aria-label={t.title}
+                              onClick={() => go(...taskRoute(t))}
+                              aria-description={
+                                v.Parent
+                                  ? "Subtask of " + v.Parent
+                                  : taskStatus(
+                                      t,
+                                      pick(d.projects, t.project)?.done,
+                                      day(),
+                                    )
+                              }
+                              title={
+                                v.Parent ? "Subtask of " + v.Parent : undefined
+                              }
+                            >
+                              <TaskSymbol task={t} small />
+                              <span>
+                                {v.Parent && <span aria-hidden="true">↳ </span>}
+                                {t.title}
+                              </span>
+                            </button>
+                            {plans[t.id]?.handoff && <small>Handoff · <MemberLink u={plans[t.id].handoff} /></small>}
+                          </>
                         ) : k === "Project" ? (
                           <ProjectLocation project={t.project} />
                         ) : k === "Phase" && edit ? (
@@ -1186,12 +1190,22 @@ export function TaskSheet() {
                                 );
                               if (group && !group.members.includes(owner))
                                 return open("Edit task", { task: t.id });
+                              const studio = Array.isArray(t.studioAssignees) || t.studioSupervisor !== undefined;
                               ctx.send(
-                                taskAction(t, { owner }),
+                                taskAction(t, {
+                                  owner,
+                                  ...(studio && studioAssignments(
+                                    pick(d.projects, t.project),
+                                    owner,
+                                    (t.studioAssignees || []).filter((k) => k !== t.owner),
+                                    t.studioSupervisor,
+                                  )),
+                                }),
                                 "Owner updated",
                               );
                             }}
                           >
+                            {!t.owner && <option value="">Unassigned</option>}
                             {pick(d.projects, t.project).participants.map(
                               (u) => (
                                 <option key={u} value={u}>
@@ -1218,6 +1232,14 @@ export function TaskSheet() {
                           </span>
                         ) : k === "Progress" ? (
                           v.Progress + "%"
+                        ) : k === "Owner" ? (
+                          <MemberLink u={t.owner} />
+                        ) : k === "Contributors" && v[k] ? (
+                          <MemberNames ids={assignedPeople(t).contributors} />
+                        ) : k === "Supervisor" && v[k] ? (
+                          <MemberLink u={assignedPeople(t).supervisor} />
+                        ) : k === "Created by" && v[k] ? (
+                          <MemberLink u={t.history.at(-1).by} />
                         ) : v[k] || v[k] === 0 ? (
                           String(v[k])
                         ) : (

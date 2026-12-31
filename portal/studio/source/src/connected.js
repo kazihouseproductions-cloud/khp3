@@ -1,13 +1,58 @@
+import { applyWriterPlan, writerIndex, writerPictures } from "./writer-project.mjs"
 // Shared controls and links used by both editors and the project directory.
 let wideJobs36=false,reverse36=false,deskSort='Due date',deskHistory=[],deskFilter='Immediate',deskDetail='',deskSceneId='',deskSceneMode='Script',deskFocus='',deskRoster=[],deskLookup=[],deskDirectoryScope='',deskTimer
-const deskKey=(s,i)=>JSON.stringify([s,i.assetKey||i.id])
+const deskLegacyKey=(s,i)=>JSON.stringify([s,i.assetKey||i.id])
+function deskKey(s,i){
+ const doc=qDocument(i)||(s===qScope&&portalTarget())
+ if(!doc)return deskLegacyKey(s,i)
+ const kind=i.kind==='Cutroom'?'writer':i.kind==='SceneFlow'?'flow':i.writerDocument?'writer':qRoute
+ return JSON.stringify([s,kind,doc,i.assetKey||i.id])
+}
+function deskSetting(map,s,i){
+ return map?.[deskKey(s,i)]??(s===qScope&&qLegacyDocument()?map?.[deskLegacyKey(s,i)]:undefined)
+}
+function deskRole(t,i,primary=qFind(i)){
+ if(t===primary)return 'Primary'
+ if(t.relatedItems?.includes(deskKey(qScope,i))||qSourceMatch(t.origin,i)||qSourceMatch(t.portalSource,i))return 'Related'
+ if(qLegacyDocument()&&t.relatedItems?.includes(deskLegacyKey(qScope,i)))return 'Related'
+ if(primary&&desc(t,primary.id))return 'Subtask'
+ if(qRoute==='flow'&&t.origin?.clipId===i.id&&(!qDocument(t.origin)||qDocument(t.origin)===portalTarget()))return 'Feedback'
+}
+function deskSource(i){
+ const source=portalMessageReference({...(qRoute==='flow'?flowReference(i):i),kind:qRoute,scope:qScope})
+ if(qRoute==='writer'&&portalTarget()){
+   source.writerDocument=portalTarget()
+   if(portalMood)source.moodboard=true
+ }
+ return source
+}
+function deskConnect(task,item,primary,project=deskProject()){
+ if(qRoute==='flow'&&!qFlowAvailable(item))throw Error('This source is unavailable.')
+ if(primary&&!task.origin&&!qFind(item)){
+   task.origin=deskSource(item)
+   if(qSourceMatch(task.portalSource,item))delete task.portalSource
+   task.relatedItems=task.relatedItems?.filter(key=>key!==deskKey(qScope,item))
+   deskEnrich(task,item,project)
+   if(qRoute==='flow')qFlowApply(task,item)
+ }else if(task!==qFind(item)){
+   task.relatedItems=[...new Set([...(task.relatedItems||[]),deskKey(qScope,item)])]
+   if(!task.origin&&!task.portalSource)task.portalSource=deskSource(item)
+ }
+}
+function deskArt(t,i,initial=false){
+ const photos=writerPictures(i.pictures,deskPictures(t))
+ if(!photos.length)return
+ if(initial&&!t.profilePhoto)t.profilePhoto=photos[0]
+ db.messages.push({...msg(t.id,'Concept art','Progress',photos[0]),photos,fromAsset:i.assetKey})
+}
 function deskProject(){const source=qScope?.startsWith('p/')?tget(qScope.slice(2)):null;return source?.standalone&&source.moduleParent&&tget(source.moduleParent)||source}
 const deskFind=k=>window.qStudio?.inventory?.find(i=>i.assetKey===k||i.id===k)||window.qStudio?.items?.find(i=>i.assetKey===k||i.id===k)
 const deskAllowed=m=>!m.direct||m.direct.includes(actor)
-const deskThread=(i,workspace=qScope)=>i&&(db.itemThreads?.[deskKey(workspace,i)]||db.departmentThreads?.[JSON.stringify([workspace,i.category])])||(i?qTeam(i,workspace):deskProject()?boardChannelName(deskProject()):qScope?.slice(2))||'Studio'
-const deskChannels=()=>[...new Set([...channelNames(),...db.messages.filter(m=>!m.direct&&m.channel!=='Item only').map(channelOf)])]
+const deskThread=(i,workspace=qScope)=>i&&(deskSetting(db.itemThreads,workspace,i)||db.departmentThreads?.[JSON.stringify([workspace,i.category])])||(i?qTeam(i,workspace):deskProject()?boardChannelName(deskProject()):qScope?.slice(2))||'Studio'
+const deskChannels=()=>[...new Set([...channelNames(),...portalTeams.filter(t=>t.eligible).map(t=>t.channel),...db.messages.filter(m=>!m.direct&&m.channel!=='Item only').map(channelOf)])]
 function deskEnrich(t,i,p){
  if(!i)return
+ if(t.origin?.kind==='writer'&&qRoute==='writer')t.origin=deskSource(t.origin)
  for(const k of ['season','episode','level'])if(i[k]||p?.[k])t[k]=String(i[k]||p[k])
  if(i.scene)t.scene=i.scene
  if(i.shotCode||i.shot)t.shot=i.shotCode||i.shot
@@ -16,19 +61,16 @@ function deskEnrich(t,i,p){
   const shot=i.length?i:window.qStudio?.data?.shots?.find(c=>c.id===i.clipId)
   if(shot?.length>0)t.seconds=+shot.length.toFixed(3)
  }
- if(i.description&&t.caption?.startsWith("Cutroom ·"))t.caption=i.description
+ if(i.description&&(!t.caption||t.caption.startsWith("Cutroom ·")))t.caption=i.description
  if(i.stage){
   const stage=stages().find(s=>s.key===i.stage||s.name===i.stage)
   t.stage=stage?.key||'Custom / '+i.stage
   if(!stage)rememberStage(['Custom',i.stage,'#398576'])
  }
- if(i.pictures?.length){
-  const photos=i.pictures.filter(p=>/^\/media\/[\da-f-]{36}$/i.test(p.url))
-  if(photos.length){t.profilePhoto=photos[0];db.messages.push({...msg(t.id,'Concept art','Progress',photos[0]),photos,fromAsset:i.assetKey})}
- }
+ if(i.pictures?.length)deskArt(t,i,true)
 }
-function deskRows(list){
- return list.map(t=>'<article class="moduleTaskRow" draggable="true" data-job="'+E(t.id)+'">'+row(t,'Module tasks')+'</article>').join('')||'<p class="qbHint">No matching tasks.</p>'
+function deskRows(list,item,primary){
+ return list.map(t=>'<article class="moduleTaskRow" draggable="true" data-job="'+E(t.id)+'">'+(item?'<small>'+E(deskRole(t,item,primary))+'</small>':'')+row(t,'Module tasks')+'</article>').join('')||'<p class="qbHint">No matching tasks.</p>'
 }
 function deskTasks(ts,item){
  if(wideJobs36&&!item)ts=db.tasks.filter(t=>t.parent&&!root(t).archived)
@@ -37,12 +79,12 @@ function deskTasks(ts,item){
  const children=ts.filter(t=>t.parent===task.id)
  return '<div class="dsNav">'+btn('‹ Back','qsDetail:','tab')+btn('Edit details','open:'+task.id,'tab')+btn('Chat','qsTaskChat:'+task.id,'tab')+'</div><section class="dsTask">'+taskTrail(task,ts)+'<h3>'+E(task.title)+'</h3>'+statusControl(task,true)+stageChip(task.stage)+(!children.length&&task.status!=='Complete'&&(canPlan(task)||worksOn(task))?'<label>Work progress · <output>'+completion(task)+'%</output><input type="range" style="width:100%" data-work-percent="'+E(task.id)+'" min="0" max="100" step="5" value="'+completion(task)+'"></label>':'')+'<p>'+E(task.caption||'')+'</p><small>'+E([task.team,task.owner,task.supervisor&&'Supervisor · '+task.supervisor,task.start&&fmt(task.start),task.due&&'Due '+fmt(task.due)].filter(Boolean).join(' · '))+'</small><details class="dsFacts"><summary>Production details</summary>'+[['Department',task.team],['Level',task.level],['Working time',task.hours?task.hours+' h':''],['Video duration',task.seconds?task.seconds+' s':''],['Scene',task.scene||task.origin?.scene],['Shot',task.shot||task.origin?.shot]].filter(pair=>pair[1]).map(([label,value])=>'<div><b>'+label+'</b> '+E(value)+'</div>').join('')+btn('Edit production details','production:'+task.id,'textbtn')+'</details>'+qOrigin(task)+cover(task)+'</section>'+(children.length?'<h4>Subtasks · '+children.length+'</h4>'+deskRows(children):'')
  }
- const primary=item&&qFind(item),linked=item?ts.filter(t=>t===primary||t.relatedItems?.includes(deskKey(qScope,item))||primary&&desc(t,primary.id)||t.origin?.clipId===item.id):ts
+ const primary=item&&qFind(item),linked=item?ts.filter(t=>deskRole(t,item,primary)):ts
  const list=item&&qRoute==='writer'?[...linked]:linked.filter(t=>!wideJobs36||!taskHiddenProjects.has(root(t).id)&&matchesSetDept(t,excludedTaskDepts)).filter(t=>deskFilter==='Completed'?t.status==='Complete':deskFilter==='All tasks'||(deskFilter==='Sent'?t.creator===actor:t.status!=='Complete'&&(wideJobs36||item||worksOn(t))))
  const key=t=>deskSort==='Name'?t.title:deskSort==='Status'?statusName(t):deskSort==='Assignee'?t.owner||'~':t.due||'9999'
  list.sort((a,b)=>key(a).localeCompare(key(b))*(reverse36?-1:1))
  const mine=linked.filter(worksOn),done=mine.filter(t=>t.status==='Complete').length
- if(item&&qRoute==='writer')return '<div class="dsContext"><b>'+E(item.name)+'</b>'+(!window.qStudio.view?btn('Make task','qsAddTask','primary')+btn('Connect existing task','qsRelate','tab'):'')+'</div>'+(list.length?deskRows(list):'')
+ if(item&&qRoute==='writer')return '<div class="dsContext"><b>'+E(item.name)+'</b>'+(!window.qStudio.view?btn('Make task','qsAddTask','primary')+btn('Connect existing task','qsRelate','tab'):'')+'</div>'+(list.length?deskRows(list,item,primary):'')
  return (item?'<div class="dsContext"><b>'+E(item.name)+'</b>'+btn('Connect existing task','qsRelate','tab')+btn('Clear','qsUnfocus','textbtn')+'</div>':'')+'<div class="dsNav dsScope36">'+btn('Mine','qsScope36:mine','tab '+(!wideJobs36?'sel':''))+btn('Studio','qsScope36:studio','tab '+(wideJobs36?'sel':''))+(wideJobs36?scopePicker('Tasks','Dept')+scopePicker('Tasks','Projects'):'')+'</div><div class="dsNav dsStates36">'+['Immediate','Sent','Completed','All tasks'].map(n=>btn(n,'qsFilter:'+n,'tab '+(deskFilter===n?'sel':''))).join('')+'</div><div class="dsNav dsSort36">Sort by <select aria-label="Sort tasks" data-desk-sort>'+opts(['Due date','Name','Status','Assignee'],deskSort)+'</select>'+btn(reverse36?'↓':'↑','qsReverse36','tab')+viewEye('Module tasks')+(!window.qStudio.view?btn(primary?'Add task':'Make task','qsAddTask','tab','plus'):'')+'</div>'+(mine.length?'<small>My work · '+done+' / '+mine.length+' complete · '+Math.round(100*done/mine.length)+'%</small>':'')+deskRows(list)
 }
 function deskBindPanel(box){
@@ -75,28 +117,36 @@ function deskRef(r){
  if(!r.scope)return
  const kind=r.kind==='SceneFlow'?'flow':'writer'
  if(!qOn(r.scope,kind))return
- const i=r.scope===qScope&&kind===qRoute?deskFind(r.id):db.itemIndex?.[r.scope]?.find(i=>i.id===r.id)
- const t=db.tasks.find(t=>t.origin?.scope===r.scope&&t.origin?.id===r.id)
- modal(i?.name||r.name,'<p>'+E(i?.description||i?.category)+'</p>'+((i?.pictures||[]).filter(f=>/^\/media\/[\da-f-]{36}$/i.test(f.url)).map(f=>'<img class="dsArt" src="'+E(f.url)+'">').join(''))+'<a target="_blank" rel="noopener" href="'+E(qUrl(r.scope,kind,r.id))+'">Open '+E(qKinds[kind])+' ↗</a> '+(t?btn('Linked task','open:'+t.id,'tab'):'')+(i&&r.scope===qScope?btn('Discussion','qsItemChat:'+i.id,'tab'):''))
+ const current=r.scope===qScope&&kind===qRoute&&(!qDocument(r)||qDocument(r)===portalTarget())
+ const i=current?deskFind(r.id):db.itemIndex?.[r.scope]?.find(i=>i.id===r.id&&qDocument(i)===qDocument(r))
+ const t=current&&i?qFind(i):db.tasks.find(t=>t.origin?.scope===r.scope&&t.origin?.id===r.id&&qDocument(t.origin)===qDocument(r))
+ modal(i?.name||r.name,'<p>'+E(i?.description||i?.category)+'</p>'+((i?.pictures||[]).filter(f=>/^\/media\/[\da-f-]{36}$/i.test(f.url)).map(f=>'<img class="dsArt" src="'+E(f.url)+'">').join(''))+'<a target="_blank" rel="noopener" href="'+E(qLink({...i,...r,kind}))+'">Open '+E(i?.moodboard?'Moodboard':qKinds[kind])+' ↗</a> '+(t?btn('Linked task','open:'+t.id,'tab'):'')+(i&&current?btn('Discussion','qsItemChat:'+i.id,'tab'):''))
 }
-function deskItemLog(i){
+function deskItemLog(i,card){
  if(!i)return []
- const task=qFind(i),key=deskKey(qScope,i),linked=new Set()
- return db.messages.filter(m=>{
- if(!deskAllowed(m)||!humanMessage(m))return false
- if(m.reference?.portalBoard&&m.reference.kind===qRoute&&m.reference.portalBoard!==portalTarget())return false
- if(linked.has(m.reply)||m.itemKey===key||m.reference?.scope===qScope&&(m.reference.id===i.id||m.reference.assetKey&&m.reference.assetKey===i.assetKey)||task&&taskIdsFor(m).includes(task.id)||m.mentions?.some(r=>r.scope===qScope&&(r.id===i.id||r.assetKey&&r.assetKey===i.assetKey))){linked.add(m.id);return true}
- return false
- })
+ const primary=qFind(i),jobs=new Set(qTasks(qScope).filter(t=>deskRole(t,i,primary)).map(t=>t.id))
+ const key=deskKey(qScope,i),legacy=qLegacyDocument()&&deskLegacyKey(qScope,i)
+ const matches=r=>r?.scope===qScope&&qSourceMatch({...r,kind:r.kind===qKinds[qRoute]?qRoute:r.kind},i)
+ const allowed=db.messages.filter(m=>deskAllowed(m)&&humanMessage(m)&&(!qDocument(m.reference)||m.reference.kind!==qRoute||qDocument(m.reference)===portalTarget()))
+ const roots=new Set()
+ for(const m of allowed){
+   if(m.portalCard&&portalMood&&card){
+     if(m.portalCard.board===portalMood&&m.portalCard.card===card)roots.add(m.id)
+     continue
+   }
+   if(m.itemKey===key||legacy&&m.itemKey===legacy||matches(m.reference)||taskIdsFor(m).some(id=>jobs.has(id))||m.mentions?.some(matches))roots.add(m.id)
+ }
+ return allowed.filter(m=>roots.has(m.id)||roots.has(m.reply))
 }
 function deskMessages(q,i){
  const channel=qChannel||deskThread(i),task=i&&qFind(i),key=i&&deskKey(qScope,i)
  const projectFeed=!qParams.has('localModule')&&channel===deskThread(null)
  const list=qDirect?db.messages.filter(m=>deskAllowed(m)&&m.direct?.includes(qDirect)&&humanMessage(m)):i?deskItemLog(i):db.messages.filter(m=>!m.direct&&humanMessage(m)&&(projectFeed?m.channel!=='Item only':messageInChannel(m,channel)))
- const audience=qParams.has('localModule')?'':qDirect?'Private message to '+qDirect:channel==='Item only'?'Item only · use Discussion to comment':'Visible to members of '+deskProject().title
+ const targetTeam=!qDirect&&portalTeams.find(t=>t.eligible&&t.channel===channel)
+ const audience=targetTeam?'Team only · '+targetTeam.name:isTeamRoute(channel)?'Team unavailable':qParams.has('localModule')?'':qDirect?'Private message to '+qDirect:channel==='Item only'?'Item only · use Discussion to comment':'Visible to members of '+deskProject().title
  const channels=[...new Set([channel,...deskChannels()])]
  const nav='<div class="messageSwitch"><button aria-label="Previous thread" data-act="qsPrev">‹</button><button aria-label="Message home" data-act="qsHome">'+'⌂'+'</button><select id="qChan" aria-label="Post to thread">'+channels.map(d=>option(d,'# '+d,channel)).join('')+'</select><button aria-label="Next thread" data-act="qsNext">›</button></div>'
- return '<div class="qChat">'+(qParams.has('localModule')?'':btn('All conversations','qsInbox','tab'))+nav+(audience?'<small class="portalAudience">'+E(audience)+'</small>':'')+(i?'<div class="dsContext"><b>'+E(i.name)+'</b>'+btn('Threads','qsThreads','tab')+btn('Clear','qsUnfocus','textbtn')+'</div>':'')+(qLead(qScope)?'<select id="qPerson" aria-label="Direct message">'+option('','Channel message')+opts(db.people.filter(n=>n!==actor),qDirect)+'</select>':'')+'<div id="qLog" class="messageLog">'+chatHistory(list.filter(m=>!m.reply),false,true)+'</div>'+(qMoment?'<small>'+E(qMoment.name)+btn('×','qsClear','tab')+'</small>':'')+'<textarea id="qText" placeholder="Message · @ people  # threads  ! items  % tasks">'+E(qDraft)+'</textarea><div>'+(qRoute==='flow'?btn('Attach shot','qsAttach','tab'):'')+btn('Send','qsPost','primary')+'</div></div>'
+ return '<div class="qChat">'+(qParams.has('localModule')?'':btn('All conversations','qsInbox','tab'))+nav+(audience?'<small class="portalAudience">'+E(audience)+'</small>':'')+(i?'<div class="dsContext"><b>'+E(i.name)+'</b>'+btn('Threads','qsThreads','tab')+btn('Clear','qsUnfocus','textbtn')+'</div>':'')+(qLead(qScope)?'<select id="qPerson" aria-label="Direct message">'+option('','Channel message')+opts(db.people.filter(n=>n!==actor),qDirect)+'</select>':'')+'<div id="qLog" class="messageLog">'+(targetTeam?portalTeamHistory(targetTeam):chatHistory(list.filter(m=>!m.reply),false,true))+'</div>'+(qMoment?'<small>'+E(qMoment.name)+btn('×','qsClear','tab')+'</small>':'')+'<textarea id="qText" placeholder="Message · @ people  # threads  ! items  % tasks">'+E(qDraft)+'</textarea><div>'+(qRoute==='flow'?btn('Attach shot','qsAttach','tab'):'')+btn('Send','qsPost','primary')+'</div></div>'
 }
 function deskRememberThread(item,name){if(window.qStudio.view)return;save(()=>{(db.itemThreads??={})[deskKey(qScope,item)]=name})}
 const deskKinds={'@':['Person','Department','Team'],'#':['Thread'],'!':['Cutroom','SceneFlow','Project','Folder'],'%':['Task']}
@@ -111,7 +161,7 @@ function deskTags(text=''){
  const options=deskOptions(code).sort((a,b)=>b.name.length-a.name.length)
  for(const part of text.split(code).slice(1)){
  const r=options.find(o=>part.startsWith(o.name)&&(!part[o.name.length]||/[\s.,!?]/.test(part[o.name.length])))
- if(r&&!results.some(x=>x.kind===r.kind&&x.id===r.id&&x.scope===r.scope))results.push({name:r.name,id:r.id,scope:r.scope,kind:r.kind,assetKey:r.assetKey})
+ if(r&&!results.some(x=>x.kind===r.kind&&x.id===r.id&&x.scope===r.scope))results.push({name:r.name,id:r.id,scope:r.scope,kind:r.kind,assetKey:r.assetKey,portalBoard:qDocument(r)||(r.scope===qScope&&r.kind===qKinds[qRoute]?portalTarget():undefined)})
  }
  }
  return results
@@ -155,11 +205,13 @@ function deskDates(start,due,commit,field='start'){
 }
 function deskThreads(i,workspace=qScope){
  if(!i)return []
- return [...new Set([deskThread(i,workspace),...(db.extraThreads?.[deskKey(workspace,i)]||[])])].filter(Boolean)
+ return [...new Set([deskThread(i,workspace),...(deskSetting(db.extraThreads,workspace,i)||[])])].filter(Boolean)
 }
 function deskDest(m,i){
- if(!i||m.direct)return
- const names=[...new Set([m.channel,...deskThreads(i)])].filter(n=>n&&n!=='Item only')
+ if(m.direct)return
+ if(isTeamRoute(m.channel)){m.postChannels=[m.channel];return}
+ if(!i)return
+ const names=[...new Set([m.channel,...deskThreads(i)])].filter(n=>n&&n!=='Item only'&&!isTeamRoute(n))
  m.postChannels=m.channel==='Item only'?[]:names
 }
 function deskPickThreads(i){
@@ -181,16 +233,29 @@ async function discussionPhotos(q,images){
 }
 function deskBridge(q){
  q.bts59=(key,title,host,write)=>bts59(JSON.stringify([qScope,key]),title,qScope.slice(2),host,write&&!q.view)
- q.roll59=()=>db.bts59?.[tget(qScope.slice(2))?.btsKey59]
+ q.roll59=()=>Object.values(db.bts59||{}).find(r=>r.flow===portalTarget())||db.bts59?.[tget(qScope.slice(2))?.btsKey59]
  const find=k=>deskFind(k)
  tasks59(q,find)
- const boardItem=k=>String(k).startsWith('boardCard/')?{id:k,name:'Mood board',category:'Mood board'}:find(k)
+ const boardItem=k=>find(k)||(String(k).startsWith('boardCard/')?{id:k,name:'Mood board',category:'Mood board'}:null)
  const jobInfo=t=>({level:t.level,team:t.team,project:root(t)?.title,dueDate:t.due,id:t.id,title:t.title,status:statusName(t),symbol:statusSymbol(t),owner:assigned(t).join(", "),creator:t.creator,due:t.due&&fmt(t.due),progress:t.status==='Complete'?100:completion(t)})
  const sharedRoot=thread=>db.messages.find(m=>m.sourceDiscussion===thread&&!m.direct&&!m.reply&&
-   (!m.reference?.portalBoard||m.reference.portalBoard===portalTarget())&&canShareDiscussion(m.postChannels||[m.channel]))
+   (!qDocument(m.reference)||qDocument(m.reference)===portalTarget())&&canShareDiscussion(m.postChannels||[m.channel]))||portalTeamRoot(thread)
+ const pendingRoots=new Set()
  Object.assign(q,{
+ feedbackAudience:feedback=>{
+  if(qParams.has('localModule'))return 'Saved in this module only.'
+  const item={...feedback,owner:feedback.assigneeId||feedback.owner}
+  const task=qFind(item)||(item.clipId&&qFind({id:item.clipId}))
+  const target=replyDestination(item,task,actor,qLead(qScope),db.people)
+  if(!target)return 'Recipient unavailable · stays in SceneFlow'
+  if(target.direct)return 'Direct to '+target.direct[1]
+  return (task?'Task · '+task.title+' · ':'')+'Project topic · '+target.channel
+ },
+ writerDocument:qRoute==='writer'?portalTarget():'',
  projectMessages:!qParams.has('localModule'),
- sharedDiscussion:thread=>!qParams.has('localModule')&&!!sharedRoot(thread),
+ teamOnly:names=>!qParams.has('localModule')&&names.length>0&&names.every(isTeamRoute),
+ teamRoute:name=>!qParams.has('localModule')&&isTeamRoute(name),
+ sharedDiscussion:thread=>!qParams.has('localModule')&&(pendingRoots.has(thread)||!!sharedRoot(thread)),
  liftMenu:(x,y,run)=>{
  const frame=document.querySelector('#qbCanvas iframe'),r=frame.getBoundingClientRect()
  const menu=pop({closest:()=>null,getBoundingClientRect:()=>({left:r.left+x,top:r.top+y,bottom:r.top+y})},'Timeline','<button class="tab">Lift from timeline</button>')
@@ -208,43 +273,47 @@ function deskBridge(q){
  if(await save(()=>{t.assignees=[...previous,n];t.owner=t.assignees[0];t.subteamId='';t.assignedDept='';assignmentAlerts(t,previous);db.messages.push(msg(t.id,'Assigned '+n,'Planning'))})) {window.dispatchEvent(new Event('assign46'));note('Assigned '+n)}},
  members:()=>db.people.flatMap(name=>{const info=employeeData(name),depts=departments().filter(d=>teamMembers(d).includes(name));return (depts.length?depts:['']).map(department=>({name,department,project:scopePeople(qScope).includes(name)||deskProject()?.projectMembers?.includes(name)||deskProject()?.projectTeams?.some(t=>t.members.includes(name)),position:info.position||'',picture:info.photo?.url||''}))}),
  discussionChannels:()=>deskChannels().filter(n=>n!=='Item only'),
- log:(k,receive=[])=>{
- const item=boardItem(k),linked=new Set(deskItemLog(item))
- if(portalMood&&k.startsWith('boardCard/')){
-   const card=k.split('/').at(-1),roots=new Set()
-   for(const m of db.messages){
-     if(m.direct)continue
-     if(m.portalCard?.board===portalMood&&m.portalCard.card===card)roots.add(m.id)
-     if(roots.has(m.id)||roots.has(m.reply))linked.add(m)
-   }
- }
- return db.messages.filter(m=>!m.direct&&deskAllowed(m)&&humanMessage(m)&&(
- linked.has(m)&&!m.sourceDiscussion||receive.some(n=>messageInChannel(m,n))&&(!m.sourceDiscussion||!item||m.itemKey!==deskKey(qScope,item))
- )||linked.has(m)&&m.direct&&!m.sourceDiscussion).map(m=>({id:m.id,text:[deskText(m),...(m.mentions||[]).map(r=>r.name),m.reference?.kind==='flow'&&cutLabel(m.reference)].filter(Boolean).join(' · '),by:m.by,channel:m.channel}))
+ log:(k,receive=[],card,localThreads=[])=>{
+ const item=boardItem(k),linked=new Set(deskItemLog(item,card)),local=new Set(localThreads)
+ const rows=db.messages.filter(m=>deskAllowed(m)&&humanMessage(m)&&!local.has(m.sourceDiscussion)&&(
+   linked.has(m)||!m.direct&&receive.some(n=>!isTeamRoute(n)&&messageInChannel(m,n))
+ )).map(m=>({id:m.id,text:[deskText(m),...(m.mentions||[]).map(r=>r.name),m.reference?.kind==='flow'&&cutLabel(m.reference)].filter(Boolean).join(' · '),by:m.by,channel:m.channel}))
+ return qParams.has('localModule')?rows:rows.concat(portalTeamLog(receive,portalMood&&card?'boardCard/'+card:k).filter(m=>m.parent||!local.has(m.sourceDiscussion)))
  },
  discuss:async(k,body,id,images,routes,card)=>{
  if(!boardItem(k))q.collect?.()
  const i=boardItem(k)
  if(q.view||!i||!id)return
- const names=routes||deskThreads(i).filter(n=>n!=='Item only')
- if(!canShareDiscussion(names))return
+ const names=routes||deskThreads(i)
+ const itemOnly=!!i.assetKey&&!portalMood&&(names[0]==='Item only'||!names.length&&deskThreads(i)[0]==='Item only')&&!canShareDiscussion(names)
+ if(!itemOnly&&!canShareDiscussion(names))return
+ if(!itemOnly&&q.projectMessages&&!q.teamOnly(names))pendingRoots.add(id)
  let photos
  await portalShares.send(id,async()=>{
  await q.flush?.()
+ q.recovery?.share(id,[k,body,id,images,itemOnly?['Item only']:names,card])
  photos??=await discussionPhotos(q,images)
- if(portalMood && card?.card)return await shareProjectCard(card.card,id,body.trim(),photos)
- const reference={...i,...card,kind:qRoute,scope:qScope}
- const key=await deliveryId('discussion',qScope,portalTarget(),id)
- await deliver({...msg(qFind(i)?.id||'',body.trim()||i.name,'Message',photos[0]),id:key,photos,sourceDiscussion:id,channel:names[0],postChannels:names,itemKey:deskKey(qScope,i),reference})
+ if(portalMood&&card?.card)await shareProjectCard(card.card,id,body.trim(),photos,card,names)
+ else{
+   const reference=deskSource({...i,...card})
+   const key=await deliveryId('discussion',qScope,portalTarget(),id)
+   await deliver({...msg(qFind(i)?.id||'',body.trim()||i.name,'Message',photos[0]),id:key,photos,sourceDiscussion:id,channel:itemOnly?'Item only':names[0],postChannels:itemOnly?[]:names,itemKey:deskKey(qScope,i),reference})
+ }
+ q.recovery?.share(id)
+ pendingRoots.delete(id)
  })
  },
  discussReply:async(thread,id,body,images)=>{
  if(q.view||!id||qParams.has('localModule'))return
- const root=sharedRoot(thread)
- if(!root)return
+ const intended=sharedRoot(thread)?.id
+ if(!intended&&!pendingRoots.has(thread))return
  let photos
  await portalShares.send(id,async()=>{
  await q.flush?.()
+ // The comment and its reply can be submitted before the first receipt.
+ // A failed or removed parent must never turn a reply into a new post.
+ const root=sharedRoot(thread)
+ if(!root||intended&&root.id!==intended)throw Error('This discussion is unavailable.')
  photos??=await discussionPhotos(q,images)
  const key=await deliveryId('reply',qScope,portalTarget(),thread,id)
  await deliver({...msg(root.task,body.trim()||'Shared a reference','Message',photos[0]),id:key,photos,
@@ -257,14 +326,20 @@ function deskBridge(q){
  sheet:qParams.get('sheet'),board:qParams.get('board'),folder:qParams.get('folder'),departments:deskProject()?.divisions||[],
  task:k=>{const i=find(k);if(!i)return;const t=qFind(i);if(t)return {id:t.id,name:t.title,owner:t.owner,due:t.due,start:t.start,status:t.status,stage:stages().find(s=>s.key===t.stage)?.name,pictures:deskPictures(t)}},
  threads:k=>deskThreads(find(k)),editThreads:k=>{if(!find(k))q.collect?.();if(find(k))deskPickThreads(find(k))},
- linkTask:(keys,id)=>{
+ linkTask:async(keys,id,primary=false)=>{
+ if(q.view)return false
+ if(keys.some(k=>!find(k)))q.collect?.()
+ await q.flush?.()
  const task=qTasks(qScope).find(t=>t.id===id)
  if(!task||!canPlan(task))return note('Choose an editable task in this project')
  const items=keys.map(find).filter(Boolean)
- if(!items.length)return
- save(()=>{task.relatedItems=[...new Set([...(task.relatedItems||[]),...items.map(i=>deskKey(qScope,i))])]}).then(ok=>{if(ok){note('Linked '+items.length+' items to '+task.title);q.repaint?.()}})
+ if(!items.length||items.length!==keys.length)return note('Save all selected items before linking')
+ if(primary&&(items.length!==1||qFind(items[0])||task.origin))return note('Choose a task and item without a primary link')
+ const ok=await save(()=>{for(const i of items)deskConnect(task,i,primary)})
+ if(ok){note('Linked '+items.length+' items to '+task.title);q.repaint?.()}
+ return ok
  },
- related:k=>{const i=find(k);if(!i)return [];const primary=qFind(i);return qTasks(qScope).filter(t=>t===primary||t.relatedItems?.includes(deskKey(qScope,i))||primary&&desc(t,primary.id)).map(jobInfo)},
+ related:k=>{const i=find(k);if(!i)return [];const primary=qFind(i);return qTasks(qScope).flatMap(t=>{const role=deskRole(t,i,primary);return role?[{...jobInfo(t),role}]:[]})},
  addRelated:(k,title)=>{if(!find(k))q.collect?.();const i=find(k);if(i)capture(deskProject()?.id||'',{origins:[i],title})},
  relate:k=>{const i=find(k);if(i){qFocus=i.id;deskAction('qsRelate','')}},
  shotsFor:id=>{const scenes=q.data?.items?.filter(i=>i.category==='Scenes')||[],scene=scenes.find(i=>i.anchor===id);return scene?(qPeer?.shots||[]).filter(c=>{const link=db.sceneLinks?.[qScope]?.[c.id];return link?link===scene.id:Number(c.scene)===scenes.indexOf(scene)+1}).map(c=>({...c,href:qUrl(qScope,'flow',c.id)})):[]},
@@ -486,49 +561,79 @@ function deskScene(){
  return '<div class="dsNav">'+views.map(v=>btn(v,'qsSceneMode:'+v,'tab '+(v===mode?'sel':''))).join('')+'</div>'+(mode==='Script'?rows.map(r=>'<p class="dsScript">'+E(r.text)+'</p>').join(''):mode==='Storyboard'?media.filter(m=>/^(data:image\/|blob:|\/media\/)/.test(m.src)).map(m=>'<img class="dsArt" src="'+E(m.src)+'" alt="'+E(m.name)+'">').join(''):shots.map(c=>qSource('flow',c)+qPlayer({...c,scope:qScope})).join(''))
 }
 async function deskSyncItems(data,old){
- const compact=data.items.map(({id,assetKey,name,category,description,anchor,anchors,pictures})=>({id,assetKey,name,category,description,anchor,anchors,pictures}))
- const changes=data.items.filter(i=>{const t=qFind(i);return t&&['name','stage','start','due','owner','description','pictures'].some(k=>JSON.stringify(i[k])!==JSON.stringify(t.origin[k]))})
- if(!changes.length&&JSON.stringify(db.itemIndex?.[qScope])===JSON.stringify(compact))return
- await save(()=>{
- ;(db.itemIndex??={})[qScope]=compact
- for(const i of changes){
- const t=qFind(i),prev=t.origin
- if(!canPlan(t))continue
- if(i.name!==prev.name&&t.title===prev.name)t.title=i.name
- if(i.owner!==prev.owner&&db.people.includes(i.owner)){t.owner=i.owner;t.assignees=[i.owner]}
- for(const k of ['start','due'])if(i[k]!==prev[k])t[k]=i[k]||''
- if(i.description!==prev.description)t.caption=i.description||''
- if(i.stage&&i.stage!==prev.stage&&i.stage!=='Complete'){rememberStage(['Custom',i.stage,'#398576']);t.stage=stages().find(s=>s.name===i.stage)?.key}
- const existing=new Set(deskPictures(t).map(f=>f.url)),photos=(i.pictures||[]).filter(f=>!existing.has(f.url))
- if(photos.length)db.messages.push({...msg(t.id,'Concept art','Progress',photos[0]),photos,fromAsset:i.assetKey})
- Object.assign(prev,i)
+ if(qRoute!=='writer'||window.qStudio.view||!Array.isArray(data?.items))return
+ const previous=db.itemIndex?.[qScope]||[]
+ const compact=writerIndex(previous,data.items,portalTarget(),portalMood,qLegacyDocument())
+ const changes=[]
+ for(const task of qTasks(qScope)){
+   if(db.portal&&!db.portal.manager&&task.owner!==actor)continue
+   const source=task.origin||task.portalSource
+   if(!source||!qSourceMatch(source,source)||!canPlan(task))continue
+   const item=data.items.find(i=>qSourceMatch(source,i))
+   if(!item){
+     if(!source.unavailable&&(old?.items||previous).some(i=>qSourceMatch(source,i)))changes.push({task,source})
+     continue
+   }
+   const next=deskSource(item),primary=task===qFind(item)
+   if(!primary&&task.origin||JSON.stringify(source)!==JSON.stringify(next))changes.push({task,source,item,next,primary})
  }
- },()=>qSide(),false,true)
+ if(!changes.length&&JSON.stringify(previous)===JSON.stringify(compact))return
+ const ok=await save(()=>{
+ ;(db.itemIndex??={})[qScope]=compact
+ for(const {task,source,item,next,primary} of changes){
+   if(!item){source.unavailable=true;continue}
+   if(!primary){
+     // Older batches wrote the same origin on every row. Keep the first
+     // controlling link and retain every other job as an independent relation.
+     delete task.origin
+     task.portalSource=next
+     task.relatedItems=[...new Set([...(task.relatedItems||[]),deskKey(qScope,item)])]
+     continue
+   }
+   applyWriterPlan(task,item,db.people,
+     key=>stages().find(s=>s.key===key)?.name||key,
+     name=>{
+       const found=stages().find(s=>s.name===name||s.key===name)
+       if(found)return found.key
+       rememberStage(['Custom',name,'#398576'])
+       return 'Custom / '+name
+     })
+   deskArt(task,item)
+   task.origin=next
+ }
+ },()=>qSide(),false,true,true)
+ if(!ok)throw Error('Task sync pending')
 }
 const deskOpened=Date.now()
 async function deskSyncMedia(data,old){
- const changes=(data.shots||[]).filter(c=>{const t=qFind(c);return t&&['name','owner','status','url','stage','length','start','offset','speed'].some(k=>c[k]!==t.origin[k])})
- const replies=await feedbackReplies(data.items,old?.items,actor,deskOpened,qScope,portalTarget())
- if(!changes.length&&!replies.length)return
- const ok=await save(()=>{
- for(const c of changes){
- const t=qFind(c),o=t.origin
- if(o.status!==c.status&&c.status)t.status=({pending:'In progress',done:'Submitted',approved:'Approved',complete:'Complete'})[c.status]||t.status
- if(o.owner!==c.owner&&db.people.includes(c.owner)){t.owner=c.owner;t.assignees=[c.owner]}
- if(t.title===o.name)t.title=c.name
- if(c.length>0&&t.status!=='Complete'&&(!t.seconds||t.seconds===+Number(o.length).toFixed(3)))t.seconds=+c.length.toFixed(3)
- Object.assign(o,c,{id:o.id,category:o.category,link:c.id});t.scene=c.scene;t.shot=c.shotCode
- }
+ // qSync updates the linked shots and feedback together before we choose a
+ // thread. Pin the intended audience while the message save is being retried.
+ const replies=await feedbackReplies(data.items,old?.items,actor,window.qStudio.replaySince??deskOpened,qScope,qFlowBoard())
+ const routes=window.qStudio.feedbackRoutes??=new Map(),out=[]
+ delete window.qStudio.replyIssue
  for(const {i,r,id} of replies){
- if(db.messages.some(m=>m.id===id))continue
- const task=qFind(i)||qFind({id:i.clipId})
- const destination=replyDestination(i,task,actor,qLead(qScope),db.people)
- if(!destination)continue
- db.messages.push({...msg(destination.task||'',r.text,'Message'),id,...destination,
-   reference:portalMessageReference({...i,scope:qScope,kind:'flow'})})
+  if(db.messages.some(m=>m.id===id)){routes.delete(id);continue}
+  const task=qFind(i)||(i.clipId&&qFind({id:i.clipId}))
+  const destination=replyDestination(i,task,actor,qLead(qScope),db.people)
+  if(!routes.has(id))routes.set(id,destination)
+  const first=routes.get(id)
+  if(!first){
+   if(first===null)note('Reply saved in SceneFlow only. No authorized message destination.')
+   routes.set(id,false)
+   continue
+  }
+  if(!qFlowAvailable(i)||!destination||first.task!==destination.task||first.channel!==destination.channel||first.direct?.[1]!==destination.direct?.[1]){
+   window.qStudio.replyIssue=id
+   throw Error('The reply destination changed.')
+  }
+  out.push({...msg(destination.task||'',r.text,'Message'),id,...destination,
+   reference:portalMessageReference({...flowReference(i),scope:qScope,kind:'flow'})})
  }
- },undefined,false,true,true)
- if(!ok)throw Error('Media task sync pending')
+ if(!out.length)return
+ window.qStudio.recovery?.pin(routes)
+ const ok=await save(()=>{db.messages.push(...out)},undefined,false,true,true)
+ if(!ok)throw Error('Feedback reply sync pending')
+ for(const m of out)routes.delete(m.id)
 }
 function deskStandalone(s=''){return hub43(s)}
 function deskAction(a,v){
@@ -559,6 +664,7 @@ function deskAction(a,v){
  case 'qsExtra':close();qAction('qsPanel',v);break
  case 'qsPrev':case 'qsNext':{const c=deskChannels(),idx=c.indexOf(qChannel||deskThread(item));if(c.length){qChannel=c[(idx+(a==='qsNext'?1:-1)+c.length)%c.length];qDirect=qFocus='';qSide()}break}
  case 'qsHome':{const log=$('#qLog');if(log){log.innerHTML=deskChannels().map(c=>btn('# '+E(c),'qsGoThread:'+encodeURIComponent(c),'tab')).join('');log.scrollTop=0}break}
+ case 'qsOpenTeam':tellPortal({type:'khp:inbox',team:decodeURIComponent(v)});break
  case 'qsInbox':tellPortal({type:'khp:inbox'});break
  case 'qsGoThread':qFocus=qDirect='';qChannel=decodeURIComponent(v);qSide();break
  case 'qsSide':localStorage.deskSide=localStorage.deskSide==='left'?'right':'left';qSide();break
@@ -574,12 +680,13 @@ function deskAction(a,v){
  case 'qsPrimary':if(item)qMake(item);break
  case 'qsRelate':case 'qsLinkFeedback':{
  const i=a==='qsRelate'?item:deskFind(deskFocus)
- if(!i||q.view)break
- const list=qTasks(qScope).filter(t=>canPlan(t))
+ if(!i||q.view||qRoute==='flow'&&!qFlowAvailable(i))break
+ const list=qTasks(qScope).filter(t=>canPlan(t)),primary=qFind(i)
  if(!list.length){note('No available tasks to link');break}
- officeForm('Link task','<select name="job">'+list.map(t=>option(t.id,t.title,'')).join('')+'</select>',async x=>{
- const t=tget(x.job)
- if(await save(()=>{if(qFind(i)||t.origin){t.relatedItems=[...new Set([...(t.relatedItems||[]),deskKey(qScope,i)])]}else{t.origin={...i,kind:qRoute,scope:qScope};deskEnrich(t,i,deskProject())}})){close();qSide()}
+ officeForm('Link task','<select name="job">'+list.map(t=>option(t.id,t.title+(primary===t?' · Already primary':primary||t.origin?' · Related':' · Primary'),'')).join('')+'</select><small>Only a primary link syncs item fields. Related tasks keep their own plans.</small>',async x=>{
+ const t=qTasks(qScope).find(t=>t.id===x.job)
+ if(!t||!canPlan(t)||q.view||qRoute==='flow'&&!qFlowAvailable(i))return note('This link is unavailable')
+ if(await save(()=>deskConnect(t,i,!qFind(i)&&!t.origin))){close();qSide()}
  },'Link');break}
  case 'qsReply':openReplies(v);break
  case 'qsThreads':if(item)deskPickThreads(item);break
@@ -593,7 +700,7 @@ function deskAction(a,v){
  case 'qsSendPicked':case 'qsSendAll':{
  const list=(q.data?.items||[]).filter(i=>i.category==='Feedback'&&i.status!=='draft'&&!q.view&&(qLead(qScope)||qMine(i))&&!qFind(i)&&(a==='qsSendAll'||qPicked.has(i.id)))
  close();if(list.length)qBatch(list,true);else note('No unsent feedback selected');break}
- case 'qsFeedbackLink':navigator.clipboard.writeText(location.origin+qUrl(qScope,'flow',deskFocus)).then(()=>note('Link copied'));close();break
+ case 'qsFeedbackLink':if(!qFlowAvailable(deskFind(deskFocus)))return note('This feedback is unavailable.');navigator.clipboard.writeText(location.origin+qUrl(qScope,'flow',deskFocus)).then(()=>note('Link copied'));close();break
  case 'qsDoc':deskDocument(s,id);break
  case 'qsBoardCard':deskAddCard(v);$('#officeForm').kind.value='Mood board';$('#officeForm').kind.onchange();break
  case 'qsCard':deskAddCard(v);break
@@ -675,8 +782,25 @@ function bts59(key,title,parentId,host,writable=true){
  let playing=false
  function show(){
  const {files,flow}=read()
- host.innerHTML='<div class="bts59">'+(writable?'<label title="Upload photos or videos">＋ Media<input type="file" hidden multiple accept="image/*,video/*"></label><label>Camera<input type="file" hidden capture="environment" accept="image/*"></label>':'')+'<small role="status"></small></div><div class="btsgrid">'+files.map(f=>f.type.startsWith('video')?'<video preload="metadata" controls playsinline src="'+E(f.url)+'"></video>':'<a target="_blank" rel="noopener" href="'+E(f.url)+'"><img loading="lazy" alt="'+E(f.name)+'" src="'+E(f.url)+'"></a>').join('')+'</div>'+(flow?'<a target="_blank" rel="noopener" href="'+E(qUrl('p/'+flow,'flow'))+'">Open SceneFlow ↗</a> <button type="button" data-preview>Play here</button>':files.length&&writable?'<div class="bts59"><label>Still seconds <input type="number" min="1" max="5" value="3" style="width:48px"></label><select aria-label="Framing"><option>Fit</option><option>Fill</option></select><select aria-label="Resolution"><option>1280</option><option>1920</option><option>720</option></select><button type="button" data-build>Make SceneFlow timeline</button></div>':'')
+ const selected=new URLSearchParams({project:parentId,scope:qScope,module:'flow',flow:flow||'',as:actorId})
+ const reelLink=qParams.has('localModule')?qUrl('p/'+flow,'flow'):'/open-studio?'+selected
+ host.innerHTML='<div class="bts59">'+(writable?'<label title="Upload photos or videos">＋ Media<input type="file" hidden multiple accept="image/*,video/*"></label><label>Camera<input type="file" hidden capture="environment" accept="image/*"></label>':'')+'<small role="status"></small></div><div class="btsgrid">'+files.map(f=>f.type.startsWith('video')?'<video preload="metadata" controls playsinline src="'+E(f.url)+'"></video>':'<a target="_blank" rel="noopener" href="'+E(f.url)+'"><img loading="lazy" alt="'+E(f.name)+'" src="'+E(f.url)+'"></a>').join('')+'</div>'+(flow?'<a target="_blank" rel="noopener" href="'+E(reelLink)+'">Open SceneFlow ↗</a> <button type="button" data-preview>Play here</button>':files.length&&writable?'<div class="bts59"><label>Still seconds <input type="number" min="1" max="5" value="3" style="width:48px"></label><select aria-label="Framing"><option>Fit</option><option>Fill</option></select><select aria-label="Resolution"><option>1280</option><option>1920</option><option>720</option></select><button type="button" data-build>Make SceneFlow timeline</button></div>':'')
  const message=t=>host.querySelector('[role=status]').textContent=t
+ if(writable&&db.portal?.browserDemo){
+  host.querySelectorAll('label').forEach(label=>{if(label.querySelector('input[type=file]'))label.remove()})
+  const samples=(db.resources42?.[qScope]||[]).filter(f=>f.type?.startsWith('video/')&&!files.some(x=>x.url===f.url))
+  if(samples.length){
+   const select=document.createElement('select'),add=document.createElement('button')
+   select.setAttribute('aria-label','Project footage')
+   samples.forEach((f,i)=>select.add(new Option(f.name,String(i))))
+   add.type='button';add.textContent='Add project footage'
+   add.onclick=async()=>{
+    const file=samples[+select.value]
+    if(await save(()=>{((db.bts59||={})[key]||={files:[]}).files.push({...file,id:uid(),at:Date.now(),by:actor})},()=>{}))show()
+   }
+   host.querySelector('.bts59').prepend(select,add)
+  }else if(!files.length)message('No project videos available.')
+ }
  for(const input of host.querySelectorAll('[type=file]'))input.onchange=async()=>{
  try{
  const rows=[]
@@ -692,25 +816,31 @@ function bts59(key,title,parentId,host,writable=true){
  }
  const make=host.querySelector('[data-build]')
  if(make)make.onclick=async()=>{
- const id=uid(),[fit,width]=host.querySelectorAll('select'),seconds=Math.max(1,Math.min(5,+host.querySelector('[type=number]').value||3))
+ const [fit,width]=host.querySelectorAll('select:not([aria-label="Project footage"])'),seconds=Math.max(1,Math.min(5,+host.querySelector('[type=number]').value||3))
  make.disabled=true
+ const standalone=qParams.has('localModule')
+ let id
+ try{
+  if(!qOn(qScope,'flow')||qLevel(qScope,'flow')!=='Edit')throw Error('SceneFlow editing access is required.')
+  id=standalone?uid():await portalReel(key,title)
+ }catch(error){message(error.message);make.disabled=false;return}
  if(await save(()=>{
  const entry=db.bts59[key]
  if(entry.flow)return
  Object.assign(entry,{flow:id,fit:fit.value,width:+width.value,seconds})
- db.tasks.push({id,title:title+' · BTS',standalone:'flow',tool42:'SceneFlow',moduleParent:parentId,btsKey59:key,parent:'',inboxFor:actor,creator:actor,owner:actor,supervisor:actor,team:'',status:'In progress',start:'',due:''})
+ if(standalone)db.tasks.push({id,title:title+' · BTS',standalone:'flow',tool42:'SceneFlow',moduleParent:parentId,btsKey59:key,parent:'',inboxFor:actor,creator:actor,owner:actor,supervisor:actor,team:'',status:'In progress',start:'',due:''})
  },()=>{}))show()
  else make.disabled=false
  }
  const preview=host.querySelector('[data-preview]')
  if(preview)preview.onclick=()=>{if(playing){host.querySelector('iframe')?.remove();playing=false;return}
- const frame=document.createElement('iframe');frame.src=qUrl('p/'+flow,'flow')+'&mini50=1';frame.style='width:100%;height:330px;border:none';host.append(frame);playing=true}
+ const frame=document.createElement('iframe');frame.src=(qParams.has('localModule')?reelLink:'/studio?'+selected)+'&mini50=1';frame.style='width:100%;height:330px;border:none';host.append(frame);playing=true}
  }
  show()
 }
 
 function tasks59(q,find){
- q.available59=()=>qTasks(qScope).filter(canPlan).map(t=>({id:t.id,title:t.title}))
+ q.available59=()=>qTasks(qScope).filter(canPlan).map(t=>({id:t.id,title:t.title,bound:!!t.origin}))
  q.undoItems60=async tasks=>{
  if(q.view||tasks.some(v=>JSON.stringify(tget(v.id))!==v.snapshot))return false
  const ids=new Set(tasks.map(v=>v.id))
@@ -746,6 +876,7 @@ function tasks59(q,find){
  q.make59=async(rows,who='',group='',due='',hours=0,receipt=null,parentPlan=null)=>{
  if(q.view||!rows.length)return false
  q.collect?.()
+ await q.flush?.()
  const items=rows.map(r=>r.shot62?{id:r.key,name:r.name,category:'Shot',scene:r.scene,shotCode:r.shotCode,length:r.seconds}:r.taskOnly60?{}:find(r.key))
  if(items.some(i=>!i))throw Error('Save the item before creating a task.')
  const project=rows[0].project62?visibleProjects().find(p=>p.id===rows[0].project62&&canPlan(p)):deskProject()
@@ -761,12 +892,12 @@ function tasks59(q,find){
  const base=group?create(group,project?.id,parentPlan).id:project?.id
  rows.forEach((r,n)=>{
  const t=create(r.name,base,r),i=items[n]
- if(r.cost!==undefined)t.cost59=Number(r.cost);t.hours=Number(r.hours??hours);if(r.taskOnly60)return;t.origin={...i,scope:qScope,kind:'writer'};deskEnrich(t,i,project)
+ if(r.cost!==undefined)t.cost59=Number(r.cost);t.hours=Number(r.hours??hours);if(r.taskOnly60)return
  if(r.shot62){
- t.origin.kind='flow';t.shot=r.shotCode;t.scene=r.scene;t.seconds=r.seconds;t.caption=r.description||'';t.series62=project?.projectParent?tget(tget(project.projectParent)?.projectParent)?.title||tget(project.projectParent)?.title:project?.title||'';t.episode=project?.episode||project?.title||''
- }
+ t.origin=portalMessageReference({...i,scope:qScope,kind:'flow'});deskEnrich(t,i,project)
+ t.shot=r.shotCode;t.scene=r.scene;t.seconds=r.seconds;t.caption=r.description||'';t.series62=project?.projectParent?tget(tget(project.projectParent)?.projectParent)?.title||tget(project.projectParent)?.title:project?.title||'';t.episode=project?.episode||project?.title||''
+ }else deskConnect(t,i,!qFind(i),project)
  if(r.stage)t.stage=stages().find(a=>a.name===r.stage||a.key===r.stage)?.key||r.stage
- t.relatedItems=[deskKey(qScope,i)]
  })
  },()=>q.repaint?.())
  if(ok&&receipt)for(const t of made)receipt.push({id:t.id,snapshot:JSON.stringify(t)})

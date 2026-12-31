@@ -1,8 +1,8 @@
 export default function Image({
-  unoptimized,
-  priority,
-  fill,
-  style,
+  unoptimized = false,
+  priority = false,
+  fill = false,
+  style = undefined,
   ...props
 }) {
   return (

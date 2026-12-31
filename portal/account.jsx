@@ -1,4 +1,6 @@
+import { MemorySettings } from "./assistant";
 import { ProjectLocation } from "./project-navigation";
+import { assignedTo } from "./task-views.mjs";
 import { createContext, useContext, useState, useEffect } from "react";
 import {
   ShieldCheck,
@@ -476,7 +478,7 @@ export function AccountPage({ TaskList }) {
     reports = d.directReports,
     work = d.tasks.filter(
       (t) =>
-        t.owner === id &&
+        assignedTo(t, id) &&
         d.projects.some((p) => p.id === t.project && p.done !== t.phase),
     );
   const myRequests = d.reports.filter((r) => nextActor(r) === id).length;
@@ -484,11 +486,7 @@ export function AccountPage({ TaskList }) {
     <button
       className="row item"
       key={u}
-      onClick={() =>
-        d.summaries?.[u]
-          ? open("Staff profile", { person: u })
-          : go("Messages", "dm:" + [id, u].sort().join(":"))
-      }
+      onClick={() => go("Members", u)}
     >
       <Avatar u={u} />
       <span>
@@ -698,7 +696,8 @@ export function AccountPage({ TaskList }) {
             </>
           ) : (
             <>
-              <section className="panel box">
+              <MemorySettings />
+          <section className="panel box">
                 <h2>Workspace preferences</h2>
                 {[
                   ["compact", "Compact directory rows"],

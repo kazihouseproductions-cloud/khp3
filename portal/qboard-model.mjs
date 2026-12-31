@@ -1,5 +1,6 @@
 // @ts-check
-import { validSupervisor } from "./task-views.mjs";
+import { assignedTo, validSupervisor } from "./task-views.mjs";
+import { sourceMessage } from "./message-task.mjs";
 import { parentAllowed, routedPosts } from "./desk-data.mjs";
 
 const personal = new Set([
@@ -7,6 +8,7 @@ const personal = new Set([
   "markers",
   "rules",
   "saved",
+  "messageSources",
   "favorites",
   "columns",
   "visibility",
@@ -38,7 +40,7 @@ const validKey = (k) =>
   !["__proto__", "prototype", "constructor"].includes(k);
 const isLead = (d) => d.rights.includes("manage");
 export const responsible = (t, p, user) =>
-  t.owner === user || p?.helpers?.includes(user) || p?.stageOwner === user;
+  assignedTo(t, user) || p?.helpers?.includes(user) || p?.stageOwner === user;
 export function planningLead(d, t) {
   return isLead(d) || find(d.projects, t.project)?.managers?.includes(d.user);
 }
@@ -170,6 +172,13 @@ export function workspaceView(db, d) {
     if (perMember.has(kind) && actor !== d.user) continue;
     if (simpleSettings.includes(kind)) visible[kind] = value;
     else (visible[kind] ??= {})[key] = value;
+  }
+  // A private draft can contain message text. Do not project it after the
+  // viewer loses access to that conversation, even on their own device.
+  for (const key of Object.keys(visible.messageSources || {})) {
+    if (sourceMessage(d, visible, key, undefined)) continue;
+    delete visible.messageSources[key];
+    if (visible.drafts?.[key]?.privateMessage) delete visible.drafts[key];
   }
   if (visible.policy) {
     const visibility = isLead(d) ? {} : { ...visible.visibility };

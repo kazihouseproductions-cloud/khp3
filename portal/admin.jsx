@@ -36,6 +36,8 @@ import {
   dates,
   time,
   useViewSetting,
+  MemberLink,
+  MemberNames,
 } from "./shared";
 import {
   capabilities,
@@ -49,7 +51,7 @@ import {
   accessModes,
   requestRoute,
 } from "./organization.mjs";
-import { accessRows } from "./project-access.mjs";
+import { accessRows, projectRules } from "./project-access.mjs";
 import { canSupervise } from "./workspace-navigation.mjs";
 import { Supervisor, WorkspaceActions } from "./dashboard";
 import "./admin.css";
@@ -97,15 +99,15 @@ function Find({ value, set, placeholder }) {
     </label>
   );
 }
-function Person({ u, small }) {
+function Person({ u, small = "" }) {
   const { d } = use(),
     p = d.admin.people[u];
   return (
     <span className="row orgPerson">
-      <Avatar u={u} s={28} />
+      <Avatar u={u} s={28} link />
       <span>
-        <strong>{p.name}</strong>
-        <small>{small ?? (p.title || roleOf(d.admin, u).name)}</small>
+        <strong><MemberLink u={u} /></strong>
+        <small>{small || p.title || roleOf(d.admin, u).name}</small>
       </span>
     </span>
   );
@@ -118,7 +120,9 @@ export function useChanges() {
       op: "organization",
       kind,
       id: key || "",
-      value,
+      value: kind === "projectAccess"
+        ? { ...value, rules: projectRules(d, key, value.rules) }
+        : value,
       version: d.admin.version,
     };
     setError("");
@@ -429,13 +433,8 @@ function Directory({ org }) {
           const p = org.people[k],
             count = d.projects.filter((x) => x.participants.includes(k)).length;
           return (
-            <button
-              key={k}
-              className="orgGrid orgUser"
-              onClick={() => go("Admin", "Users", k)}
-            >
-              <Person
-                u={k}
+            <div key={k} className="orgGrid orgUser memberActionRow">
+              <Person u={k}
                 small={[
                   p.title || roleOf(org, k).name,
                   p.mode === "Remote" ? "Off-site" : p.mode,
@@ -444,18 +443,20 @@ function Directory({ org }) {
               <span data-label="Role">{roleOf(org, k).name}</span>
               <span data-label="Department">{department(org, k)}</span>
               <span data-label="Reports to">
-                {org.people[p.supervisor]?.name || "—"}
+                {org.people[p.supervisor] ? <MemberLink u={p.supervisor}/> : "—"}
               </span>
               <span data-label="Projects">{count}</span>
               {status(p.active)}
-              <ChevronRight size={15} />
-            </button>
+              <button className="memberEdit" aria-label={"Edit " + name(k)} onClick={() => go("Admin", "Users", k)}>
+                <Pencil size={15} />
+              </button>
+            </div>
           );
         })}
         {!shown.length && <Empty>No users match those filters.</Empty>}
       </section>
       <p className="orgHelp">
-        Choose a person to edit their role, reporting line or access.{" "}
+        Use the pencil to edit a role, reporting line or project access.{" "}
         {d.deployed
           ? "Open a new account to issue its invitation."
           : "All accounts in this preview are local."}
@@ -635,7 +636,7 @@ function UserEdit({ org, uid }) {
             <h3>{role?.name || "Role"}</h3>
             <p>{rightsText(role)}</p>
             <small>
-              Leave and equipment requests go to {name(route.owner)}.
+              Leave and equipment requests go to <MemberLink u={route.owner} />.
             </small>
             {editing && original.active && (
               <Btn
@@ -659,15 +660,10 @@ function UserEdit({ org, uid }) {
             <section className="panel box">
               <h3>Direct reports · {reports.length}</h3>
               {reports.map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  className="item"
-                  onClick={() => go("Admin", "Users", k)}
-                >
+                <div key={k} className="item memberActionRow">
                   <Person u={k} />
-                  <ChevronRight size={14} />
-                </button>
+                  <button type="button" aria-label={"Edit " + name(k)} onClick={() => go("Admin", "Users", k)}><Pencil size={14} /></button>
+                </div>
               ))}
             </section>
           )}
@@ -760,28 +756,24 @@ function Departments({ org }) {
             {org.teams
               .filter((t) => t.type === type)
               .map((t) => (
-                <button
-                  className="item"
-                  key={t.id}
-                  onClick={() => go("Admin", "Departments", t.id)}
-                >
+                <div key={t.id} className="item memberActionRow">
                   {type === "Group" ? (
                     <Users size={18} />
                   ) : (
                     <Building2 size={18} />
                   )}
                   <span>
-                    <strong>{t.name}</strong>
+                    <button className="recordLink" onClick={() => go("Admin", "Departments", t.id)}><strong>{t.name}</strong></button>
                     <small>
                       {t.leads.length
-                        ? "Led by " + t.leads.map(name).join(", ")
+                        ? <>Led by <MemberNames ids={t.leads} /></>
                         : "No designated lead"}
                     </small>
                   </span>
                   <small>{plural(t.members.length, "member")}</small>
-                  <Faces ids={teamUsers(org, t)} />
+                  <Faces links ids={teamUsers(org, t)} />
                   <ChevronRight size={15} />
-                </button>
+                </div>
               ))}
             {!org.teams.some((t) => t.type === type) && (
               <Empty>No {type.toLowerCase()}s yet.</Empty>
@@ -1009,13 +1001,10 @@ function RoleEdit({ uid, org }) {
           <section className="panel box">
             <h3>Assigned users · {assigned.length}</h3>
             {assigned.map((k) => (
-              <button
-                key={k}
-                className="item"
-                onClick={() => go("Admin", "Users", k)}
-              >
+              <div key={k} className="item memberActionRow">
                 <Person u={k} />
-              </button>
+                <button type="button" aria-label={"Edit " + name(k)} onClick={() => go("Admin", "Users", k)}><Pencil size={14} /></button>
+              </div>
             ))}
             {!assigned.length && (
               <p>Assign this role from a user’s profile in Admin.</p>
@@ -1090,14 +1079,11 @@ function Reporting({ org }) {
     const children = reportsOf(org, k);
     return (
       <li key={k}>
-        <button className="item" onClick={() => go("Admin", "Users", k)}>
-          <Person
-            u={k}
-            small={department(org, k) + " · " + roleOf(org, k).name}
-          />
+        <div className="item memberActionRow">
+          <Person u={k} small={department(org, k) + " · " + roleOf(org, k).name} />
           {!!children.length && <em>{children.length}</em>}
-          <Pencil size={14} />
-        </button>
+          <button aria-label={"Edit " + name(k)} onClick={() => go("Admin", "Users", k)}><Pencil size={14} /></button>
+        </div>
         {children.length > 0 && <ul>{children.map(branch)}</ul>}
       </li>
     );
@@ -1341,13 +1327,13 @@ function RuleEditor({ org, kind, target }) {
                     team ? (
                       <Users size={17} />
                     ) : (
-                      <Avatar u={who.slice(5)} s={23} />
+                      <Avatar link u={who.slice(5)} s={23} />
                     )
                   ) : (
                     <Folder size={16} />
                   )}
                   <span>
-                    <strong>{label}</strong>
+                    <strong>{projectMode && !team ? <MemberLink u={who.slice(5)} /> : label}</strong>
                     {src && <small>{src}</small>}
                   </span>
                 </div>
@@ -1437,11 +1423,11 @@ function Activity({ org }) {
         {rows.map((x) => (
           <details key={x.version}>
             <summary>
-              <Avatar u={x.by} s={24} />
+              <Avatar link u={x.by} s={24} />
               <span>
                 <strong>{x.title}</strong>
                 <small>
-                  {name(x.by)} · {dates(x.at)} · {time(x.at)}
+                  <MemberLink u={x.by} /> · {dates(x.at)} · {time(x.at)}
                 </small>
               </span>
               <ChevronRight size={16} />

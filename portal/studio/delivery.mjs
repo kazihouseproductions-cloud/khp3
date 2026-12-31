@@ -1,6 +1,5 @@
 // @ts-check
-// Only the stable key is carried across retries. A reply is always sent
-// to its linked task or to its intended recipient, never to a default room.
+// Pin the first audience on retry so a direct reply can never fan out.
 export async function deliveryId(...parts) {
   const bytes = new TextEncoder().encode(JSON.stringify(parts));
   const sum = await crypto.subtle.digest("SHA-256", bytes);
@@ -15,14 +14,28 @@ export async function deliveryId(...parts) {
 export function replyDestination(item, task, actor, lead, people) {
   if (task?.id)
     return { task: task.id, channel: task.team || item.department || "Studio" };
-  if (
-    !lead ||
-    !item.owner ||
-    item.owner === actor ||
-    !people.includes(item.owner)
-  )
-    return null;
-  return { direct: [actor, item.owner] };
+  if (lead && item.owner && item.owner !== actor) {
+    // A removed or ambiguous recipient cannot be silently replaced by a room.
+    if (people.filter((name) => name === item.owner).length !== 1) return null;
+    return { direct: [actor, item.owner] };
+  }
+  return { channel: item.department || "Studio" };
+}
+
+// Legacy documents only have timestamps. Preserve the first delivery ID and
+// distinguish simultaneous replies in their original order.
+function keyedReplies(item) {
+  const counts = new Map();
+  return (item.replies || []).map((reply) => {
+    if (reply.id) return [reply.id, reply];
+    const key = JSON.stringify([
+      reply.authorId || reply.author,
+      reply.createdAt,
+    ]);
+    const index = counts.get(key) || 0;
+    counts.set(key, index + 1);
+    return [index ? [reply.createdAt, index] : reply.createdAt, reply];
+  });
 }
 
 export async function feedbackReplies(
@@ -36,30 +49,31 @@ export async function feedbackReplies(
   const sent = new Map(
     (prior || []).map((i) => [
       i.id,
-      new Set((i.replies || []).map((r) => r.id || r.createdAt)),
+      new Set(
+        keyedReplies(i)
+          .filter(([, r]) => (r.authorId || r.author) === actor)
+          .map(([key]) => JSON.stringify(key)),
+      ),
     ]),
   );
   const result = [];
   for (const i of items) {
-    if (i.status === "draft") continue;
-    for (const r of i.replies || []) {
+    if (!i.id || i.status === "draft" || i.unavailable) continue;
+    if (!sent.has(i.id)) sent.set(i.id, new Set());
+    for (const [key, r] of keyedReplies(i)) {
       if (
         !actor ||
         r.status === "draft" ||
         r.draft ||
         (r.authorId || r.author) !== actor ||
-        !(r.createdAt >= opened) ||
-        sent.get(i.id)?.has(r.id || r.createdAt)
+        !Number.isFinite(r.createdAt) ||
+        r.createdAt < opened ||
+        !r.text?.trim() ||
+        sent.get(i.id)?.has(JSON.stringify(key))
       )
         continue;
-      const id = await deliveryId(
-        "reply",
-        scope,
-        board,
-        i.id,
-        actor,
-        r.id || r.createdAt,
-      );
+      sent.get(i.id).add(JSON.stringify(key));
+      const id = await deliveryId("reply", scope, board, i.id, actor, key);
       result.push({ i, r, id });
     }
   }

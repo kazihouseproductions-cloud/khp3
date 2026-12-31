@@ -9,7 +9,7 @@ function taskIdsFor(m){
 }
 function chatLine(m,context,allowReply=true){
  const time=new Date(m.time).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}),thread=m.reply||m.id,answers=db.messages.filter(x=>x.reply===thread).length;
- const badges=(context?taskIdsFor(m):(m.linked||[]).filter(id=>id!==current)).filter(id=>!m.mentions?.some(r=>r.kind==='Task'&&r.id===id)).map(id=>{let item=tget(id);return item&&recallable(item)?btn(E(item.title),'showTask:'+id,'taskRef','tasks'):''}).join('');
+ const badges=(context?taskIdsFor(m):(m.linked||[]).filter(id=>id!==current)).filter(id=>!m.mentions?.some(r=>r.kind==='Task'&&r.id===id)).map(id=>{let item=tget(id);return item&&recallable(item)?btn(E(item.title),'showTask:'+id,'taskRef','tasks'):''}).join('')+(typeof portalWorkLinks==='function'?portalWorkLinks(m):'');
  return '<article tabindex="0" data-message="'+E(m.id)+'" class="chatLine '+(humanMessage(m)?'':'autoNotice ')+(m.by===actor?'mine':'')+'"><span class="chatAvatar" style="--shade:'+colors[Math.max(0,db.people.indexOf(m.by))%4]+'">'+portrait(m.by)+'</span><div><div class="chatBy"><b>'+E(m.by)+'</b><time>'+E(time)+'</time>'+(!humanMessage(m)?'<small class="autoUpdate">'+I('clock')+' Update</small>':m.kind==='Feedback'?'<small>Feedback</small>':'')+'</div>'+stageLine(m)+'<p>'+markedText(deskText(m))+'</p>'+messageMedia(m)+badges+'<div class="msgTools">'+(allowReply&&answers?replySummary(thread):btn('Reply',allowReply?'reply:'+thread:'focusReply','quietReply','chat'))+reactControl(m)+'<button type="button" class="messageMore" aria-label="Message options">⋯</button>'+(m.pinned?'<small class="pinnedLabel">Pinned</small>':'')+'</div></div></article>';
 }
 function chatHistory(messages,context=true,allowReply=true,updates=false){
@@ -48,16 +48,18 @@ function composer(id,label,attachments=false,tasks){
  return '<form id="'+id+'" class="composer singleComposer"><div class="photoPreview" hidden><img alt="Selected photo"><span class="filePreview"></span><button aria-label="Remove photo" type="button">×</button></div><div class="pickedTask" hidden></div><div class="inputBar"><div class="composeTools">'+tools+link+'</div><textarea rows="1" id="'+textId+'" name="body" enterkeyhint="send" aria-label="'+E(label)+'" placeholder="'+E(label)+'…"></textarea><button type="submit" class="sendBtn" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 4 18 8-18 8 3-7 9-1-9-1z" fill="currentColor"/></svg></button></div>'+(attachments?'<small id="mediaStatus"></small>':'')+'</form>';
 }
 async function deliver(message){
- if(!qParams.has('localModule'))message=prepareMessage(message,db.messages)
+ if(!qParams.has('localModule'))message=prepareMessage(message,db.messages.concat(portalTeamRows()),db.tasks)
  message.mentions=deskTags(message.text);routeMessage(message);
  if(!message.reference||message.reference.kind==='writer')message.reference=await qResolve(message.text)||message.reference
  if(message.reference)message.reference=portalMessageReference(message.reference)
+ message=await sendPortalTeams(message)
+ if(!message)return
  let response;
  for(let attempt=0;attempt<2;attempt++){
  try{response=await portalRequest('/api/message',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(message)});if(response.ok)break;if(response.status<500)break}catch(e){if(attempt===1)throw Error('Couldn’t send. Your draft is ready to retry.')}
  }
- if(!response?.ok)throw Error('Couldn’t send. Your draft is ready to retry.');
- const result=await response.json();const prior=structuredClone(result.data);prior.messages=prior.messages.filter(m=>m.id!==message.id);rememberChange({data:prior,before:JSON.stringify(prior)===JSON.stringify(db)?rev:null,revision:result.revision});db=result.data;rev=result.revision;refreshLive();
+ if(!response?.ok)throw Error((await response?.json().catch(()=>null))?.error||'Couldn’t send. Your draft is ready to retry.');
+ const result=await response.json();const prior=structuredClone(result.data);prior.messages=prior.messages.filter(m=>m.id!==message.id);rememberChange({data:prior,before:JSON.stringify(prior)===JSON.stringify(db)?rev:null,revision:result.revision});db=result.data;rev=result.revision;syncPortalThreads();refreshLive();
 }
 function bindComposer(form,context,attachments=false,onChange=()=>{}){
  const text=form.elements.body,send=form.querySelector('[type="submit"]'),photo=form.elements.photo;

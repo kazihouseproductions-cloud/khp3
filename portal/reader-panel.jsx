@@ -12,6 +12,7 @@ import {
   name,
   matches,
   id,
+  MemberLink,
 } from "./shared";
 import { day } from "./seed.mjs";
 import { locations, staleAfter } from "./attendance.mjs";
@@ -256,11 +257,11 @@ export function SyncPanel() {
                   {tab === "History" ? (
                     <>
                       <small>
-                        {x.action} · {when(x.at)} · {name(x.by)}
+                        {x.action} · {when(x.at)} · <MemberLink u={x.by} />
                       </small>
                       {x.after && (
                         <small>
-                          {x.after.hold ? "On hold" : name(x.after.user)} ·{" "}
+                          {x.after.hold ? "On hold" : <MemberLink u={x.after.user} />} ·{" "}
                           {x.after.start} – {x.after.end || "open"}
                         </small>
                       )}
@@ -271,13 +272,13 @@ export function SyncPanel() {
                     </>
                   ) : tab === "PIN assignments" ? (
                     <small>
-                      {x.hold ? "On hold" : name(x.user)} · {x.start} –{" "}
+                      {x.hold ? "On hold" : <MemberLink u={x.user} />} · {x.start} –{" "}
                       {x.end || "open"}
                     </small>
                   ) : (
                     <>
                       <small>
-                        {x.user ? name(x.user) + " · " : ""}
+                        {x.user && <><MemberLink u={x.user} /> · </>}
                         {when(x.at)} · Code {x.code}
                       </small>
                       <small>
@@ -372,7 +373,7 @@ export function SyncPanel() {
           .map((ev) => (
             <div className="spLine" key={ev.id}>
               <span className="spFill">
-                {name(ev.user)} · {locations[ev.reader] || ev.source} · {ev.dir}
+                <MemberLink u={ev.user} /> · {locations[ev.reader] || ev.source} · {ev.dir}
                 <small>
                   {when(ev.at)} {ev.issue}
                 </small>
@@ -451,7 +452,7 @@ export function ReaderForm() {
               {when(row.at)} · Code {row.code}
             </small>
             <small>
-              {row.user ? name(row.user) : "No employee assigned"} ·{" "}
+              {row.user ? <MemberLink u={row.user} /> : "No employee assigned"} ·{" "}
               {row.issue || row.override}
             </small>
           </div>

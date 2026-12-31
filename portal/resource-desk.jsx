@@ -45,12 +45,12 @@ export function Resources() {
   const pages = [
     "All resources",
     "Library",
-    "Modules",
+    "Creative files",
     "Personal boards",
     "Compare",
   ];
   const view = pages.includes(pid) ? pid : pages[0];
-  const shortLabels = { "All resources": "All", "Personal boards": "Boards" };
+  const shortLabels = { "All resources": "All", "Personal boards": "Boards", "Creative files": "Creative" };
   const [project, set] = useViewSetting("resourcesProject", ""),
     [query, find] = useViewSetting("resourcesQuery", ""),
     [type, filter] = useViewSetting("resourcesType", "");
@@ -95,9 +95,9 @@ export function Resources() {
                 Add resource
               </Btn>
             </>
-          ) : view === "Modules" && target ? (
+          ) : view === "Creative files" && target ? (
             <Btn icon={Plus} className="primary" onClick={() => add("Module")}>
-              New module
+              New creative file
             </Btn>
           ) : null
         }
@@ -140,8 +140,8 @@ export function Resources() {
           <div className="deskBar">
             <Find
               label={
-                view === "Modules"
-                  ? "Find a module"
+                view === "Creative files"
+                  ? "Find a creative file"
                   : "Find files, links or library assets"
               }
               value={query}
@@ -157,9 +157,9 @@ export function Resources() {
             <Select
               label="Resource type"
               value={type}
-              first={view === "Modules" ? "All tools" : "All types"}
+              first={view === "Creative files" ? "All tools" : "All types"}
               options={
-                view === "Modules"
+                view === "Creative files"
                   ? Object.keys(shortcuts).map(k => [k, moduleLabel(k)])
                   : [
                       "File",
@@ -180,7 +180,7 @@ export function Resources() {
               Reset
             </Btn>
           </div>
-          {view === "Modules" ? (
+          {view === "Creative files" ? (
             <>
               {modules.map((b) => (
                 <div className="deskLine" key={b.id}>
@@ -192,7 +192,7 @@ export function Resources() {
                       {b.name}
                     </button>
                     <small>
-                      <ProjectLocation project={b.project} /> · {moduleLabel(savedTool(d,b))}
+                      <ProjectLocation project={b.project} /> · {b.canvas?"Canvas":moduleLabel(savedTool(d,b))}
                     </small>
                   </span>
                   <select
@@ -217,7 +217,7 @@ export function Resources() {
                   </select>
                 </div>
               ))}
-              {!modules.length && <Empty>No matching modules</Empty>}
+              {!modules.length && <Empty>No matching creative files</Empty>}
             </>
           ) : (
             <>

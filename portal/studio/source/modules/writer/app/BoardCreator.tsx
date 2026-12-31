@@ -1,7 +1,7 @@
 'use client'
 import {useRef,useState} from 'react'
 import type * as Y from 'yjs'
-import {Workflow,Check,FolderPlus,Frame,GalleryThumbnails,ImagePlus,List,PackageSearch,StickyNote,X} from 'lucide-react'
+import {Image as GenerateIcon,Workflow,Check,FolderPlus,Frame,GalleryThumbnails,ImagePlus,List,PackageSearch,StickyNote,X} from 'lucide-react'
 import {StageFilter} from './ProductionItemTracking'
 import {ArrangementFields,BoardPopulationControls} from './BoardPopulationControls'
 import {activeDepartments,departmentName} from './departments'
@@ -21,6 +21,9 @@ export function readCreatorDrag(data:DataTransfer,doc:Y.Doc){
   return dragging?.doc===doc&&data.getData(boardCreatorType)===dragging.token?dragging.payload:null
 }
 type ButtonProps={doc:Y.Doc;kind:CreatorKind;active:boolean;settings:CreatorSettings;configure:()=>void;create:()=>void}
+export function GenerateButton({create}:{create:()=>void}){
+ return <button type="button" className="pm-creator-button" aria-label="Generate image" title="Generate image" onClick={create}><GenerateIcon size={16}/><span style={{fontSize:9}}>AI</span></button>
+}
 export function BoardCreatorButton({doc,kind,active,settings,configure,create}:ButtonProps){
   const {label,Icon}=tools[kind],touch=useRef<{id:number;x:number;y:number;moved:boolean}|null>(null),suppress=useRef(false)
   return <button type="button" className="pm-creator-button" aria-label={label} aria-expanded={active} title={label+' · click for settings, double-click to create or drag onto board'} draggable

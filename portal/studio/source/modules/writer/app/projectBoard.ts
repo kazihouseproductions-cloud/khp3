@@ -21,7 +21,7 @@ import type {BoardLink} from './projectBoardDrag'
 import {clipsOf,documentBoardKey} from './documentReferenceClips'
 
 export type Point={x:number;y:number}
-export type BoardPlacement=Point&{id:string;kind:'note'|'asset'|'reference'|'folder'|'list'|'slot'|'frame'|'shortcut'|'snapshot';shortcutOf?:string;frame?:string;presentation?:'sticker';listContents?:'both'|'images';listSource?:'production';listStageFilter?:string;entryDepartment?:string;key:string;imageId:string;width:number;height?:number;text:string;folder:string;sourceScene:string;scopeScene?:string;department:string;fallback:string;seed:string}
+export type BoardPlacement=Point&{id:string;kind:'generator'|'note'|'asset'|'reference'|'folder'|'list'|'slot'|'frame'|'shortcut'|'snapshot';shortcutOf?:string;frame?:string;presentation?:'sticker';listContents?:'both'|'images';listSource?:'production';listStageFilter?:string;entryDepartment?:string;key:string;imageId:string;width:number;height?:number;text:string;folder:string;sourceScene:string;scopeScene?:string;department:string;fallback:string;seed:string}
 export const isOverviewRoot=(id:string)=>id.startsWith('board-overview:')
 export const boardImageOwner=assetKey('Scene','@project-mood-board')
 export const projectPlacements=(doc:Y.Doc)=>doc.getMap<Y.Map<unknown>>('projectMoodPlacements')
@@ -89,6 +89,9 @@ function insert(doc:Y.Doc,id:string,point:Point,kind:BoardPlacement['kind'],fold
   for(const [key,value] of Object.entries(extras))if(value)row.set(key,value)
   projectPlacements(doc).set(id,row)
   return id
+}
+export function placeGenerator(doc:Y.Doc,point:Point,folder:string){
+  return insert(doc,crypto.randomUUID(),point,'generator',folder,'',360)
 }
 export function placeCard(doc:Y.Doc,point:Point,link?:BoardLink,text='',width=212,folder=''){
   const id=crypto.randomUUID()
@@ -219,7 +222,7 @@ export function duplicatePlacements(doc:Y.Doc,cards:BoardPlacement[],next?:Point
   function copy(c:BoardPlacement,dest:string,point:Point){
     const id=crypto.randomUUID()
     insert(doc,id,point,c.kind,dest,c.kind==='folder'?folderTitle(c,titles,doc):c.text,c.width,{key:c.key,imageId:c.imageId,fallback:c.fallback,scopeScene:c.kind==='folder'?'':c.scopeScene||'',department:c.kind==='list'?c.department:'',presentation:c.presentation||'',listContents:c.listContents||'',listSource:c.listSource||'',listStageFilter:c.listStageFilter||'',entryDepartment:c.entryDepartment||'',shortcutOf:c.shortcutOf||''})
-    for(const field of [...projectPlacements(doc).get(c.id)!.keys()].filter(k=>k==='frozen'||k.startsWith('snapshot')||k==='description'||k==='slotLabelled'||k==='color'||k==='symbol'||k==='listRepeat'||k==='listArrangement'||k==='listOutput'||k.startsWith('listOmit:'))){
+    for(const field of [...projectPlacements(doc).get(c.id)!.keys()].filter(k=>k==='mergedComments'||k==='frozen'||k.startsWith('snapshot')||k==='description'||k==='slotLabelled'||k==='color'||k==='symbol'||k==='listRepeat'||k==='listArrangement'||k==='listOutput'||k.startsWith('listOmit:'))){
       const value=projectPlacements(doc).get(c.id)?.get(field);if(value)projectPlacements(doc).get(id)!.set(field,value)
     }
     copies.set(c.id,id)

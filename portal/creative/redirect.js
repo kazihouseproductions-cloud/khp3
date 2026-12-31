@@ -22,11 +22,16 @@ async function openModule() {
   url.hash = "/" + parts.map(encodeURIComponent).join("/");
   location.replace(url.href);
 }
-openModule().catch(() => {
-  const root = document.getElementById("editor");
-  const back = document.createElement("a");
-  back.href = "/#/Modules";
-  back.textContent = "Open Modules";
-  root.setAttribute("role", "alert");
-  root.append("Unable to open this file. ", back);
-});
+if (new URLSearchParams(location.search).get("canvasEditor") !== "1")
+  openModule().catch(() => {
+    const root = document.getElementById("editor");
+    const back = document.createElement("a");
+    const projects = new URL("/", location.origin);
+    const viewer = new URLSearchParams(location.search).get("as");
+    if (viewer) projects.searchParams.set("as", viewer);
+    projects.hash = "/Projects";
+    back.href = projects.href;
+    back.textContent = "Open projects";
+    root.setAttribute("role", "alert");
+    root.append("Unable to open this file. ", back);
+  });

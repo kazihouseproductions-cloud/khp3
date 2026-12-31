@@ -1,5 +1,6 @@
 // esbuild injects this binding only in the static demo. It never patches window.fetch.
 import { createDemo, demoRequest } from "./browser-demo.mjs";
+import { demoAI } from "./ai-demo.mjs";
 import { openWorkspace } from "./qboard-store.mjs";
 
 const db = openWorkspace("khp/browser-demo/v1", () => {}).catch(() => null);
@@ -15,6 +16,7 @@ export async function fetch(path, options = {}) {
   if (
     url.origin !== location.origin ||
     (!url.pathname.startsWith("/studio-api/") &&
+      !url.pathname.startsWith("/ai/") &&
       !["/api", "/account", "/canvas", "/reader-review"].includes(url.pathname))
   )
     return globalThis.fetch(path, options);
@@ -23,14 +25,19 @@ export async function fetch(path, options = {}) {
   let response;
   const run = (current) => {
     const write = options.method && options.method !== "GET";
+    const previousRevision = current.rev;
     const state = current.browserDemo
       ? write
         ? structuredClone(current)
         : current
       : createDemo();
-    response = demoRequest(state, url, options, files);
+    response = url.pathname.startsWith("/ai/")
+      ? demoAI(state, url, options)
+      : demoRequest(state, url, options, files);
     if (!response.ok) return current;
-    return state;
+    // A queued release on a read changes the revision. The store needs a new
+    // object to commit that change, even though the caller used GET.
+    return state===current && state.rev!==previousRevision ? {...state} : state;
   };
   if (store && !temporary) {
     try {

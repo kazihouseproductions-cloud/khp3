@@ -211,10 +211,10 @@
     max-width: calc(100% - 12px);
   }
 }
-.dirrow .projectPages button[data-page="Creative"] span {
+.dirrow .projectPages button:is([data-page="Cutroom"],[data-page="SceneFlow"],[data-page="Canvas"]) span {
   display: none;
 }
-.dirrow .projectPages button[data-page="Creative"] svg {
+.dirrow .projectPages button:is([data-page="Cutroom"],[data-page="SceneFlow"],[data-page="Canvas"]) svg {
   display: block;
 }
 .dirrow .projectPages {

@@ -18,7 +18,7 @@ export function visibleJobs(d, today) {
         job: task.studioId || task.id,
         title: task.title,
         project: project.path || project.name,
-        mine: task.owner === d.user,
+        mine: task.owner === d.user || !!task.studioAssignees?.includes(d.user),
         owner: d.people[task.owner]?.name || "",
         team: departments[0] || "",
         departments,
@@ -52,15 +52,19 @@ export function teamInbox(d) {
 export function projectPosts(d, project) {
   return d.posts
     .filter((p) => p.project === project && !p.restricted)
-    .map(({ id, at, author, text, parent, links }) => ({
-      id,
-      project,
-      at,
-      by: d.people[author]?.name || "Former member",
-      text,
-      parent,
-      links,
-    }));
+    .map(
+      ({ id, at, author, text, parent, links, studioCard, studioSource }) => ({
+        id,
+        project,
+        at,
+        by: d.people[author]?.name || "Former member",
+        text,
+        parent,
+        links,
+        ...(studioCard ? { studioCard } : {}),
+        ...(studioSource ? { studioSource } : {}),
+      }),
+    );
 }
 
 export function threadTopics(message) {
@@ -89,11 +93,14 @@ export function connectThreads(data, posts) {
   const byPost = new Map();
   if (!project) return byPost;
   const channel = "Project · " + project.title;
-  const publicRows = data.messages.filter((m) => !m.direct);
+  const publicRows = data.messages.filter((m) => !m.direct && m.channel !== "Item only");
   // One view may already contain a newly posted reply. The existing thread
   // is still known when the shorter view is an exact prefix of the other.
   const shared = Math.min(publicRows.length, posts.length);
   const byId = new Map(data.messages.map((m) => [m.id, m]));
+  const byPortalId = new Map(
+    publicRows.filter((m) => m.portalPostId).map((m) => [m.portalPostId, m]),
+  );
   const signature = (by, at, text) => JSON.stringify([by, at, text]);
   const unique = new Map();
   const counts = new Map();
@@ -121,23 +128,53 @@ export function connectThreads(data, posts) {
     const key = signature(p.by, p.at, p.text);
     const candidate = counts.get(key) === 1 && unique.get(key);
     const m =
+      byPortalId.get(p.id) ||
       byId.get(p.id) ||
       (aligned
         ? publicRows[i]
         : candidate && !ids.has(candidate.id) && candidate);
-    if (!m || m.direct) return;
+    if (!m || m.direct || (m.portalPostId && m.portalPostId !== p.id)) return;
     byPost.set(p.id, m);
     const card = cardSource(p);
     if (card) {
       m.portalCard = card;
       if (card.discussion) m.sourceDiscussion = card.discussion;
-      m.itemKey = JSON.stringify(["p/" + project.id, "boardCard/" + card.card]);
+      const id = "boardCard/" + card.card;
+      m.itemKey = JSON.stringify(["p/" + project.id, "writer", card.board, id]);
       m.reference = {
         kind: "writer",
         scope: "p/" + project.id,
         portalBoard: card.board,
+        id,
         card: card.card,
+        imageId: card.imageId,
+        board: card.tab,
+        folder: card.folder,
+        boardMode: card.boardMode,
       };
+    } else if (!p.parent && p.studioSource?.route?.[0] === "Moodboard") {
+      // Sharing a tab or folder deliberately has no placement or discussion.
+      const [, projectId, board, target] = p.studioSource.route;
+      if (
+        projectId === project.id &&
+        board === p.studioSource.board &&
+        p.links?.some((l) => l.kind === "Moodboard" && l.id === board)
+      ) {
+        const [placement, query] = String(target || "").split("?");
+        const params = new URLSearchParams(query);
+        m.reference = {
+          kind: "writer",
+          scope: "p/" + project.id,
+          portalBoard: board,
+          shared36: true,
+          moodboard: true,
+          name: p.studioSource.title || "Moodboard",
+          card: placement,
+          board: params.get("board"),
+          folder: params.get("folder"),
+          boardMode: params.get("boardMode"),
+        };
+      }
     }
     const link = p.links?.find((l) =>
       ["Cutroom", "SceneFlow"].includes(l.kind),
@@ -157,9 +194,14 @@ export function connectThreads(data, posts) {
     }
     if (m.reference && link && !m.reference.portalBoard)
       m.reference.portalBoard = link.id;
-    const root = byPost.get(p.parent);
-    if (root && root !== m) m.reply = root.id;
   });
+  // A reply can arrive before its root when the editor and Portal refresh
+  // independently. Correlate IDs only after both projections have been read.
+  for (const p of posts) {
+    const m = byPost.get(p.id);
+    const root = byPost.get(p.parent);
+    if (m && root && root !== m) m.reply = root.id;
+  }
   for (const m of data.messages) {
     const root = byId.get(m.reply || m.parent || m.replyTo);
     if (
@@ -173,8 +215,24 @@ export function connectThreads(data, posts) {
       m.channel = root.channel;
       m.postChannels = root.postChannels;
     }
-    if (!m.direct && (!m.channel || m.channel === project.title))
-      m.channel = channel;
+    if (!m.direct) {
+      // The immutable project is already selected by the scoped projection.
+      // A rename should only change the label, even with duplicate titles.
+      if (
+        !m.channel ||
+        m.channel === project.title ||
+        m.channel.startsWith("Project · ")
+      )
+        m.channel = channel;
+      if (m.postChannels)
+        m.postChannels = [
+          ...new Set(
+            m.postChannels.map((n) =>
+              n.startsWith("Project · ") ? channel : n,
+            ),
+          ),
+        ];
+    }
   }
   return byPost;
 }
@@ -199,17 +257,48 @@ export function feedbackDue(item, actor, mode, now = Date.now()) {
   );
 }
 
-export function prepareMessage(message, messages) {
+export function prepareMessage(message, messages, tasks) {
   const m = { ...message };
-  if (m.reply) {
-    const root = messages.find((x) => x.id === m.reply);
-    if (!root) throw Error("This thread is unavailable. Reopen Messages.");
+  const parent = m.reply || m.parent || m.replyTo;
+  if (m.task && tasks && !tasks.some((t) => t.id === m.task))
+    throw Error("This task is unavailable. Reopen Messages.");
+  if (parent) {
+    const lookup = (id) =>
+      messages.find((x) => x.id === id || x.portalPostId === id);
+    const target = lookup(parent);
+    const root =
+      target &&
+      (target.reply || target.parent || target.replyTo
+        ? lookup(target.reply || target.parent || target.replyTo)
+        : target);
+    if (
+      !root ||
+      root.reply ||
+      root.parent ||
+      root.replyTo ||
+      [m.parent, m.reply, m.replyTo].some(
+        (id) => id && lookup(id) !== target && lookup(id) !== root,
+      ) ||
+      (m.task && root.task && m.task !== root.task) ||
+      (m.direct &&
+        (!root.direct ||
+          m.direct.length !== root.direct.length ||
+          !m.direct.every((n) => root.direct.includes(n)))) ||
+      (root.task && tasks && !tasks.some((t) => t.id === root.task))
+    )
+      throw Error("This thread is unavailable. Reopen Messages.");
+    if (m.replyTo) m.replyTo = root.id;
+    m.reply = root.id;
     m.parent = root.id;
     m.task = root.task;
     m.channel = root.channel;
     m.postChannels = root.postChannels;
     m.direct = root.direct;
   }
+  if (m.channel === "Item only" && !m.direct && m.itemKey && m.sourceDiscussion &&
+      m.reference?.kind === "writer" && m.reference.assetKey &&
+      Array.isArray(m.postChannels) && !m.postChannels.length && !m.sharedChannels?.length)
+    return m;
   if (
     !m.direct &&
     (m.channel === "Item only" ||
@@ -221,9 +310,39 @@ export function prepareMessage(message, messages) {
   return m;
 }
 
-// The existing post action retains board links but drops card IDs. Keep a
-// readable relative permalink with the root so it works across preview profiles.
-export function cardPost(board, card, body, parent, discussion) {
+// Keep a readable permalink for older clients that retain only board links.
+// A gallery image can have several placements, each with its own card ID.
+export function cardSelection(card) {
+  const params = new URLSearchParams();
+  if (card.tab) params.set("board", card.tab);
+  for (const name of ["folder", "boardMode"])
+    if (card[name]) params.set(name, card[name]);
+  return card.card + (params.size ? "?" + params : "");
+}
+// Hash segments are joined by the Portal and read with decodeURI. Encode
+// the parameter values only, so the selection remains distinct from the ID.
+export function cardMessageRoute(project, card) {
+  const selection = cardSelection(card);
+  const separator = selection.includes("?") ? "&" : "?";
+  return [
+    "Moodboard",
+    project,
+    card.board,
+    selection +
+      separator +
+      "discussion=" +
+      encodeURIComponent(card.discussion || "open"),
+  ];
+}
+
+export function cardPost(
+  board,
+  card,
+  body,
+  parent,
+  discussion,
+  selection = {},
+) {
   if (
     ![board.id, board.project, card].every(
       (id) => typeof id === "string" && /^[\w-]+$/.test(id),
@@ -231,10 +350,17 @@ export function cardPost(board, card, body, parent, discussion) {
   )
     throw Error("This comment is unavailable.");
   if (!body.trim()) throw Error("Write a comment first.");
+  const studioCard = { project: board.project, board: board.id, card };
+  if (/^[\w:-]+$/.test(discussion || "")) studioCard.discussion = discussion;
+  if (selection.board) studioCard.tab = selection.board;
+  for (const key of ["folder", "boardMode", "imageId"])
+    if (typeof selection[key] === "string" && selection[key])
+      studioCard[key] = selection[key];
   return {
     op: "post",
     project: board.project,
     parent,
+    ...(!parent ? { studioCard } : {}),
     text: parent
       ? body.trim()
       : body.trim() +
@@ -244,30 +370,53 @@ export function cardPost(board, card, body, parent, discussion) {
         board.id +
         "/" +
         card +
-        (/^[\w:-]+$/.test(discussion || "") ? "?discussion=" + discussion : ""),
+        (studioCard.discussion ? "?discussion=" + studioCard.discussion : ""),
     links: parent ? [] : [{ kind: "Moodboard", id: board.id }],
   };
 }
 
 export function cardSource(post) {
   if (!post || post.parent || post.restricted) return null;
+  const project = post.project?.startsWith("team:")
+    ? post.folder
+    : post.project;
   const match =
     /\n\n#\/Moodboard\/([\w-]+)\/([\w-]+)\/([\w-]+)(?:\?discussion=([\w:-]+))?$/.exec(
       post.text,
     );
+  const source =
+    post.studioCard ??
+    (match && {
+      project: match[1],
+      board: match[2],
+      card: match[3],
+      discussion: match[4],
+    });
   if (
-    !match ||
-    match[1] !==
-      (post.project?.startsWith("team:") ? post.folder : post.project) ||
-    !post.links?.some((l) => l.kind === "Moodboard" && l.id === match[2])
+    !source ||
+    (source.project && source.project !== project) ||
+    ![project, source.board, source.card].every(
+      (id) => typeof id === "string" && /^[\w-]+$/.test(id),
+    ) ||
+    !post.links?.some((l) => l.kind === "Moodboard" && l.id === source.board)
   )
     return null;
-  return {
-    board: match[2],
-    card: match[3],
-    ...(match[4] ? { discussion: match[4] } : {}),
-    text: post.text.slice(0, match.index),
+  const same =
+    match &&
+    match[1] === project &&
+    match[2] === source.board &&
+    match[3] === source.card;
+  const result = {
+    board: source.board,
+    card: source.card,
+    text: same ? post.text.slice(0, match.index) : post.text || "",
   };
+  if (/^[\w:-]+$/.test(source.discussion || ""))
+    result.discussion = source.discussion;
+  for (const key of ["tab", "folder", "boardMode", "imageId"])
+    if (typeof source[key] === "string" && source[key])
+      result[key] = source[key];
+  return result;
 }
 
 export function cardThreads(d, board) {
@@ -277,8 +426,12 @@ export function cardThreads(d, board) {
     if (m.project !== board.project || m.restricted) continue;
     const link = cardSource(m);
     if (link?.board === board.id) roots.set(m.id, link.card);
+  }
+  for (const m of d.posts) {
+    if (m.project !== board.project || m.restricted) continue;
     const card = roots.get(m.parent || m.id);
     if (!card) continue;
+    const link = cardSource(m);
     (result[card] ??= []).push({
       id: m.id,
       author: d.people[m.author]?.name || "Former member",

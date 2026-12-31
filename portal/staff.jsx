@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, Download, Pencil, Plus } from "lucide-react";
+import { ArrowUpRight, Download, Plus } from "lucide-react";
 import {
   use,
   id,
@@ -17,7 +17,6 @@ import {
   plural,
   matches,
 } from "./shared";
-import { TaskSymbol } from "./task-symbol";
 import { day } from "./seed.mjs";
 import "./staff.css";
 
@@ -173,7 +172,7 @@ export function StaffLine({ person }) {
 }
 
 export function TeamReview() {
-  const { d, open, go } = use();
+  const { d, go } = use();
   const [query, find] = useState(""),
     [team, setTeam] = useState("");
   const leads = d.teams.filter((t) => t.leads.includes(id) || d.admin);
@@ -219,7 +218,7 @@ export function TeamReview() {
           <button
             key={k}
             className="staffReview"
-            onClick={() => open("Staff profile", { person: k })}
+            onClick={() => go("Members", k)}
           >
             <Avatar u={k} s={30} />
             <span>
@@ -241,61 +240,6 @@ export function TeamReview() {
         </div>
       )}
     </section>
-  );
-}
-
-export function StaffProfile() {
-  const {
-    d,
-    modal: { person: k },
-    go,
-    open,
-  } = use();
-  if (!d.summaries?.[k] || !people[k])
-    return <Empty>This profile is unavailable.</Empty>;
-  return (
-    <div className="stack">
-      <div className="row">
-        <Avatar u={k} s={40} />
-        <div>
-          <h2>{name(k)}</h2>
-          <small>
-            {people[k].role} · {people[k].team}
-          </small>
-        </div>
-      </div>
-      {people[k].bio && <p>{people[k].bio}</p>}
-      <StaffMetrics person={k} />
-      <div className="row wrap">
-        {d.admin && (
-          <Btn icon={Pencil} onClick={() => go("Admin", "Users", k)}>
-            Edit user & access
-          </Btn>
-        )}
-        {k !== id && d.contacts.includes(k) && (
-          <Btn onClick={() => go("Messages", "dm:" + [k, id].sort().join(":"))}>
-            Message
-          </Btn>
-        )}
-      </div>
-      <h3>Recent assignments</h3>
-      {d.tasks
-        .filter((t) => t.owner === k)
-        .slice(0, 8)
-        .map((t) => (
-          <button
-            className="item"
-            key={t.id}
-            onClick={() => open("Task details", { task: t.id })}
-          >
-            <TaskSymbol task={t} small />{t.title}
-            <small>{t.phase}</small>
-          </button>
-        ))}
-      {!d.tasks.some((t) => t.owner === k) && (
-        <small>No visible tasks yet.</small>
-      )}
-    </div>
   );
 }
 

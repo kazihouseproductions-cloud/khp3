@@ -252,6 +252,11 @@ button.inlineAction:hover,
   margin: 7px 0 1px;
   font-weight: 580;
 }
+.timeline .post[aria-current="true"] {
+  box-shadow: inset 3px 0 var(--action);
+  padding-inline-start: 10px;
+  background: var(--portal-soft);
+}
 .quoted {
   font-weight: 420;
   font-size: 11px;

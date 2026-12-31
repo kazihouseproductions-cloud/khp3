@@ -36,6 +36,7 @@ import {
   Field,
   Empty,
   Avatar,
+  MemberLink,
 } from "./shared";
 import {
   pictureFor,
@@ -975,19 +976,16 @@ export function PictureEditor({ embedded = false }) {
                       </button>
                     )}
                     {work && (
-                      <button
-                        className="picWork"
-                        onClick={() => open("Task details", { task: work.id })}
-                      >
+                      <div className="picWork memberActionRow">
                         <CheckSquare size={17} />
                         <span>
-                          <strong>{work.title}</strong>
+                          <button onClick={() => open("Task details", { task: work.id })}><strong>{work.title}</strong></button>
                           <small>
-                            {name(work.owner)} · {dates(work.due)}
+                            <MemberLink u={work.owner} /> · {dates(work.due)}
                           </small>
                         </span>
                         <ArrowUpRight size={16} />
-                      </button>
+                      </div>
                     )}
                   </div>
                 )}

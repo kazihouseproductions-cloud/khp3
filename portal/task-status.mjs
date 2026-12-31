@@ -5,6 +5,17 @@
  * @param {string|undefined} done @param {string} today */
 export function taskStatus(task, done, today) {
   if (done && task.phase === done) return "Complete";
+  if (!task.review && "studioReview" in task && task.studioReview === "Submitted")
+    return "In review";
+  // A recorded delivery takes precedence over an old planning phase.
+  if (
+    "deliveries" in task && Array.isArray(task.deliveries) &&
+    task.deliveries.length && task.review
+  ) {
+    if (task.review === "Changes requested") return "Needs revision";
+    if (task.review === "Submitted") return "In review";
+    if (task.review === "Approved") return "Approved";
+  }
   // Portal preserves existing dates and reviews across moves. Explicit planning
   // and active phases determine their own icon before schedule inference.
   const phase = (task.phase || "").trim().toLowerCase();

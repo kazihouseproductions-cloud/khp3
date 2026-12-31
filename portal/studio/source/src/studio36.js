@@ -3,7 +3,34 @@ const reelUrl36=(scope,shot='',panel='',mode='storyboard')=>qUrl(scope,'flow')+'
 async function connectStory36(q,prefetched=null){
  const canStory=!q.positionTabs||q.positionTabs.includes('flow/story'),enabled=qOn(qScope,'flow')&&canStory,editable=enabled&&qLevel(qScope,'flow')==='Edit'
  let revision,board={shots:[]},queue=Promise.resolve(),pending=0,failed=false
- const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('cut/'+qScope):null
+ // Keep edits and storyboard refreshes inside this group, including when
+ // two groups are open in different tabs of the same project.
+ const channelScope=qParams.has('moduleGroup')?qScope+'/'+portalTarget():qScope
+ const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('cut/'+channelScope):null
+ // A storyboard revision is already committed when its shooting calls are
+ // published. Retry only that projection and coalesce later saved schedules.
+ const calendarState=document.createElement('small')
+ calendarState.setAttribute('role','status')
+ calendarState.hidden=true
+ $('#qbSave')?.after(calendarState)
+ let latestCalendar=0,calendarWarning=false
+ const calendar=flowSyncQueue67(async job=>{
+  await syncCalendar42(job.snapshot,qScope)
+  if(job.number===latestCalendar){calendarState.hidden=true;q.recovery?.calendar(false)}
+ },null,()=>busy,retrying=>{
+  if(retrying){
+   calendarState.textContent='Calendar sync retrying…'
+   if(!calendarWarning)note('Storyboard saved. Retrying the calendar update.')
+  }
+  calendarWarning=retrying
+ })
+ function publishCalendar(snapshot){
+  if(!snapshot.calendar42&&!calendar.pending()&&!db.markers?.some(m=>m.shoot42===qScope))return
+  calendarState.hidden=false
+  q.recovery?.calendar(true)
+  calendarState.textContent='Calendar sync pending…'
+  calendar({snapshot,number:++latestCalendar})
+ }
  async function refresh(initial=false){
   if(!enabled||pending||failed)return
   const before=revision
@@ -13,6 +40,7 @@ async function connectStory36(q,prefetched=null){
    q.storyReadOnly=!editable
    if(!initial&&revision===r.revision)return
    revision=r.revision;board=r.data||{shots:[]}
+   if((calendar.pending()||initial&&q.recovery?.read().calendar)&&editable)publishCalendar(board)
    if(!initial)window.dispatchEvent(new Event('storychange'))
   }catch{q.storyReadOnly=true;note('Storyboard could not load. Reopen the project to retry.')}
  }
@@ -62,7 +90,10 @@ async function connectStory36(q,prefetched=null){
   loadBible:async s=>{const d=(await qApi(s,'writer',null,true)).data;return {global46:d?.global46,items:d?.items||[],rows:d?.rows||[],tags:d?.scriptTags||[],boards:d?.boardPreviews||[]}},
   script:()=>{const d=qRoute==='writer'?q.data:qPeer;return {global46:d?.global46,boards:d?.boardPreviews||[],items:[...(d?.items||[]),...(q.inherited42||[])],rows:d?.rows||[],tags:d?.scriptTags||[]}},
   openStory:(shot='',panel='',mode='storyboard')=>{if(!enabled)return note('Enable SceneFlow for this project');window.open(reelUrl36(qScope,shot,panel,mode),'_blank','noopener')},
-  awaitStory:()=>queue,share:shareProduction36,renderStory:(el,opts)=>showReel36(el,q.story(),qScope,opts),
+  awaitStory:async()=>{
+   await queue
+   try{await calendar.settle()}catch{throw Error('Storyboard saved. Calendar sync is pending. Retry before leaving.')}
+  },share:shareProduction36,renderStory:(el,opts)=>showReel36(el,q.story(),qScope,opts),
   saveStory:next=>{
    if(q.storyReadOnly||failed)return Promise.reject(Error('Storyboard is read only. Reopen to load the current revision.'))
    const snapshot=structuredClone(next);board=snapshot;pending++
@@ -70,7 +101,7 @@ async function connectStory36(q,prefetched=null){
    queue=queue.then(async()=>{
     const r=await qApi(qScope,'story',{revision,data:snapshot})
     revision=r.revision;channel?.postMessage('story')
-    await syncCalendar42(snapshot,qScope)
+    publishCalendar(snapshot)
     if(pending===1)$('#qbSave').textContent='Saved'
    }).catch(e=>{if(!failed)note(e.message);failed=true;$('#qbSave').textContent='Save failed';throw e}).finally(()=>pending--)
    queue.catch(()=>{});return queue
@@ -86,7 +117,7 @@ async function connectStory36(q,prefetched=null){
  }
  q.syncCoverage71=b=>syncCoverage71(b,qRoute==='writer'?q.data:qPeer)
  window.addEventListener('focus',()=>refresh())
- window.addEventListener('beforeunload',e=>{if(failed||pending){e.preventDefault();e.returnValue=''}})
+ window.addEventListener('beforeunload',e=>{if(failed||pending||calendar.pending()){e.preventDefault();e.returnValue=''}})
  await refresh(true)
 }
 function timing44(p){
@@ -122,13 +153,13 @@ function shareProduction36(options={}){
 
  const boardShare=portalMood&&ref.kind==='writer'
  const shareKey=crypto.randomUUID()
- const f=officeForm('Share · '+ref.name,rangeUI+'<div class="dsTools"><button type="button" class="tab" id="copy36">Copy link</button><button type="button" class="tab" id="copyComment44">Copy with comment</button></div><label>Send to<select name="dest">'+(boardShare?'<option value="#project">Project Messages</option>':'<option value="">#thread</option>'+deskChannels().filter(n=>n!=='Item only').map(n=>option('#'+n,'#'+channelLabel(n))).join(''))+'</select></label><textarea name="message" placeholder="Message · #thread"></textarea>',async x=>{
+ const f=officeForm('Share · '+ref.name,rangeUI+'<div class="dsTools"><button type="button" class="tab" id="copy36">Copy link</button><button type="button" class="tab" id="copyComment44">Copy with comment</button></div><label>Send to<select name="dest">'+(boardShare?'<option value="#project">Project Messages</option>'+deskChannels().filter(isTeamRoute).map(n=>option('#'+n,n)).join(''):'<option value="">#thread</option>'+deskChannels().filter(n=>n!=='Item only').map(n=>option('#'+n,'#'+channelLabel(n))).join(''))+'</select></label><textarea name="message" placeholder="Message · #thread"></textarea>',async x=>{
   sync();if(!x.dest)throw Error('Choose a destination')
   const n=x.dest.slice(1)
   if(boardShare){
     await window.qStudio.flush?.()
-    await shareProjectCard(ref.card,shareKey,x.message.trim()||ref.name,[])
-  } else await deliver({...msg('',x.message.trim(),'Message'),reference:ref,...(x.dest.startsWith('@')?{direct:[actor,n]}:{channel:n})})
+    await shareProjectCard(ref.card,shareKey,x.message.trim()||ref.name,[],ref,n==='project'?undefined:[n])
+  } else await deliver({...msg('',x.message.trim(),'Message'),id:shareKey,reference:ref,...(x.dest.startsWith('@')?{direct:[actor,n]}:{channel:n})})
   close();note('Link sent')
  },'Send link')
  if(ranges){
@@ -275,13 +306,14 @@ async function syncCalendar42(snapshot,scope){
   const time=n=>((Math.floor(n/60)%12)||12)+':'+String(n%60).padStart(2,'0')+(n%1440<720?'a':'p')
   return {id:'shoot/'+scope+'/'+s.id,shoot42:scope,calendarId:id,code46:s.scene+'-'+s.shotCode,image46:((s.panels?.find(p=>p.id===s.id||p.id===s.masterPanelId)||s.panels?.[0])?.image||'').replace(/^data:.*$/,''),title:time(s.shootStart)+'–'+time(s.shootStart+(s.shootMinutes||60))+' · '+project+' · '+s.scene+'-'+s.shotCode+' '+(s.camera||'')+' '+(s.description||s.action||'').slice(0,64),date:s.shootDay,end:s.shootDay,kind:'Milestone',by:actor}
  }):[]
+ const calls=[...new Map(rows.map(row=>[row.id,row])).values()]
  const same=m=>m.shoot42===scope,signature=ms=>JSON.stringify(ms.map(m=>[m.id,m.title,m.date,m.calendarId,m.image46]))
  const create=auto&&!db.calendars?.some(c=>c.id===id)
- if(!create&&signature((db.markers||[]).filter(same))===signature(rows))return
+ if(!create&&signature((db.markers||[]).filter(same))===signature(calls))return
  if(!await save(()=>{
   if(create)(db.calendars||=[]).push({id,name:(dest==='@'?project:dest.slice(2))+' · Shooting',by:actor,dept:dest==='@'?'':dest.slice(2)})
-  db.markers=[...(db.markers||[]).filter(m=>!same(m)),...rows]
- },()=>{},false,true))note('Schedule saved. Calendar sync needs a retry on the next change.')
+  db.markers=[...(db.markers||[]).filter(m=>!same(m)),...calls]
+ },()=>{},false,true,true))throw Error('Calendar sync pending.')
 }
 
 // Anchor coverage to block IDs, adjusting the two boundaries within edited blocks.

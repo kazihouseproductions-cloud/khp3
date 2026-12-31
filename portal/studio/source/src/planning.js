@@ -55,7 +55,6 @@ function capture(parent='',source){
  entries.querySelector('input').focus();if(first&&qRoute==='writer')entries.querySelector('input').select();
  f.onsubmit=async e=>{e.preventDefault();const drafts=Array.from(entries.children).flatMap(row=>{const value=row.querySelector('input').value;return (f.dataset.keyboardVoice?spokenTasks(value):[value.trim()]).filter(Boolean).map(title=>({title,depth:Number(row.dataset.depth)||0,plan:row.plan,origin:row.origin}))}),names=drafts.map(d=>d.title),grouped=f.structure.value==='group',groupTitle=f.groupTitle.value.trim();if(!names.length)return note('Enter a task name.');if(grouped&&!groupTitle)return note('Name the parent task.');
  let plan,production;try{plan=readPlan(f);production=productionValues(f,true)}catch(err){return note(err.message)}plan.supervisor=f.reviewer.value||projectTask()?.supervisor||leadFor(plan.team);
- if(origins?.length>1&&drafts.some(d=>!d.plan?.owner&&!plan.owner))return note('Assign every item before creating tasks.')
  if(f.dataset.submitting)return;f.dataset.submitting='1';try{await attachProfilePicture(f,production.values)}catch(err){delete f.dataset.submitting;return note(err.message)}
  localStorage.setItem('cue.recent.'+actor,JSON.stringify([...new Set([...people,...recentNames])].slice(0,12)));let parentId='';if(await save(()=>{rememberStage(production.custom);if(f.parentId)localStorage['project.'+actor]=f.parentId.value;const destination=projectTask()||personalList();parentId=destination.id;
  const create=(title,parent,hours,caption)=>{const t={...plan,id:uid(),title,parent,hours,caption,creator:actor,status:'In progress',priority:destination.priority||2,final:true};const focus=sessionStorage['focus/'+destination.id];if(!qRoute&&page==='Projects'&&focus?.startsWith('f:'))t.folderId=focus.slice(2);db.tasks.push(t);return t};
@@ -68,8 +67,7 @@ function capture(parent='',source){
   const originItem=d.origin||(!i&&origins?.length===1?first:null)||(f.portalOrigin?.checked?linked:null)
   if(originItem){
     const primary=group&&origins.length===1?group:t
-    if(!qFind(originItem)){primary.origin={...originItem,kind:qRoute,scope:qScope};deskEnrich(primary,originItem,destination)}
-    else {primary.relatedItems=[deskKey(qScope,originItem)];primary.portalSource={...originItem,kind:qRoute,scope:qScope}}
+    deskConnect(primary,originItem,!qFind(originItem),destination)
     if(!primary.caption)primary.caption=originItem.description||''
     if(production.values.level)primary.level=production.values.level
     if(production.values.stage)primary.stage=production.values.stage

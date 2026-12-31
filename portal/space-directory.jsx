@@ -40,6 +40,7 @@ import {
   unique,
   pathOf,
   useViewSetting,
+  MemberLink,
 } from "./shared";
 import { moduleLabel, savedTool } from "./module-model.mjs";
 import { shortcuts } from "./spaces.mjs";
@@ -47,7 +48,7 @@ import { studioRoute } from "./studio/routes.mjs";
 
 import { scopeData, SmallSearch, archived } from "./space-shared";
 export function boardRoute(b, tool, extra = {}) {
-  if (b.type === "Moodboard") return [b.type, b.project, b.id];
+  if (b.type === "Moodboard") return [b.canvas ? "Canvas" : b.type, b.project, b.id];
   const writer = b.type === "Cutroom",
     mode = shortcuts[tool]?.[1];
   return studioRoute({
@@ -195,7 +196,7 @@ export function EntryForm() {
       {row && (
         <div className="between">
           <small>
-            {moduleLabel(row.tool || row.kind)} · {name(row.by)} ·{" "}
+            {moduleLabel(row.tool || row.kind)} · <MemberLink u={row.by} /> ·{" "}
             {since(row.updated || row.at)}
           </small>
           <div className="row">
@@ -425,7 +426,7 @@ export function EntryForm() {
                   <div className="spBar">
                     {[
                       ["upload", "Upload files"],
-                      ["create", "Create modules"],
+                      ["create", "Create creative files"],
                     ].map(([k, n]) => (
                       <label key={k}>
                         <input
@@ -458,7 +459,7 @@ export function EntryForm() {
           {(row.comments || []).map((c) => (
             <div key={c.id}>
               <small>
-                {name(c.by)} · {since(c.at)}
+                <MemberLink u={c.by} /> · {since(c.at)}
               </small>
               <p>{c.text}</p>
             </div>
@@ -521,7 +522,7 @@ export function DirectoryPane({ ctx, compact = false }) {
         r.kind,
         r.name,
         [
-          moduleLabel(r.tool || r.kind),
+          r.kind==="Module" && pick(d.boards,r.ref)?.canvas ? "Canvas" : moduleLabel(r.tool || r.kind),
           r.comments?.length ? plural(r.comments.length, "comment") : "",
         ]
           .filter(Boolean)
@@ -602,7 +603,7 @@ export function DirectoryPane({ ctx, compact = false }) {
         add(
           "Module",
           b.name,
-          moduleLabel(savedTool(d,b)) + " · " + pathOf(d, b.project),
+          (b.canvas?"Canvas":moduleLabel(savedTool(d,b))) + " · " + pathOf(d, b.project),
           () => go(...boardRoute(b, savedTool(d, b))),
           {
             project: b.project,
@@ -658,7 +659,7 @@ export function DirectoryPane({ ctx, compact = false }) {
       : ["Team", "Division"].includes(r.kind)
         ? "Teams"
         : ["Module", "Bible"].includes(r.kind)
-          ? "Modules"
+          ? "Creative files"
           : "Resources";
   const rank = (x) =>
     [
@@ -792,7 +793,7 @@ export function DirectoryPane({ ctx, compact = false }) {
                   icon={Layers}
                   onClick={() => open("New module", { scope: key, parent })}
                 >
-                  Module
+                  Creative file
                 </Btn>
               )}
               {(!folder || folder.perm.edit || folder.perm.create) && (
@@ -813,7 +814,7 @@ export function DirectoryPane({ ctx, compact = false }) {
       {!compact && (
         <div className="spBar">
           <Tabs
-            values={["All", "Tasks", "Resources", "Teams", "Modules"]}
+            values={["All", "Tasks", "Resources", "Teams", "Creative files"]}
             active={filter}
             set={choose}
           />

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, GripVertical, Link2, Plus, ScanLine } from "lucide-react";
 import Image from "../../image";
+import { TaskMark } from "../../../task-mark";
 import { type CSSProperties, type PointerEvent, useLayoutEffect, useRef } from "react";
 import type { TodoEntry } from "../lib/board-model";
 import {
@@ -15,6 +16,7 @@ import { TodoCard } from "./todo-card";
 
 export function BoardCard({
   item,
+  taskStatus,
   selected,
   tool,
   onFocus,
@@ -39,6 +41,7 @@ export function BoardCard({
   connectTarget,
 }: {
   item: BoardItem;
+  taskStatus?: string;
   selected: boolean;
   tool: Tool;
   onFocus: () => void;
@@ -145,7 +148,10 @@ export function BoardCard({
       )}
       {item.kind === "link" && item.projectRef && (
         <>
-          <div className="link-heading"><Link2 size={15}/>{item.projectRef.kind==="Cutroom"?"Cutroom scene":item.projectRef.kind==="SceneFlow"?"SceneFlow shot":"Project task"}</div>
+          <div className="link-heading">
+            {taskStatus ? <><TaskMark label={taskStatus} small decorative/>Task · {taskStatus}</> :
+              <><Link2 size={15}/>{item.projectRef.kind==="Cutroom"?"Cutroom scene":item.projectRef.kind==="SceneFlow"?"SceneFlow shot":"Project task"}</>}
+          </div>
           <button type="button" className="open-project-card" onClick={onOpenProject} disabled={interactiveTool} title={item.title}>
             <span>{item.title}</span><ChevronRight size={15}/>
           </button>

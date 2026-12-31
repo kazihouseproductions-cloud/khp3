@@ -1,3 +1,5 @@
+import { AskButton } from "./assistant";
+import { assignedReviewer } from "./frontend-rules.mjs";
 import { TaskReferences, taskSources, SourceButton } from "./creative-pages";
 import { deliveryTakes } from "./production.mjs";
 import { refKey, sourceRoute } from "./creative-links.mjs";
@@ -30,6 +32,7 @@ import {
 } from "lucide-react";
 import { day } from "./seed.mjs";
 import { messageLinks } from "./model.mjs";
+import { MessageSource, MessageTools } from "./message-tools";
 import { pendingExtension, deliveries, taskRoute } from "./task-work.mjs";
 import { addDays } from "./calendar.mjs";
 import {
@@ -60,6 +63,8 @@ import {
   FileSymbol,
   users,
   useViewSetting,
+  MemberLink,
+  MemberNames,
 } from "./shared";
 import { ProjectLocation, OpenBoard } from "./project-navigation";
 import { TaskSymbol } from "./task-symbol";
@@ -234,7 +239,8 @@ function Checklist({ t, edit }) {
   );
 }
 function Comments({ t, comments, anchor }) {
-  const { d, unread, send, busy, offline } = use();
+  const { d, unread, send, busy, offline, go } = use();
+  const items=(d.itemMessages||[]).filter(m=>m.taskId===t.id);
   const [replyTo, respond] = useState(""),
     [highlight, shine] = useState(anchor);
   const reply = pick(comments, replyTo);
@@ -275,15 +281,16 @@ function Comments({ t, comments, anchor }) {
           (m.id === highlight ? " highlighted" : "")
         }
       >
-        <Avatar u={m.author} s={child ? 22 : 27} />
+        <Avatar link u={m.author} s={child ? 22 : 27} />
         <div>
           <div className="row wrap byline">
-            <strong>{name(m.author)}</strong>
+            <strong><MemberLink u={m.author} /></strong>
             <small title={stamp(m.at)}>{since(m.at)}</small>
             {!child && !m.taskId && (
               <small className="fromProject">Project thread</small>
             )}
             {pending.includes(m) && <i className="dot" title="Unread" />}
+            <MessageTools message={m} />
           </div>
           <MessageBody message={m} task={t.id} />
           <div className="replyActions">
@@ -306,6 +313,14 @@ function Comments({ t, comments, anchor }) {
   };
   return (
     <>
+      {!!items.length && <section className="panel box" aria-label="Linked asset discussions">
+        <h3>Asset discussion</h3>
+        {items.map(m=><article key={m.id}>
+          <small>{m.by} · Item only · No channel</small>
+          <p className="prose">{m.text}</p>
+          {m.studioSource?.route&&<Btn onClick={()=>go(...m.studioSource.route)}>Open asset</Btn>}
+        </article>)}
+      </section>}
       <div className="commentInfo between">
         <small>
           Visible to {users(pick(d.projects, t.project)).length} project members
@@ -350,6 +365,8 @@ function Related({ t, comments }) {
   function add(x) {
     if (x.id !== t.id && linkRecord(d, x)) links.set(refKey(x), x);
   }
+  if (d.browserDemo && t.demoSourceTask && pick(d.tasks, t.demoSourceTask)?.project === t.project)
+    add({ kind: "Task", id: t.demoSourceTask });
   for (const x of taskSources(d, t)) add(x);
   if (t.file) add({ kind: "File", id: t.file, version: t.version });
   for (const r of deliveries(t))
@@ -410,7 +427,7 @@ function Activity({ t }) {
                 </div>
                 <small>
                   {r.by
-                    ? name(r.by) + " · " + stamp(r.at)
+                    ? <><MemberLink u={r.by} /> · {stamp(r.at)}</>
                     : "Existing submission"}
                   {r.due ? " · Due " + dates(r.due) : ""}
                 </small>
@@ -418,7 +435,7 @@ function Activity({ t }) {
                 <FileButton file={pick(d.files, r.file)} v={r.version} />
                 {r.decision && (
                   <div className="decisionText">
-                    <strong>{name(r.decision.by)}</strong> ·{" "}
+                    <strong><MemberLink u={r.decision.by} /></strong> ·{" "}
                     {stamp(r.decision.at)}
                     <p className="prose">{r.decision.note}</p>
                   </div>
@@ -431,11 +448,11 @@ function Activity({ t }) {
       <h3 className="logTitle">Task history</h3>
       {t.history.map((h, i) => (
         <div className="item historyEvent" key={i}>
-          <Avatar u={h.by} s={22} />
+          <Avatar link u={h.by} s={22} />
           <span>
             {h.text}
             <small>
-              {name(h.by)} · {stamp(h.at)}
+              <MemberLink u={h.by} /> · {stamp(h.at)}
             </small>
           </span>
         </div>
@@ -463,7 +480,9 @@ function Delivery({ t, edit, activity }) {
     file = pick(d.files, t.file);
   const submitted = t.review === "Submitted",
     changes = t.review === "Changes requested",
-    approved = t.review === "Approved";
+    approved = t.review === "Approved",
+    reviewing=d.browserDemo?assignedReviewer(d,t):manager,
+    canSubmit=edit && (!d.browserDemo||t.owner===d.user);
   const launch = (mode) => open(mode, { task: t.id, round: r?.id });
   return (
     <section id="delivery" className="panel box detailSection">
@@ -472,11 +491,12 @@ function Delivery({ t, edit, activity }) {
         {t.review && <Badge value={t.review} />}
       </div>
       {!!r && (
-        <button className="roundLink" onClick={activity}>
-          Delivery {rounds.length}
-          {r.by ? " · " + name(r.by) : ""}
-          <ChevronRight size={13} />
-        </button>
+        <div className="row">
+          <button className="roundLink" onClick={activity}>
+            Delivery {rounds.length} <ChevronRight size={13} />
+          </button>
+          {r.by && <MemberLink u={r.by} />}
+        </div>
       )}
       {r?.note && t.review && <p className="prose">{r.note}</p>}
       {r?.source && <SourceButton r={r.source} />}
@@ -495,7 +515,7 @@ function Delivery({ t, edit, activity }) {
       )}
       {r?.decision && t.review && (
         <div className="decisionText">
-          <strong>{name(r.decision.by)}</strong> · {stamp(r.decision.at)}
+          <strong><MemberLink u={r.decision.by} /></strong> · {stamp(r.decision.at)}
           <p className="prose">{r.decision.note}</p>
         </div>
       )}
@@ -510,7 +530,8 @@ function Delivery({ t, edit, activity }) {
           {approvalLine(d, t)} · Final approval
         </small>
       )}
-      {!submitted && !approved && edit && (
+      {!submitted && !approved && canSubmit && (!t.due || !t.owner) && <small>Assign an owner and due date to submit this delivery.</small>}
+      {!submitted && !approved && canSubmit && t.due && t.owner && (
         <Btn
           className="primary"
           icon={Send}
@@ -520,9 +541,12 @@ function Delivery({ t, edit, activity }) {
           {changes || rounds.length ? "Submit revision" : "Submit for review"}
         </Btn>
       )}
-      {submitted && manager && (
+      {approved && d.browserDemo && reviewing && pick(d.projects,t.project)?.done!==t.phase && (
+        <Btn onClick={() => launch("Request changes")}>Return with feedback</Btn>
+      )}
+      {submitted && reviewing && (
         <>
-          {d.rights.includes("approve") && (
+          {(d.browserDemo || d.rights.includes("approve")) && (
             <Btn
               className="primary"
               icon={CheckCircle2}
@@ -552,7 +576,11 @@ function Delivery({ t, edit, activity }) {
   );
 }
 function Metadata({ t, p, edit }) {
-  const { send, busy, open } = use();
+  const { send, busy, open, d, desk } = use();
+  const supervisor = (t.studioSupervisor ?? desk.local.plans?.[t.id]?.supervisor) ||
+    d.spaces["p:" + p.id]?.settings.supervisor;
+  const additional = (t.studioAssignees || []).filter((k) =>
+    k !== t.owner && p.participants.includes(k));
   const pending = pendingExtension(t),
     last = t.extensions?.at(-1);
   const launch = (type) => open(type, { task: t.id, request: pending?.id });
@@ -567,9 +595,21 @@ function Metadata({ t, p, edit }) {
           Assignee
         </dt>
         <dd className="row">
-          <Avatar u={t.owner} s={21} />
-          {name(t.owner)}
+          <Avatar link u={t.owner} s={21} />
+          <MemberLink u={t.owner} />
         </dd>
+        {additional.length > 0 && (
+          <>
+            <dt><UserRound />Additional assignees</dt>
+            <dd><MemberNames ids={additional}/></dd>
+          </>
+        )}
+        {supervisor && p.participants.includes(supervisor) && (
+          <>
+            <dt><UserRound />Supervisor</dt>
+            <dd><MemberLink u={supervisor} /></dd>
+          </>
+        )}
         <dt>
           <Columns3 />
           Phase
@@ -629,7 +669,7 @@ function Metadata({ t, p, edit }) {
         <div className="extensionNote">
           <Badge value="Extension pending" />
           <p>
-            <strong>{name(pending.by)}</strong> requested {dates(pending.to)}.
+            <strong><MemberLink u={pending.by} /></strong> requested {dates(pending.to)}.
           </p>
           <p className="prose">{pending.reason}</p>
           {pending.by === id && (
@@ -683,7 +723,7 @@ function Metadata({ t, p, edit }) {
 
 import { ProductionSummary } from "./qboard-flow";
 export function TaskPage() {
-  const { d, p, sub, anchor, go, open, say, feed, send, unread } = use();
+  const { d, p, sub, anchor, go, open, say, feed, send, unread, assistant } = use();
   const t = pick(d.tasks, sub);
   const [tab, set] = useViewSetting("taskTab", "Comments");
   const section = useRef(null);
@@ -691,7 +731,7 @@ export function TaskPage() {
     (f) => f.task === sub && !f.comment && !d.read.includes(f.id),
   );
   useEffect(() => {
-    if (t && p?.id === t.project && read.length)
+    if (t && p?.id === t.project && read.length && !assistant.current?.isCitation(t.id))
       send({ op: "read", ids: read.map((r) => r.id) });
   }, [t?.id, anchor]);
   function showHistory() {
@@ -736,6 +776,7 @@ export function TaskPage() {
           <span>{prev || p.name + " tasks"}</span>
         </button>
         <div className="row">
+          <AskButton task={t} />
           <OpenBoard project={p.id} />
           <Btn
             icon={Link2}
@@ -774,6 +815,7 @@ export function TaskPage() {
           <span className="metaSep" />
           <Badge value={t.phase} />
           {t.review && t.review !== t.phase && <Badge value={t.review} />}
+          <MessageSource requestKey={t.requestKey} project={t.project} />
           <small>
             {done ? "Completed" : t.due ? "Due " + dates(t.due) : "Unscheduled"}
           </small>
@@ -955,7 +997,7 @@ export function ExtensionForm() {
       {x ? (
         <div className="assignedTo">
           <strong>
-            {name(x.by)} requested {dates(x.to)}
+            <MemberLink u={x.by} /> requested {dates(x.to)}
           </strong>
           <p className="prose">{x.reason}</p>
           {proposal?.request === x.id && (

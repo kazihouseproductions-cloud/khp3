@@ -1,6 +1,7 @@
 import { ProjectLocation } from "./project-navigation";
-import { cardSource } from "./module-threads.mjs";
+import { cardMessageRoute, cardSource } from "./module-threads.mjs";
 import { messageTitle } from "./message-preview.mjs";
+import { draftTaskFields, messageWork } from "./message-task.mjs";
 import { moduleLabel } from "./module-model.mjs";
 import { describe, sourceRoute, refKey, tools } from "./creative-links.mjs";
 import React, { useState, useEffect, useRef } from "react";
@@ -9,7 +10,7 @@ import {
   Reply,
   File,
   CheckSquare,
-  Palette,
+  Palette, PencilRuler,
   Clapperboard,
   BookOpen,
   Upload,
@@ -30,6 +31,7 @@ import {
   size,
   matches,
   pathOf,
+  MemberLink,
 } from "./shared";
 import {
   messageLinks,
@@ -43,6 +45,7 @@ const linkIcons = {
   File: File,
   Task: CheckSquare,
   Moodboard: Palette,
+  Canvas: PencilRuler,
   Cutroom: BookOpen,
   SceneFlow: Clapperboard,
 };
@@ -60,7 +63,7 @@ function linkText(d, ref) {
     : "Unavailable";
 }
 function MessageBody({ message: m, task = undefined }) {
-  const { d, open, go } = use();
+  const { d, open, go, desk } = use();
   const card = cardSource(m);
   const parts = mentionTokens(
     card?.text ?? m.text,
@@ -73,6 +76,10 @@ function MessageBody({ message: m, task = undefined }) {
   );
   const quoted =
     m.replyTo && m.replyTo !== m.parent && pick(d.posts, m.replyTo);
+  const work = messageWork(d, desk.local, m).filter(({ task: item }) =>
+    !item || (item.id !== task && item.id !== m.taskId &&
+      !links.some((link) => link.kind === "Task" && link.id === item.id)),
+  );
   return (
     <>
       {source && source.id !== task && (
@@ -89,31 +96,47 @@ function MessageBody({ message: m, task = undefined }) {
       {quoted && (
         <small className="quoted">
           <Reply size={12} />
-          {name(quoted.author)} · {messageTitle(quoted)}
+          <MemberLink u={quoted.author} /> · {messageTitle(quoted)}
         </small>
       )}
       {m.text && (
         <p>
           {parts.map((part, i) =>
-            typeof part === "object" ? <mark key={i}>{part.label}</mark> : part,
+            typeof part === "object" ? <mark key={i}><MemberLink u={part.id}>{part.label}</MemberLink></mark> : part,
           )}
         </p>
       )}
       {m.restricted && <small>Project attachment unavailable</small>}
-      {links.length > 0 && (
+      {(links.length > 0 || work.length > 0) && (
         <div className="references">
+          {work.map(({ task: item, draft }) => (
+            <button
+              type="button"
+              key={(item || draft).id}
+              className="reference"
+              disabled={!!draft && !d.projects.length}
+              onClick={() => item
+                ? open("Task details", { task: item.id })
+                : open("New task", draftTaskFields(d, desk.local, draft))}
+            >
+              <CheckSquare size={15} />
+              <span>{item
+                ? "Task · " + item.title + " · " + item.phase
+                : "Unassigned · " + draft.title}</span>
+            </button>
+          ))}
           {links.map((ref, i) => {
-            if (ref.kind === "Moodboard" && card?.board === ref.id)
-              ref = { ...ref, card: card.card };
+            const comment = ref.kind === "Moodboard" && card?.board === ref.id;
             const Icon = linkIcons[ref.kind],
               item = linkRecord(d, ref),
               studio = m.studioSource?.board === ref.id ? m.studioSource : null;
             if (!item) return null;
+            const sourceLabel = item.canvas ? "Canvas" : studio?.label || ref.kind;
             return (
               <button
                 className="reference"
                 title={
-                  (studio?.label || ref.kind) + " · " + pathOf(d, item.project)
+                  sourceLabel + " · " + pathOf(d, item.project)
                 }
                 key={i}
                 onClick={() =>
@@ -121,7 +144,9 @@ function MessageBody({ message: m, task = undefined }) {
                     ? open("File details", { file: ref.id, v: ref.version })
                     : ref.kind === "Task"
                       ? open("Task details", { task: ref.id })
-                      : go(...(studio?.route || sourceRoute(d, ref)))
+                      : comment
+                        ? go(...cardMessageRoute(item.project, card))
+                        : go(...(studio?.route || sourceRoute(d, ref)))
                 }
               >
                 <Icon size={15} />
@@ -130,8 +155,8 @@ function MessageBody({ message: m, task = undefined }) {
                     ? "Task · "
                     : ref.kind === "File"
                       ? ""
-                      : (studio?.label || ref.kind) + " · "}
-                  {card && ref.card ? item.name + " · Open comment" : studio?.title || linkText(d, ref)}
+                      : sourceLabel + " · "}
+                  {comment ? item.name + " · Open comment" : studio?.title || linkText(d, ref)}
                 </span>
               </button>
             );
@@ -154,6 +179,7 @@ function Composer({
 }) {
   const { d, send, say, busy } = use();
   const folders = destinations(d.projects, target, d.teams);
+  const textOnly = target.startsWith("dm:") && !folders.length;
   const project = pick(d.projects, target);
   const draftKey =
     "draft/" +
@@ -271,7 +297,7 @@ function Composer({
       ? d.tasks
       : kind === "File"
         ? d.files
-        : d.boards.filter((b) => b.type === kind)
+        : d.boards.filter((b) => !b.checkingCanvas && !b.canvasError && (b.canvas?"Canvas":b.type) === kind)
   ).filter(
     (x) =>
       x.project === folder &&
@@ -389,7 +415,7 @@ function Composer({
     }
   }, [mention, cursor, kind]);
   const hasAttachments = !!(links.length || files.length);
-  const types = ["File", "Task", ...tools];
+  const types = ["File", "Task", ...tools, ...(d.boards.some(b=>b.canvas && (!folder || b.project===folder)) ? ["Canvas"] : [])];
   return (
     <div
       className={"writeBox" + (over ? " drag" : "")}
@@ -409,7 +435,7 @@ function Composer({
       {reply && (
         <div className="respond">
           <span>
-            <strong>Replying to {name(reply.author)}</strong> ·{" "}
+            <strong>Replying to <MemberLink u={reply.author} /></strong> ·{" "}
             {messageTitle(reply)}
           </span>
           <Btn icon={X} className="ghost" label="Cancel reply" onClick={stop} />
@@ -470,7 +496,7 @@ function Composer({
                       onClick={() => {
                         attach([
                           ...links,
-                          { kind, id: x.id, version: x.versions?.length },
+                          { kind:kind==="Canvas"?"Moodboard":kind, id: x.id, version: x.versions?.length },
                         ]);
                         panel("");
                         input.current.focus();
@@ -597,6 +623,7 @@ function Composer({
           }}
         />
         <div className="composeActions">
+          {textOnly ? <small>No shared project for attachments</small> : <>
           <button
             title="Upload files"
             aria-label="Upload files"
@@ -645,6 +672,7 @@ function Composer({
               </button>
             );
           })}
+          </>}
           <button
             className="sendMsg"
             title={saving ? "Sending…" : "Send · Enter"}

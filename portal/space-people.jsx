@@ -25,6 +25,7 @@ import {
   plural,
   matches,
   unique,
+  MemberLink,
 } from "./shared";
 import { StaffLine } from "./staff";
 import { modules, positions } from "./spaces.mjs";
@@ -51,15 +52,17 @@ export function TeamForm() {
     role = team.roles[focus] || {
       title: "",
       preset: "Use module settings",
-      writer: "Edit",
-      flow: "Edit",
+      writer: "View",
+      flow: "View",
     };
   const adjust = (x) =>
     patch({ roles: { ...team.roles, [focus]: { ...role, ...x } } });
   async function save(action) {
     if (
       await send(
-        { op: "space", action, space: ctx.key, value: team },
+        { op: "space", action, space: ctx.key, value: {
+          ...team, roles:Object.fromEntries(team.members.map(k=>[k,team.roles[k]||{writer:"View",flow:"View"}]))
+        } },
         action === "group" ? "Team saved" : "Team removed",
       )
     )
@@ -309,6 +312,21 @@ export function PeoplePane({ ctx, compact = false }) {
           )}
         </div>
       </div>
+      {!division && !compact && space.manage && (
+        <section className="spStack" aria-label="Project tools">
+          <h3>Project tools</h3>
+          <small>Turning a tool off preserves its documents and tasks. {d.browserDemo?"This applies to every demo profile.":"This setting applies to this browser only."}</small>
+          <div className="spBar">
+          {[["writer","Cutroom"],["flow","SceneFlow and Storyboard"]].map(([key,label])=>{
+            const enabled=target.moduleFlags?.[key]!==false;
+            return <button key={key} className="btn" type="button" aria-pressed={enabled}
+              onClick={()=>send({op:"moduleSwitch",project:target.id,flags:{[key]:!enabled}},label+(!enabled?" enabled":" disabled"))}>
+              {label} · {enabled?"On":"Off"}
+            </button>
+          })}
+          </div>
+        </section>
+      )}
       {!!space.groups.length && (
         <div className="spCards">
           {space.groups.map((t) => (
@@ -335,8 +353,8 @@ export function PeoplePane({ ctx, compact = false }) {
                 )}
               </div>
               <div className="between">
-                <small>{t.lead ? "Lead · " + name(t.lead) : "No lead"}</small>
-                <Faces ids={t.members} />
+                <small>{t.lead ? <>Lead · <MemberLink u={t.lead} space={ctx.key} /></> : "No lead"}</small>
+                <Faces links ids={t.members} />
               </div>
             </div>
           ))}
@@ -377,11 +395,11 @@ export function PeoplePane({ ctx, compact = false }) {
               .map((t) => t.roles[k]?.title || t.name);
             return (
               <div className="spLine" key={k}>
-                <Avatar u={k} s={25} />
+                <Avatar u={k} s={25} link space={ctx.key} />
                 <button
                   className="spFill"
                   onClick={() =>
-                    open("Member profile", { person: k, space: ctx.key })
+                    go("Members", k, ctx.key)
                   }
                 >
                   {name(k)}
@@ -665,24 +683,25 @@ export function ChartPane({ ctx }) {
               )}
             </svg>
             {nodes.map((n) => (
-              <button
+              <div
                 key={n.id}
                 className={"spNode " + (n === current ? "active" : "")}
                 style={{ left: n.x, top: n.y }}
-                onPointerDown={(e) => down(e, n)}
+                onPointerDown={(e) => { if (!e.target.closest("a")) down(e, n); }}
                 onPointerMove={move}
                 onPointerUp={() => (drag.current = null)}
                 onPointerCancel={() => (drag.current = null)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") select(n.id);
-                }}
               >
-                {n.person && <Avatar u={n.person} />}
+                {n.person && <Avatar link u={n.person} space={ctx.key} />}
                 <span>
-                  {n.title}
-                  <small>{n.role}</small>
+                  {n.person && n.title === name(n.person) ? <MemberLink u={n.person} space={ctx.key} /> : n.title}
+                  {space.manage ? (
+                    <button aria-label={"Select " + n.title} onClick={() => select(n.id)}>
+                      <small>{n.role || "Edit position"}</small>
+                    </button>
+                  ) : <small>{n.role}</small>}
                 </span>
-              </button>
+              </div>
             ))}
           </div>
         </div>

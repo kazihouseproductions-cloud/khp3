@@ -1,8 +1,23 @@
 # Frontend feature inventory
 
+> **30 December 2026** · See [QBoard 70.1 frontend coverage](QBOARD-PRD-PARITY.md) for the current behavior of project feedback, messages, access and metrics. Earlier inventory counts describe feature availability.
+
 The comparison uses QBoard NAS 70.1 and KHP Portal handoff 4.2. Each row counts a user workflow or a related family of operations once. The initial audit found 35 present, 18 partial, 5 missing and 3 backend-only groups out of 61. Present means a user could already complete the core flow in Portal. Partial means some operations or entry points differed. Missing means no comparable Portal flow was available. The audit distinguishes reachable tools from dormant editor host code.
 
 QBoard names refer to src/*.js unless a NAS, editor or shared module is named. Portal components are under portal/. The Studio integration uses a newer v72 client. Of 656 reference files under modules, 503 had a matching path and 479 matched byte for byte. The remainder includes upstream tests, unused components, host adapters and editor changes. The comparison uses runtime entry points and suite.test.mjs scenarios, not file counts as a measure of behavior.
+
+## AI frontend pilot
+
+These additions follow the [AI frontend plan](FRONTEND_ARCHITECTURE.md#ai-frontend). They are separate from the QBoard 70.1 parity counts.
+
+| Workflow | Browser demo | Protected release dependency |
+| --- | --- | --- |
+| Ask QBoard | Header, More, task detail and linked Studio editors. Explicit project scope, matching task details, saved project description, checked time and verified sources. | Authorized retrieval, optional additional source types, private chat history and deletion. |
+| Task changes | Editable creation and reassignment, eligible owners, review, cancel, confirmation and receipt lookup. Task links reopen the accepted record. | Server validation, durable proposals and idempotent receipts. |
+| AI memory | Settings → Preferences → Manage memory, or the assistant’s options. Personal switch, explicit save, corrections, forgetting and lead-managed project decisions. | Private storage, audience enforcement, expiry and removal on revocation. |
+| Moodboard | Open a project Moodboard in Freeform. Add Generate image beside Image. Connect notes or choose them, review and create a sample file version. | Permission and cost checks, durable job status, approved external processing and version attachment. |
+
+Try the sample Head project. Ask “Who owns this task?” on a task or “Show my active tasks” from the project. “Remember that I prefer overdue work first” opens a review. The demo checks a limited set of phrases. It does not interpret arbitrary questions or synthesize new artwork.
 
 ## Active QBoard v72 comparison
 
@@ -13,7 +28,7 @@ The [module connection review](MODULE-CONNECTIONS.md) compares the active Studio
 | 19, 33, 42–45 | Separate project documents from browser files. Distinguish Cutroom file import, screenplay annotations, item discussions and project Messages. |
 | 34–37, 51 | Check the message, return link, reply root and actual audience. Editor labels filter one project post. Authors can explicitly copy a post to eligible team channels. All conversations opens the Portal inbox inside the editor, including private threads. |
 | 46–50 | Follow shared frames and ranges, publish a schedule, and distinguish feedback dispatch from posting a message. |
-| 51–53 | Use the Modules Mood board for both General and project files. Check board-only comments, explicit project sharing, linked images, live task lists and exact file versions. |
+| 51–53 | Use the Cutroom Mood board for both General and project files. Check board-only comments, explicit project sharing, linked images, live task lists and exact file versions. |
 
 ## Result
 
@@ -36,6 +51,14 @@ My tasks → ⋯ → Workspace data provides personal backup and restore, review
 
 Additional Portal features include WFH check-in and check-out, attendance reader exceptions and PIN assignment, private leave and equipment requests, a restricted accounts journal, a full notifications inbox, preview personas and administration with an impact review. Portal's own permission model applies even where the reference exposes a shared workspace.
 
+### Members and profiles
+
+Open **Studio → Members** from the sidebar, or **More → Members** on a phone. All departments lists active people by job title. A department tab narrows the same list. Search matches the name, department and position. Select a name or photo to open a full page. The global search result opens the same profile. Message opens the direct conversation. My account opens personal preferences and account controls.
+
+Each profile shows ongoing assignments. In the browser demo everyone can see the total, including tasks on inaccessible projects. Only visible tasks have rows, dates, status symbols or project links. The task title opens the record. The project path opens Overview and the folder icon opens Directory.
+
+An active direct supervisor joins a report’s projects automatically in the demo. Project access shows the reason. This access ends when the last qualifying direct report leaves the project or changes supervisor. Independent grants remain. In service mode the UI can add a supervisor during administrator review of a project grant. See [the access boundary](BACKEND_ARCHITECTURE.md#members-and-reporting-lines) for service limits.
+
 ## Session and access
 
 | # | QBoard workflow | Before | First port | Current frontend | QBoard source | Portal at audit | Delivered surface or boundary |
@@ -45,7 +68,7 @@ Additional Portal features include WFH check-in and check-out, attendance reader
 | 3 | Company roster, departments, roles, reporting and project membership | Present | Present | Present | company, organization | admin.jsx, space-people.jsx | Projects → ⋯ → Edit access shows current access first. Search for a person or team, add recipients and adjust access for a project or branch. Direct rules, inheritance and exceptions remain distinct. Admins review rules and possible task handoffs. Other accounts see only permitted membership actions or View access. |
 | 4 | Company label and department identity | Partial | Partial | Present | company, revision | Admin and division settings, no company preferences | Display settings saves a studio label, team colors and workspace visibility across preview accounts. Members keep their own display preferences. |
 | 5 | Team positions, combined tool rights, division visibility | Present | Present | Present | positions62, organization | space-people.jsx, spaces.jsx | Retained |
-| 6 | Profiles, assignment notices, attendance and shift history | Present | Present | Present | directory, dash35, artwork | staff.jsx, space-office.jsx, Attendance | Retained |
+| 6 | Profiles, assignment notices, attendance and shift history | Present | Present | Present | directory, dash35, artwork | members.jsx, staff.jsx, space-office.jsx, Attendance | Full-page profiles with filtered work, project and message links |
 | 7 | Revision polling, conflicts, reconnect and session expiry | Present | Present | Present | app, suite | App, PortalEntry, studio/host.js | Retained |
 | 8 | Undo for edits and recent planning changes | Partial | Partial | Present | office, studio | Some editor history, no workspace undo | Workspace data lists reversible QBoard edits. Undo or redo a whole edit without overwriting another person’s changes. Phase, schedule and ledger actions use their own Portal checks. |
 
@@ -63,7 +86,7 @@ Additional Portal features include WFH check-in and check-out, attendance reader
 | 16 | Gallery, behind-the-scenes uploads, covers and project player | Present | Present | Present | connected, studio36 | GalleryPane, Player, ProjectSetup | Retained |
 | 17 | Personal dashboard, week drill-down, shifts and monthly output | Missing | Partial | Present | dash35, app | Separate calendar and profile | My tasks → lower panel → My week shows shifts, owner and contributor assignments, handoffs and reviews. Borders separate the schedule, personal summary and output. Monthly output groups credited footage and hours by stage or level. |
 | 18 | Supervisor desk, team workload and cross-project queues | Partial | Present | Present | supervision, studioTools | My tasks review, Profile, Reports | Admin → Supervision replaces the separate Supervisor link. It groups review, handoffs, tasks to plan, workload, team schedules and performance for eligible accounts. Reports and tasks open in their native routes. |
-| 19 | Module browser and direct tool launch | Partial | Present | Present | app, artwork, projects35, suite | Separate creative indexes | The sidebar, project options and project pages open Modules. The page and creation dialog share one 12-tool picker. Browse General, projects and departments, create, search, filter, switch lists and icons, share, link and open the selected editor. General uses this browser. |
+| 19 | Module browser and direct tool launch | Partial | Present | Present | app, artwork, projects35, suite | Separate creative indexes | The sidebar, project options and project tabs open Cutroom or SceneFlow. Each page lists only its own groups. Individual files opens a separate view. Browse General, projects and departments, create, search, filter, switch lists and icons, share, link and open the selected editor. General uses this browser. |
 | 20 | Resource library, linked documents, URLs and PDF reading | Partial | Present | Present | resources, reader, revision | Library and Files | Resources → All resources searches visible project files, links, notes and Library assets. The Library tab keeps source previews, folder filters and project linking. PDF reading uses browser support. |
 | 21 | Personal boards with folders, connected task cards, notes and dates | Missing | Partial | Present | mood, artwork | Project Moodboard only | Resources → Personal boards retains folders, links, edges, positions, notes and dates after reload. Download a personal backup to move it to another browser. |
 
@@ -97,11 +120,24 @@ Additional Portal features include WFH check-in and check-out, attendance reader
 | 40 | Screen region feedback and destination selection | Missing | Present | Present | panels | No capture tool | Send feedback selects a recipient. Capture and crop in the media dialog, then attach and send using the chosen conversation. |
 | 41 | Project picture areas, grouping, task links and estimates | Present | Present | Present | connected, writer/Picture59 | picture.jsx, Studio | Retained |
 
-## Modules and editors
+## Canvas
 
-The sidebar, page and New module dialog use one list in this order. Script, Storyboard, Edit, Mood board, Sheets, Word, Slides, Studio inventory, Picture breakdown, Organizer, Cutroom and SceneFlow. **+ Add New** is a plain heading. Select a tool below it to create a document, or a saved file below the search bar to reopen it. Resources includes Library and shortcuts to project modules.
+Open Canvas from the sidebar or a project. All projects lists accessible canvases. Selecting a project filters this list and sets the creation destination. A new canvas is a blank project file. Canvas restores the original KHP board with sticky notes, text, images, links, to-do lists, calendars, tables, collections, connectors, layers, undo and comments. Cutroom keeps its own Mood board and Writer document. Older project Mood boards retain their Writer links and generation tools.
 
-Choose a location, select a tool, set the name and destination, then create the file. The editor opens in a new tab. A blocked pop-up exposes an explicit Open module link. Search matches names, the layout choice persists and Open directory keeps the selected project or department. The options button and right-click both expose details. General files support local comments, preview access roles and linking to a project or department. Project files use existing Portal boards and sharing. The General catalog and editor files are separate from Workspace data backups. Linking does not copy their contents to a shared service.
+Tasks shows linked work. Make a task, link an existing one, or place a project task as a card that opens the source task. From project also places versioned images, scenes and shots. A canvas to-do list stays local to its board until someone creates or links a Portal task. Messages opens the Portal inbox for the project. Comment cards default to Board only. Sharing to Project Messages creates a linked thread. Replies appear on the original card.
+
+## Cutroom and SceneFlow
+
+Open Cutroom or SceneFlow from the sidebar, then select General, a project or a department. Switching between the two keeps the location and changes the list to that type alone. Each Add new action creates another independent group. The group header exposes details, sharing and available links. Search matches names and contained tools.
+
+| Group | Tools sharing the group |
+| --- | --- |
+| Cutroom | Script, Storyboard, Mood board, Sheets, Word, Slides, Studio inventory, Picture breakdown and Organizer |
+| SceneFlow | Storyboard, Edit, Feedback and View |
+
+Selecting a saved tool reopens the group in that view. Empty locations show a faded, dotted starter card. Selecting a starting tool there prompts for the first group. Groups start blank and never borrow another group’s content. A new group does not create nine or four independent directory files. Existing individual documents, project Moodboards, project links and Resources remain available.
+
+For an individual file, choose Individual files and then New file, select a tool and set the name and destination. The editor opens in a new tab. A blocked pop-up exposes an explicit Open link. Search matches names, the layout choice persists and Open directory keeps the selected project or department. The options button and right-click both expose details. General files support local comments, preview access roles and linking to a project or department. Project files use existing Portal boards and sharing. The General catalog and editor files are separate from Workspace data backups. Linking does not copy their contents to a shared service.
 
 Rows 42–53 cover actions available in the Studio editors and Portal project tools. Older editor bookmarks open the matching module. Project files keep their IDs and access rules. See [Module connections](MODULE-CONNECTIONS.md) for discussion behavior and storage limits.
 
@@ -117,7 +153,7 @@ Rows 42–53 cover actions available in the Studio editors and Portal project to
 | 49 | Timeline editing, layers, audio, blanks, trims, takes and comparison | Present | Present | Present | flow, play35 | SceneFlow | Retained |
 | 50 | Feedback drawing, markers, filtering, navigation and task dispatch | Present | Present | Present | flow, suite, connected | SceneFlow and editor dock | Retained |
 | 51 | Creative task linking, grouped inspector actions, discussions and sharing | Present | Present | Present | connected, suite | Studio docks and ProjectLinks | Project links are available from module details and the editor. Board task lists use work visible to the current account. A failed discussion share can be retried while the tab stays open. |
-| 52 | Mood board, media, annotations and linked project work | Present | Present | Present | mood, writer | Separate canvas and Cutroom at baseline | The Modules Freeform editor opens existing and new boards. Older notes and lists appear as text, with original fields retained. Image versions, task pins and card links use existing IDs. |
+| 52 | Mood board, media, annotations and linked project work | Present | Present | Present | mood, writer | Separate canvas and Cutroom at baseline | The Writer Freeform editor opens existing and new boards. Older notes and lists appear as text, with original fields retained. Image versions, task pins and card links use existing IDs. |
 | 53 | Project media upload, cross-tool selection and versioned retrieval | Present | Present | Present | files, suite, connected | From project, Project Files | Retained |
 
 ## Office and performance

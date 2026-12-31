@@ -2,35 +2,42 @@ import './src/app/globals.css'
 import {createRoot} from 'react-dom/client'
 import Workspace from './src/editor/workspace/Workspace'
 import {platform} from './src/lib/platform'
-import {currentVersion,emptyProject} from './src/editor/project/types'
-import {allProjectFeedback,allProjectClips,shotCode} from './src/editor/project/workflow'
-import {readShotWorkflow,writeShotWorkflow,shotReviewStatus,setShotReviewStatus} from './src/editor/project/shotWorkflow'
+import {emptyProject} from './src/editor/project/types'
+import {flowSummary,focusFlowSource} from './flow-summary'
+import {allProjectFeedback,allProjectClips} from './src/editor/project/workflow'
+import {writeShotWorkflow,shotReviewStatus,setShotReviewStatus} from './src/editor/project/shotWorkflow'
 import {follow} from './src/editor/timeline/connections'
 const q=parent.qStudio
 const directory=q.people.map(name=>({id:name,name,email:'',role:name===q.admin?'Admin':name===q.actor&&q.lead?'Executive':name===q.actor&&!q.view?'Executive':'Member',departments:q.teams}))
 const session={actor:directory.find(p=>p.name===q.actor),directory,connections:[],threads:[],notifications:[],detachedFeedbackThreads:[],detachedProjects:[]}
 platform.getSnapshot=()=>session
 window.flowLoad=()=>{
- const saved=q.data?.saved
+ const saved=structuredClone(q.data?.saved)
  if(saved){
  const p=saved.project
  if(p.clips.some(c=>c.layerId==='parent')&&!p.layers.some(l=>l.locked))follow(structuredClone(p),p)
- for(const c of p.clips){
+ const timeline={...p,clips:allProjectClips(p),workspaceSettings:p.workspaceSettings??={}}
+ for(const c of timeline.clips){
  const t=q.boardStatus(c.id)
- if(t){writeShotWorkflow(p,c.id,{assigneeId:t.assigneeId});if(shotReviewStatus(p,c)!==t.status)setShotReviewStatus(p,c.id,t.status)}
+ if(t){writeShotWorkflow(timeline,c.id,{assigneeId:t.assigneeId});if(shotReviewStatus(timeline,c)!==t.status)setShotReviewStatus(timeline,c.id,t.status)}
  }
  }
- if(saved)for(const f of allProjectFeedback(saved.project)){const patch=q.boardStatus(f.id);if(patch)Object.assign(f,patch)}
+ if(saved)for(const f of allProjectFeedback(saved.project)){if(f.status==='draft')continue;const patch=q.boardStatus(f.id);if(patch)Object.assign(f,patch)}
  return saved||{revision:1,checkpoints:[],aliasSeed:crypto.randomUUID(),project:{...emptyProject(),title:q.title}}}
-window.flowSave=async saved=>{
- const p=saved.project,clips=allProjectClips(p)
- const shots=clips.filter(c=>!c.spacer).map(c=>{let v=currentVersion(c);return {id:c.id,name:c.name,shotCode:shotCode(c.name).shot,owner:readShotWorkflow(p,c).assigneeId,status:shotReviewStatus(p,c),stage:v?.stage,shot:c.name,scene:shotCode(c.name).scene,speed:c.speed,start:c.start,offset:c.offset,length:c.length,version:v?.id,url:v?.mediaId,filename:v?.filename,category:'Shots'}})
- const items=allProjectFeedback(p).map(f=>{
- let c=clips.find(c=>c.id===f.clipId)
- const v=c?.versions.find(v=>v.id===f.versionId)
- return {id:f.id,replies:f.replies,level:f.difficulty,shotCode:c&&shotCode(c.name).shot,created:f.created,authorId:f.authorId,scene:c&&shotCode(c.name).scene,url:v?.mediaId,filename:v?.filename,name:f.text||f.tagLabels?.join(', ')||f.kind+' feedback',category:'Feedback',shot:c?.name,clipId:f.clipId,version:f.versionId,time:f.timelineTime??f.sourceTime,sourceTime:f.sourceTime,owner:f.assigneeId,department:f.department,status:f.status,author:f.author}
- })
- await q.save({saved,shots,items})
+window.flowSave=async saved=>q.save({saved,...flowSummary(saved.project)})
+
+// Older Portal records have compact summaries. Refresh from the editor document
+// before mapping reviews, without publishing an edit or replaying old replies.
+async function startFlow(){
+ const data=q.data
+ if(data?.saved?.project){
+  focusFlowSource(data.saved.project,q.source)
+  Object.assign(data,flowSummary(data.saved.project))
+  q.syncTasks?.(data,data)
+  // A failed projection is already scheduled for retry by the desk.
+  await q.syncTasks?.settle().catch(()=>{})
+ }
+ await reel59()
 }
 
 import {prepareSourceFile} from './src/editor/media/prepareSource'
@@ -65,4 +72,4 @@ async function reel59(){
  await window.flowSave(saved)
 }
 
-reel59().then(()=>{createRoot(document.getElementById('editor')).render(<Workspace projectId={q.documentKey} session={session} feedbackId={q.source} onFiles={q.home}/>)}).catch(e=>{document.getElementById('editor').textContent='BTS import failed. '+e.message+' · Reopen to retry.'})
+startFlow().then(()=>{createRoot(document.getElementById('editor')).render(<Workspace projectId={q.documentKey} session={session} feedbackId={q.source} onFiles={q.home}/>)}).catch(e=>{document.getElementById('editor').textContent='SceneFlow could not open. '+e.message+' · Reopen to retry.'})

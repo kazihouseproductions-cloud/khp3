@@ -119,12 +119,19 @@ export function TreatmentDocuments({doc,readOnly,initialTreatmentId,initialScene
   }
   useEffect(()=>{
    const mode=new URLSearchParams(parent.location.search).get('mode')
-   if(readOnly||!['word','sheets','slides'].includes(mode))return
-   const key=doc.getMap('starter42')
-   if(key.get('ref')){if(references.has(key.get('ref')))choose(key.get('ref'));return}
-   const id=addReference(doc,parent.qStudio.title)
-   if(mode!=='word')references.get(id)!.set('kind',mode==='sheets'?'sheet':'slides')
-   key.set('ref',id);choose(id)
+   if(!mode||!['word','sheets','slides'].includes(mode))return
+   const key=doc.getMap<string>('starter42')
+   const kind=mode==='sheets'?'sheet':mode==='slides'?'slides':'word'
+   // Older documents had a single starter. Reuse it only for its own type.
+   for(const id of [key.get(mode),key.get('ref')]){
+     const ref=id&&references.get(id)
+     if(ref&&(ref.get('kind')||'word')===kind){choose(id);return}
+   }
+   if(readOnly)return
+   const suffix=mode==='sheets'?'Sheets':mode==='slides'?'Slides':'Word'
+   const id=addReference(doc,parent.qStudio.title+' · '+suffix)
+   if(kind!=='word')references.get(id)!.set('kind',kind)
+   key.set(mode,id);choose(id)
   },[doc])
   function showForm(next:EntryForm){
     setError('');setMenu('');setForm(next);setAddresses('')
