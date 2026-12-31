@@ -707,7 +707,12 @@ function refreshAssistant() {
   window.dispatchEvent(new Event("khp:ai-policy"));
 }
 function moodAssistant(q) {
-  const policy = () => portalAssistant.image;
+  const policy = () => {
+    const grant = portalAssistant.image;
+    if (!grant || grant.project !== portalProjectId || grant.board !== portalTarget())
+      return null;
+    return portalMood || grant.demo ? grant : null;
+  };
   async function save() {
     if (!policy() || q.view) throw Error("Image creation is unavailable.");
     await q.flush();
@@ -717,17 +722,27 @@ function moodAssistant(q) {
   return {
     policy, save,
     async generate(node, requestId, preview) {
+      const board = portalTarget();
       await save();
-      const { doc } = await portalJSON(
-        "/canvas?" + new URLSearchParams({ board: portalMood, as: actorId }),
-        { cache: "no-store" },
-      );
+      let doc;
+      if (portalMood) {
+        const record = await portalJSON(
+          "/canvas?" + new URLSearchParams({ board, as: actorId }),
+          { cache: "no-store" },
+        );
+        doc = record.doc;
+      } else {
+        const script = await portalModule(q.scope, "writer");
+        doc = { writer: script.data, revision: script.revision };
+      }
       const saved = savedInputs(doc, node);
-      if (!saved || saved.error || saved.stamp !== preview || saved.requestId !== requestId || !policy())
-        throw Object.assign(Error("Inputs changed. Review the saved notes."), {status:409});
-      return aiRequest(policy().demo ? actorId : undefined, "image-jobs", {
-        project: portalProjectId, board: portalMood, node, requestId, preview,
-        revision: saved.revision, estimate: policy().estimate,
+      const grant = policy();
+      if (!grant || grant.board !== board) throw Error("Board access changed.");
+      if (!saved || saved.error || saved.stamp !== preview || saved.requestId !== requestId)
+        throw Object.assign(Error("Inputs changed. Review the saved notes."), { status: 409 });
+      return aiRequest(grant.demo ? actorId : undefined, "image-jobs", {
+        project: portalProjectId, board, node, requestId, preview,
+        revision: saved.revision, estimate: grant.estimate,
       });
     },
     status(id) {
@@ -794,9 +809,10 @@ function portalControls(q) {
       }
     };
   }
+  if (qRoute === "writer" && !qParams.has("localModule"))
+    q.moodAI = moodAssistant(q);
   if (portalMood) {
     q.portalMood = portalMood;
-    q.moodAI = moodAssistant(q);
     q.boardSharing = new Set();
     q.openProjectCard = async (target, image, view) => {
       try {

@@ -6,6 +6,10 @@ This folder contains the current Portal client, editor sources, sample media, po
 
 **Deploying the pilot?** Read the [deployment and recovery runbook](docs/product-requirements/KHP-PORTAL-Deployment.md) first. Use `portal/protected.mjs` and [the base Compose configuration](deploy/compose.yaml). This is a deployment candidate. No NAS installation, domain change, production identities or live attendance sync have taken place.
 
+## QBoard AI browser demo
+
+The [AI plan and implementation status](docs/context/QBOARD-AI-PLAN.md) covers Ask QBoard, reviewed task changes, personal and project memory, and image generation on project Mood boards. The [browser demo checks](docs/context/TESTING.md#assistant-and-moodboard-verification) use sample data and bundled images. The portable preview and standard server hide AI controls without explicit service permissions.
+
 ## Open the preview first
 
 Run this from the folder containing this README. The included build runs without installing npm packages.

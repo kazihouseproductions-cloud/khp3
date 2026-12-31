@@ -36,13 +36,16 @@ export function eligible(d, p) {
 export function imagePolicy(d, project, id) {
   const { demo } = capabilities(d);
   const p = d.projects.find((x) => x.id === project);
-  const b = d.boards.find(
-    (x) => x.id === id && x.project === project && x.type === "Moodboard",
-  );
+  const b = d.boards.find((x) => x.id === id && x.project === project);
+  // Only the browser adapter can verify a Cutroom's embedded Writer document.
+  const rights = p?.moduleRights;
   if (
     !b ||
+    b.canvas ||
+    (b.type !== "Moodboard" && !(demo && b.type === "Cutroom")) ||
     !p?.moduleFlags?.writer ||
-    p.moduleRights?.writer !== "Edit" ||
+    rights?.writer !== "Edit" ||
+    (rights.tabs && !rights.tabs.includes("writer/mood")) ||
     !p.participants.includes(d.user)
   )
     return null;

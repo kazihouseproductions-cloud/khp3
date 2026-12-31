@@ -392,6 +392,15 @@ function demoImage(state, d, id, body, write) {
   requireValue(imagePolicy(d, project, board), forbidden, 403);
   if (existing) {
     requireValue(existing.user === d.user, forbidden, 403);
+    if (write)
+      requireValue(
+        body.project === project &&
+          body.board === board &&
+          body.node === node &&
+          body.preview === existing.preview,
+        "This request belongs to a different image preview.",
+        409,
+      );
     const elapsed = Date.now() - existing.created;
     const phase =
       elapsed < 650 ? "Queued" : elapsed < 2000 ? "Generating" : "Ready";
@@ -402,7 +411,16 @@ function demoImage(state, d, id, body, write) {
       ...(phase === "Ready" ? { result: existing.result } : {}),
     };
   }
-  const current = savedInputs(state.documents[board], node);
+  // Resolve the exact saved record again inside the demo transaction. A
+  // Cutroom has its own script revision, independent of project board files.
+  const target = state.boards.find(
+    (b) => b.project === project && b.id === board,
+  );
+  const record =
+    target?.type === "Cutroom"
+      ? { writer: state.studio?.scripts?.[board], revision: target.revision }
+      : state.documents?.[board];
+  const current = savedInputs(record, node);
   requireValue(
     current &&
       !current.error &&

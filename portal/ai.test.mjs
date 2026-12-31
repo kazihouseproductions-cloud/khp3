@@ -240,6 +240,58 @@ test("saved image job rejects changes, is idempotent and only issues version ref
   assert.ok(!JSON.stringify(state.aiJobs).includes("Bright sky"));
 });
 
+test("Cutroom image jobs use the selected saved script and recheck its revision", async () => {
+  const { state, api, read } = fixture();
+  const script = state.boards.find((b) => b.id === "head-script");
+  const { doc, preview, generator } = board();
+  const requestId = crypto.randomUUID();
+  linkNote(doc, "g", "a");
+  generator.set("imageJob", requestId);
+  const writer = {
+    update: Buffer.from(Y.encodeStateAsUpdate(doc)).toString("base64"),
+  };
+  const payload = {
+    project: script.project,
+    board: script.id,
+    node: "g",
+    requestId,
+    revision: script.revision,
+    preview: preview().stamp,
+  };
+  const d = await read();
+  const project = d.projects.find((p) => p.id === script.project);
+  const policy = () => imagePolicy(d, project.id, script.id);
+  assert.equal(policy()?.board, script.id);
+  assert.equal(imagePolicy(d, project.id, "b2"), null);
+  project.moduleRights.tabs = ["writer/write"];
+  assert.equal(policy(), null);
+  project.moduleRights.tabs = ["writer/mood"];
+  project.moduleRights.writer = "View";
+  assert.equal(policy(), null);
+  project.moduleRights.writer = "Edit";
+  d.deployed = true;
+  assert.equal(policy(), null);
+
+  // An identical node on a separate board cannot authorize this script's job.
+  state.documents.b1 = { writer, revision: script.revision };
+  const before = state.files.length;
+  assert.equal((await api("image-jobs", payload)).status, 409);
+  (state.studio ??= {}).scripts = { [script.id]: writer };
+  script.revision++;
+  assert.equal((await api("image-jobs", payload)).status, 409);
+  assert.equal(state.files.length, before);
+  payload.revision = script.revision;
+  const job = await api("image-jobs", payload);
+  assert.equal(job.phase, "Queued");
+  assert.equal((await api("image-jobs", payload)).id, job.id);
+  assert.equal(
+    (await api("image-jobs", { ...payload, board: "b1" })).status,
+    409,
+  );
+  assert.equal(state.files.length, before + 1);
+  assert.equal(state.aiJobs[job.id].board, script.id);
+});
+
 test("revocation invalidates session context, citations, pending actions and saved decisions", async () => {
   const { read, state, turn, confirm, api } = fixture();
   const earlier = await read();

@@ -23,10 +23,36 @@ The split-page run passed 269 Node tests, lint, all three smoke suites, the prod
 
 ## Assistant and Moodboard verification
 
-Run from the repository root using Node 24, Chrome and Playwright. The AI suite serves a synthetic build through Playwright request routing. It rejects outbound and unhandled AI requests. It does not call a provider, spend credits or exercise protected AI endpoints.
+### Open the AI demo from a Git checkout
+
+Use Node 24 in a fresh checkout with `PORTAL_BUILD` unset. Run these commands from the repository root. The first installs dependencies from both lockfiles. The static build packages synthetic records and sample media. The last command serves only the generated frontend and resolves the editor paths `/studio` and `/writer` to their HTML files.
+
+```sh
+npm run setup
+npm run build -- --web-demo
+node scripts/portal-vercel.mjs
+npm exec --yes --package=serve@14.2.8 -- serve -n -l tcp://127.0.0.1:4322 portal/dist
+```
+
+Open [Head in Cutroom](http://127.0.0.1:4322/?as=th#/Cutroom/p:head). Choose **The first blink → Mood board** and stay in Freeform. Add a note, then choose **Generate image** beside **Image**. Use **Choose notes** to select the note, review the prompt and click **Generate**. Reload and check that the sample image stays on this board. **Ask QBoard** in the editor should show the same Cutroom title. Stop the preview with Ctrl+C.
+
+The [AI plan](QBOARD-AI-PLAN.md#what-you-can-try-today) lists the other workflows. The regular Node preview hides these controls without service grants. General files, Canvas, read-only boards and projects without the Mood board tab do not offer **Generate image**.
+
+### Automated checks
+
+Run from the repository root after setup using Node 24, Chrome and Playwright. The browser test loads `playwright` from the test environment. The AI suite serves a synthetic build through Playwright request routing. It rejects outbound and unhandled AI requests. It does not call a provider, spend credits or exercise protected AI endpoints.
 
 ```powershell
 node --test portal/ai.test.mjs
+$env:PORTAL_BUILD = Join-Path $PWD "portal/dist-qa-ai-check/ai-verify"
+node portal/build.mjs --web-demo
+node portal/frontend-tests/ai.e2e.mjs
+Remove-Item Env:PORTAL_BUILD
+```
+
+For broader regression coverage, use the handoff's generated preview assets. A fresh Git checkout omits `portal/prebuilt`, `portal/preview.mjs` and `portal/protected.mjs`. The existing `npm run build:preview` command generates those files for the full smoke suite. The AI checks above run independently.
+
+```powershell
 npm run check
 $env:PORTAL_BUILD = Join-Path $PWD "portal/dist-qa-ai-check/build"
 npm run build
@@ -34,14 +60,15 @@ node portal/frontend-tests/desk.e2e.mjs
 $env:PORTAL_BUILD = Join-Path $PWD "portal/dist-qa-ai-check/demo"
 node portal/build.mjs --web-demo
 node portal/frontend-tests/members.e2e.mjs
-node portal/frontend-tests/ai.e2e.mjs
 Remove-Item Env:PORTAL_BUILD
 ```
 
-The AI pilot passed the 12 new tests and all 263 tests in the full Node suite. Lint, source, preview and protected service smoke checks, production and demo builds, and the three Chrome suites passed. The desk suite timed out once waiting for More task actions and passed unchanged on rerun. TypeScript 5.9.3 passed the scoped frontend check and the new ImageGenerator component check. The broader checks still report the same 52 Portal checkJs diagnostics and 211 existing diagnostics in the ProjectMoodBoard import graph. Comparison by file, diagnostic code and message found no new issues in either graph.
+The Cutroom update passed 13 AI tests and all 274 tests in the full Node suite, lint, three HTTP smoke suites and the scoped TypeScript check. The broader Portal JavaScript check retained the same 52 diagnostics by file, code and message. A separate export of the staged frontend passed both builds and the AI Chrome suite after installing both lockfiles. The packaged static demo also passed the manual path above in headless Chrome.
 
-- `portal/ai.test.mjs` checks source resolution, project boundaries, duplicate decisions, cancellation, stale review, lost-reply receipt lookup, personal isolation, shared memory, permission changes, active-module and budget gates, imported text selection, link direction and versioned image jobs.
-- `portal/frontend-tests/ai.e2e.mjs` covers task review, reassignment, changed input, two rapid clicks, a simulated lost response, memory controls, a late reply from a previous project, phone navigation and returning to a citation draft. It opens the real linked Writer editor, reverses two notes, reloads a running demo job, retries a failed attachment without another version and changes a note while a job runs.
+The original pilot passed 12 AI tests and 263 tests overall. Its separate Writer check passed for ImageGenerator and recorded 211 existing diagnostics across the broader ProjectMoodBoard imports.
+
+- `portal/ai.test.mjs` checks source resolution, project boundaries, duplicate decisions, cancellation, stale review, lost-reply receipt lookup, personal isolation, shared memory, permission changes, active-module and budget gates, imported text selection, link direction and versioned image jobs. It rejects a stale Cutroom script, a missing Mood board tab and reuse of an image request on another board.
+- `portal/frontend-tests/ai.e2e.mjs` covers task review, reassignment, changed input, two rapid clicks, a simulated lost response, memory controls, a late reply from a previous project, phone navigation and returning to a citation draft. It creates a project Cutroom through the directory, generates a sample and reloads the saved result. It then opens a separate Mood board file, checks isolation, reverses two notes, reloads a running demo job, retries a failed attachment without another version and changes a note while a job runs.
 - Before enabling protected AI, repeat access revocation during retrieval and attachment, duplicate decisions across tabs and devices, actor changes, history deletion, memory expiry, exact file permissions, price changes, budget limits and recovery after a service restart. Test real message previews with read receipts disabled. These require service fixtures outside this frontend change.
 
 ## QBoard 70.1 update

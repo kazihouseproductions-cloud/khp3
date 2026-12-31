@@ -8,10 +8,12 @@ A studio member should be able to plan a week, find references, give feedback an
 
 ## AI pilot acceptance
 
+The [QBoard AI plan](QBOARD-AI-PLAN.md) separates the browser pilot from the proposed production rollout.
+
 - A member can ask a private question about an enabled project from the header, More, task detail or a linked editor. The scope is visible before sending. Changing it clears the conversation. Opening a source and returning preserves the draft. Ordinary search, local drafts, private messages and finance data stay outside retrieval.
 - A contributor can review a new assignment for themselves. A manager can also choose an eligible project member or reassign an open task. Only explicit confirmation writes. A stale preview requires another review. An unknown result requires a receipt check before a retry.
 - A member can save, correct, disable and forget personal preferences. Only authorized project leads can save decisions for the project. The audience and source are visible before saving. Deleting a conversation leaves saved memory intact.
-- An editor can connect notes on a saved project Moodboard, check the ordered prompt, audience, quality and estimate, and approve one job. Existing images survive input changes. Resuming a job and attaching its saved file do not create another job. A viewer can open an authorized version.
+- An editor can connect notes on a saved project Mood board, check the ordered prompt, audience, quality and estimate, and approve one job. Each Cutroom and individual Mood board keeps its own notes, jobs and results. Existing images survive input changes. Resuming a job and attaching its saved file do not create another job. A viewer can open an authorized version.
 - The browser pilot uses synthetic answers and existing sample images. Provider calls, spending, persistent private history and changes to Portal services are excluded from this release. See [the implementation and release checks](FRONTEND_ARCHITECTURE.md#ai-frontend).
 
 ## People and outcomes

@@ -95,6 +95,8 @@ A future standalone service would need durable document IDs, ownership, scoped l
 
 ## Assistant service proposals
 
+The [QBoard AI plan](QBOARD-AI-PLAN.md#architecture-and-ownership) describes the proposed services. The browser demo can read a project Cutroom's saved Writer script as well as an individual Mood board. Protected Cutroom image generation stays disabled until the service can authorize the selected script, validate its saved revision and inputs, and check file permissions and cost.
+
 The following routes describe the frontend adapter only. No route has been added to Portal services. Only the static demo intercepts these calls in `demo-client.mjs`. Its synthetic identity header is confined to the demo. A future service must derive the actor from the authenticated session and recheck access at retrieval, review, confirmation, job creation and attachment. The protected UI remains disabled without an explicit capability envelope.
 
 | Same-origin request | Expected frontend behavior |

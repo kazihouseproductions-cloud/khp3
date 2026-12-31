@@ -4,13 +4,14 @@ The handoff uses JavaScript modules and JSX. The new modules opt into TypeScript
 
 ## Assistant and image data
 
-The objects below describe the frontend pilot and proposed adapter. They add no database columns or live endpoints.
+The objects below describe the [QBoard AI pilot](QBOARD-AI-PLAN.md) and proposed adapter. They add no database columns or live endpoints.
 
 - `ai-model.mjs` reads an optional `d.ai` envelope. A protected assistant requires version 1, ask and history flags plus at least one visible project with `projects[id].ask`. Actions and memory have individual flags and require receipts. Image eligibility is independent. It requires an active editable Writer project and a board grant at `projects[project].images[board]` with edit, createFile, external, budget and allowedAudience all true, plus audience and estimate. Missing grants hide creation.
 - Turns carry a conversation ID, request ID, project ID or explicit `*`, question and optional selection. Accepted reference kinds are brief, task, board, shot, card, file and project message. The client resolves ID, project and optional clip, card or version against the current projection. It ignores supplied destination URLs. Answers may include checkedAt, partial coverage, choices or an empty, indexing or unavailable state.
 - Proposal intents are create, assign, memory, forget and switch. The demo binds the original input to a user, project, content revision and ten-minute review. The decision carries only requestId and confirm or cancel. A receipt includes requestId, proposal, intent, project and the task ID where applicable. A synthetic task may have `demoSourceTask`, rendered only if the original task is still accessible in that project.
 - Chat and unsent text stay in component memory. Demo personal preferences use per-profile sessionStorage for this tab. Project decisions use the synthetic workspace. Entries carry ID, wording, project, source, changed time and optional expiry. The demo is a shared-device fixture and provides no protected storage guarantee. It never stores private chat transcripts in a workspace export.
 - Writer uses a generator placement, existing directed `moodConnections`, `inputOrder`, and explicit `excerpts` with `from`, `to` and a source stamp for notes marked `mergedComments`. Settings are stylePrompt, aspect and quality. The node stores imageJob while outstanding, imageStamp after attachment and generated as a file ID and version. Previews carry that reference. A changed input or invalid range requires review. No provider output bytes or private assistant memory enter the Writer document.
+- In the browser demo, `board` identifies either the exact Cutroom script or an individual Mood board. The first reads `state.studio.scripts[board].update` with the Cutroom board revision. The second reads `state.documents[board].writer.update` with the document revision. Both require Writer Edit and access to the Mood board tab. A request ID can only resume the original actor’s project, board, generator and reviewed preview.
 
 ## Scoped data
 

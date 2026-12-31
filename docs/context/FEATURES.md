@@ -8,14 +8,14 @@ QBoard names refer to src/*.js unless a NAS, editor or shared module is named. P
 
 ## AI frontend pilot
 
-These additions follow the [AI frontend plan](FRONTEND_ARCHITECTURE.md#ai-frontend). They are separate from the QBoard 70.1 parity counts.
+See the [QBoard AI plan](QBOARD-AI-PLAN.md) and [frontend implementation](FRONTEND_ARCHITECTURE.md#ai-frontend). These additions are separate from the QBoard 70.1 parity counts.
 
 | Workflow | Browser demo | Protected release dependency |
 | --- | --- | --- |
 | Ask QBoard | Header, More, task detail and linked Studio editors. Explicit project scope, matching task details, saved project description, checked time and verified sources. | Authorized retrieval, optional additional source types, private chat history and deletion. |
 | Task changes | Editable creation and reassignment, eligible owners, review, cancel, confirmation and receipt lookup. Task links reopen the accepted record. | Server validation, durable proposals and idempotent receipts. |
 | AI memory | Settings → Preferences → Manage memory, or the assistant’s options. Personal switch, explicit save, corrections, forgetting and lead-managed project decisions. | Private storage, audience enforcement, expiry and removal on revocation. |
-| Moodboard | Open a project Moodboard in Freeform. Add Generate image beside Image. Connect notes or choose them, review and create a sample file version. | Permission and cost checks, durable job status, approved external processing and version attachment. |
+| Moodboard | Open **Mood board** in a project Cutroom or open an individual project Mood board file. In Freeform, choose **Generate image** beside **Image**. Connect notes or choose them, review and create a sample file version. | Permission and cost checks, durable job status, approved external processing and version attachment. |
 
 Try the sample Head project. Ask “Who owns this task?” on a task or “Show my active tasks” from the project. “Remember that I prefer overdue work first” opens a review. The demo checks a limited set of phrases. It does not interpret arbitrary questions or synthesize new artwork.
 

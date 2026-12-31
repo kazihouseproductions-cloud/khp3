@@ -209,22 +209,50 @@ try {
   await dialog.waitFor({ state: "hidden" });
   console.log("PASS Phone project picker and task citation return with draft");
   await page.setViewportSize({ width: 1360, height: 860 });
-  await visit("Moodboard/head/b1");
   const host = page.frameLocator("iframe.khEditor");
   const w = host.frameLocator('iframe[src*="writer"]');
   const gen = w.locator(".pm-generate");
+  const addNote = async (label) => {
+    await button("Note", w).click();
+    const text = w.getByLabel("Note text", { exact: true });
+    await text.fill(label);
+    await text.press("Enter");
+  };
+  // Exercise the directory link. A Cutroom stores its Freeform board inside
+  // the script, independently of individual project Mood board files.
+  await visit("Cutroom/p:head");
+  await button("Add new Cutroom").click();
+  await page.getByLabel("Name", { exact: true }).fill("AI sample");
+  await button("Create group").click();
+  const group = page.getByRole("article", { name: "AI sample · Cutroom" });
+  const href = await group
+    .getByRole("link", { name: "Mood board" })
+    .getAttribute("href");
+  assert.match(href, /#\/Cutroom\/head\//);
+  await page.goto(href);
   await button("Generate image", w).waitFor();
+  await addNote("Bronze lamp at dusk");
+  await button("Generate image", w).click();
+  await button("Choose notes", gen).click();
+  await gen.getByLabel("Bronze lamp at dusk", { exact: true }).check();
+  await button("Choose notes", gen).click();
+  assert.equal(await gen.locator("output").textContent(), "Bronze lamp at dusk");
+  await button("Generate", gen).click();
+  await gen.locator("img").waitFor();
+  await page.reload();
+  await gen.locator("img").waitFor();
+  assert.equal(await gen.locator("img").getAttribute("src"), "/alif.jpg?sample");
+  console.log("PASS Project Cutroom Mood board creation, generation and reload");
+  await visit("Moodboard/head/b1");
+  await button("Generate image", w).waitFor();
+  assert.equal(await gen.count(), 0);
   await button("Ask QBoard", host).click();
   assert.match(
     await dialog.locator(".aiSelection").innerText(),
     /Head studies/,
   );
   await click("Close assistant");
-  for (const label of ["Blue river", "Yellow flowers"]) {
-    await button("Note", w).click();
-    await w.getByLabel("Note text", { exact: true }).fill(label);
-    await w.getByLabel("Note text", { exact: true }).press("Enter");
-  }
+  for (const label of ["Blue river", "Yellow flowers"]) await addNote(label);
   await button("Generate image", w).click();
   assert.ok(await button("Generate", gen).isDisabled());
   await button("Choose notes", gen).click();
