@@ -37,7 +37,7 @@ const host = source("src/app.js").replace(
 );
 await build({
   stdin: {
-    contents: host,
+    contents: 'import { deskCut, cutMarkup, playCut, showReel, drawOrgChart } from "./source/modules/previews.mjs";\n' + host,
     loader: "js",
     sourcefile: "studio-host.js",
     resolveDir: root,

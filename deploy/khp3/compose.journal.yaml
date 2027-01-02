@@ -1,0 +1,9 @@
+# Add only to the private portal API. Offline drafts are unavailable without this secret.
+services:
+  api:
+    environment:
+      KHP_JOURNAL_KEY_FILE: /run/secrets/journal
+    secrets: [journal]
+secrets:
+  journal:
+    file: ./secrets/journal

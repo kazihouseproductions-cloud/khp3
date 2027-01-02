@@ -1,3 +1,4 @@
+import { PasswordField as SecretInput } from "./form-controls";
 import { MemorySettings } from "./assistant";
 import { ProjectLocation } from "./project-navigation";
 import { assignedTo } from "./task-views.mjs";
@@ -12,8 +13,6 @@ import {
   Folder,
   Clock,
   ClipboardList,
-  Eye,
-  EyeOff,
   Users,
 } from "lucide-react";
 import { people } from "./shared";
@@ -36,7 +35,7 @@ import {
 } from "./shared";
 
 import { StaffMetrics, TeamReview } from "./staff";
-const Session = createContext(null);
+export const Session = createContext(null);
 export const accountExpired = () =>
   window.dispatchEvent(new Event("khp-expired"));
 async function call(user, input) {
@@ -58,29 +57,9 @@ async function call(user, input) {
   }
   return data;
 }
-function PasswordField({ label, value, set, current = false }) {
-  const [visible, toggle] = useState(false);
-  return (
-    <label className="field">
-      <span>{label}</span>
-      <div className="secret">
-        <input
-          type={visible ? "text" : "password"}
-          required
-          autoComplete={current ? "current-password" : "new-password"}
-          maxLength={200}
-          value={value}
-          onChange={(e) => set(e.target.value)}
-        />
-        <Btn
-          className="ghost"
-          icon={visible ? EyeOff : Eye}
-          label={(visible ? "Hide " : "Show ") + label.toLowerCase()}
-          onClick={() => toggle(!visible)}
-        />
-      </div>
-    </label>
-  );
+// Keep the reference service's historical input limit isolated to that service.
+function PasswordField(props) {
+  return <SecretInput {...props} maxLength={200} />;
 }
 function ServiceSignIn() {
   const [email, identify] = useState(""),
@@ -472,7 +451,7 @@ export function Logout() {
 }
 export function AccountPage({ TaskList }) {
   const { info, change } = useContext(Session);
-  const { d, go, open, send, page, pid, say, busy } = use();
+  const { d, go, open, send, page, pid, say, busy, remote } = use();
   const tab = pid || (page === "Settings" ? "Preferences" : "Overview");
   const line = d.supervisor,
     reports = d.directReports,
@@ -503,7 +482,7 @@ export function AccountPage({ TaskList }) {
     <div className="profileHome">
       <Heading
         actions={
-          info.browserDemo ? (
+          !process.env.KHP_AUTH && info.browserDemo ? (
             <Btn icon={UserRound} onClick={() => go("Preview")}>Switch demo profile</Btn>
           ) : (
             <Btn icon={LogOut} onClick={() => open("Sign out")}>
@@ -546,7 +525,7 @@ export function AccountPage({ TaskList }) {
               {myRequests > 0 && <em>{myRequests}</em>}
               <ChevronRight size={15} />
             </button>
-            {info.browserDemo ? (
+            {!process.env.KHP_AUTH && info.browserDemo ? (
               <p>This demo uses sample data. Changes stay in this browser.</p>
             ) : (
               <button className="item" onClick={() => open(label)}>
@@ -645,7 +624,9 @@ export function AccountPage({ TaskList }) {
                 </Btn>
               </section>
             </>
-          ) : tab === "Security" && !info.browserDemo ? (
+          ) : process.env.KHP_AUTH && tab === "Security" ? (
+            <remote.Security />
+          ) : !process.env.KHP_AUTH && tab === "Security" && !info.browserDemo ? (
             <>
               <section className="panel box stack">
                 <h2>Account security</h2>
@@ -763,7 +744,7 @@ export function AccountPage({ TaskList }) {
                   Studio time zone <small>Asia/Dhaka (UTC+6)</small>
                 </div>
               </section>
-              {!info.deployed && (
+              {!process.env.KHP_AUTH && !info.deployed && (
                 <section className="panel box stack">
                   <h2>Local preview</h2>
                   <p>

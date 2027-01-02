@@ -6,13 +6,13 @@ import {boardDragType} from './projectBoardDrag'
 import './boardTeam.css'
 export const boardTitles={Scenes:'Scenes',Departments:'Departments','Beat Board':'Step board',main:'Freeform',planning:'Planning',storyboard:'Storyboard'}
 export function boardFromURL(){
- const p=new URLSearchParams(parent.location.search),board=p.get('board')
+ const p=new URLSearchParams(process.env.KHP_AUTH?parent.qStudio.boardQuery||'':parent.location.search),board=p.get('board')
  return board==='main'&&['Departments','Scenes','Beat Board'].includes(p.get('boardMode')||'')?p.get('boardMode'):board
 }
 type Tab={name:string;hidden?:boolean;removed?:boolean}
 function all(doc:Y.Doc){
  const tabs=doc.getMap<Tab>('boardTabs')
- const ids=[...new Set([...Object.keys(boardTitles),...tabs.keys(),...(parent.qStudio.board?[parent.qStudio.board]:[])])]
+ const ids=[...new Set([...Object.keys(boardTitles),...tabs.keys(),...(!process.env.KHP_AUTH&&parent.qStudio.board?[parent.qStudio.board]:[])])]
  return ids.map(id=>({id,name:boardTitles[id]||'Mood board',...tabs.get(id)}))
 }
 export function firstBoard(doc:Y.Doc,preferred:string){

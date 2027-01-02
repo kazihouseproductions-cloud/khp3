@@ -58,7 +58,7 @@ export function accessRows(d, kind, target, draft) {
     who.startsWith("team:")
       ? pick(org.teams, who.slice(5))?.name
       : org.people[who.slice(5)]?.name;
-  const reviewed = projectMode ? projectRules(d, target, draft) : draft;
+  const reviewed = projectMode && !process.env.KHP_AUTH ? projectRules(d, target, draft) : draft;
   const projects = d.projects.map((p) =>
     projectMode
       ? p.id !== target
@@ -73,6 +73,12 @@ export function accessRows(d, kind, target, draft) {
   );
   const grants = new Map();
   function effectiveUser(p, key) {
+    if (process.env.KHP_AUTH && !Object.keys(draft).length) {
+      const reason = projectMode && d.effective?.[key];
+      if (reason) return { ok: reason.visible, why: reason.reasons.join(" · ") };
+      const ok = p.participants.includes(key);
+      return { ok, why: ok ? "Current access" : "No grant" };
+    }
     const source = accessSource(org, projects, p, key);
     if (
       projectMode &&

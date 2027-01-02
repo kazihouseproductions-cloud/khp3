@@ -1,6 +1,6 @@
 // @ts-check
 import { taskStatus } from "./task-status.mjs";
-import { day } from "./seed.mjs";
+import { day } from "./business-date.mjs";
 import { scopes } from "./module-model.mjs";
 
 // Both editors can use the existing board service. Only the original

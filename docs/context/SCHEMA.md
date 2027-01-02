@@ -1,13 +1,18 @@
 # Frontend data shapes and validation
 
+For KHP3 use the [session and account responses](../backend/API-ACCESS.md#sign-in-and-sessions) and [project review schema](../backend/API-ACCESS.md#initial-project-access). The UI distinguishes `anonymous`, `password_required` and `active`. An opaque device ID cannot authenticate. Account switches invalidate private views. Never persist a secret, invitation or CSRF value with a form or review. [Component mappings](../backend/API-FRONTEND.md#khp3-screen-integration) distinguish view models from wire responses.
+
 The handoff uses JavaScript modules and JSX. The new modules opt into TypeScript checking with @ts-check and import types from [desk-types.d.ts](../../portal/desk-types.d.ts). Types describe the subset used by the browser. They do not create server fields or validate JSON at runtime. Portal has no Zod schema for these flows. Native form constraints and small parsing functions check input before the existing service validates shared writes.
 
 ## Assistant and image data
 
-The objects below describe the [QBoard AI pilot](QBOARD-AI-PLAN.md) and proposed adapter. They add no database columns or live endpoints.
+The [KHP AI plan](QBOARD-AI-PLAN.md) describes the service adapter. These frontend changes add no database columns or live endpoints.
+
+- In standard local Portal, `deployed === false`, no browser demo and absent `d.ai` enable `capabilities(d).local`. The service flags remain off. `draftOnly` marks eligible project image cards for prompt preparation. An explicit denied or unsupported envelope never enables the local path.
+- Local chat, personal preferences and project-specific notes live in component memory and clear on reload, account change or access reset. Reviewed tasks use existing task operations with a revision and request key. No local AI receipt or shared memory record is created.
 
 - `ai-model.mjs` reads an optional `d.ai` envelope. A protected assistant requires version 1, ask and history flags plus at least one visible project with `projects[id].ask`. Actions and memory have individual flags and require receipts. Image eligibility is independent. It requires an active editable Writer project and a board grant at `projects[project].images[board]` with edit, createFile, external, budget and allowedAudience all true, plus audience and estimate. Missing grants hide creation.
-- Turns carry a conversation ID, request ID, project ID or explicit `*`, question and optional selection. Accepted reference kinds are brief, task, board, shot, card, file and project message. The client resolves ID, project and optional clip, card or version against the current projection. It ignores supplied destination URLs. Answers may include checkedAt, partial coverage, choices or an empty, indexing or unavailable state.
+- Turns carry a conversation ID, request ID, inferred project ID or `*` for the permitted workspace, question and optional selection. Accepted reference kinds are brief, task, board, shot, card, file and project message. The client resolves ID, project and optional clip, card or version against the current projection. It ignores supplied destination URLs. Answers may include checkedAt, partial coverage, choices or an empty, indexing or unavailable state.
 - Proposal intents are create, assign, memory, forget and switch. The demo binds the original input to a user, project, content revision and ten-minute review. The decision carries only requestId and confirm or cancel. A receipt includes requestId, proposal, intent, project and the task ID where applicable. A synthetic task may have `demoSourceTask`, rendered only if the original task is still accessible in that project.
 - Chat and unsent text stay in component memory. Demo personal preferences use per-profile sessionStorage for this tab. Project decisions use the synthetic workspace. Entries carry ID, wording, project, source, changed time and optional expiry. The demo is a shared-device fixture and provides no protected storage guarantee. It never stores private chat transcripts in a workspace export.
 - Writer uses a generator placement, existing directed `moodConnections`, `inputOrder`, and explicit `excerpts` with `from`, `to` and a source stamp for notes marked `mergedComments`. Settings are stylePrompt, aspect and quality. The node stores imageJob while outstanding, imageStamp after attachment and generated as a file ID and version. Previews carry that reference. A changed input or invalid range requires review. No provider output bytes or private assistant memory enter the Writer document.
@@ -146,6 +151,8 @@ A project card post contains a verified board link and a relative `#/Moodboard/{
 ### Project access drafts
 
 The project dialog derives rows from the current projection. Admin drafts are keyed by `user:{id}` or `team:{id}`. Values use the existing organization rules. `allow` applies to this project and `tree` includes subprojects. `deny` and `exclude` block the project and branch respectively. `inherit` removes the direct rule. Effective access can remain through another source. The directory filters by name, available email and team or role detail. A non-admin sharer can only change the permitted direct member IDs. Locked accounts remain visible.
+
+For new projects the picker maps people and department identities to `person_ids` and `department_ids`. The reference save stores the description in workspace settings. Production department labels are independent from organization grants. See [planned project columns and relations](../backend/DATABASE-PEOPLE.md#projects-and-effective-rights).
 
 ### Project module example
 

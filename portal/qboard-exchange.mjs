@@ -175,6 +175,7 @@ function boardCopy(board) {
   return {
     id,
     title: label(board.title, 80) || "Personal board",
+    ...(board.folder ? {folder:label(board.folder,120)} : {}),
     cards,
     edges,
   };
@@ -222,6 +223,8 @@ export function reviewPackage(d, local, file, project) {
           calendar: label(m.calendar, 60) || "Personal",
           project: label(m.project),
           remind: m.remind === true,
+          ...(m.zone ? {zone:label(m.zone,80)}:{}),
+          ...(Number.isInteger(m.minutes)?{minutes:m.minutes}:{}),
           time: /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(m.time) ? m.time : "",
         },
         m.title,
@@ -256,7 +259,7 @@ export function reviewPackage(d, local, file, project) {
   }
   const p = projectFor(d, project);
   if (file?.format && file.format !== "qboard-plans-1")
-    throw Error("Choose a QBoard plan or personal export.");
+    throw Error("Choose a project plan or personal export.");
   if (file?.format && file.project !== project)
     throw Error("The export belongs to a different project.");
   if (!Array.isArray(file?.tasks) || file.tasks.length > 3000)

@@ -1,0 +1,63 @@
+{
+  "review": "FE-071",
+  "scope": "Loopback only · synthetic data",
+  "viewports": [
+    [
+      1366,
+      820
+    ],
+    [
+      375,
+      820
+    ]
+  ],
+  "difference": "Percent of pixels with a maximum absolute RGB difference above 24",
+  "desktopMobile": {
+    "sheet": [
+      "3.4",
+      "7.5"
+    ],
+    "script": [
+      "3.0",
+      "5.9"
+    ],
+    "word": [
+      "2.4",
+      "3.9"
+    ],
+    "slides": [
+      "2.0",
+      "3.9"
+    ],
+    "story": [
+      "6.2",
+      "11.0"
+    ],
+    "cut": [
+      "5.0",
+      "4.0"
+    ],
+    "mood": [
+      "17.8",
+      "2.2"
+    ]
+  },
+  "assets": {
+    "assets/main-RSQTY5D7.js": "180e08c4a9640b45e93460f529475a9a04fe69c0a74fb9ba4f4ab02a613673f9",
+    "assets/inter-latin-wght-normal-NRMW37G5.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+    "assets/main-QKWSMYJP.css": "011a7e9432a39b4af7098014870876eb9661c8c7aaa31d0b6cc02ad0c9d958b8",
+    "assets/writer-URQH7UCY.js": "584e02dc24f5e59ec7a14d5c116a04c506d17194cc3f471c71d1926259fd5bcf",
+    "assets/bengali-regular-5MTMLOV5.ttf": "32b4aeb731e3819d7a31216c885208a96e402ceeebb30fc39723b99220708fef",
+    "assets/bengali-bold-DW2KEIQN.ttf": "96cc17640329810e2ac1b53d61ec4f429ba9bf729d4f37623a296581d79a5133",
+    "assets/noto-sans-bengali-regular-AMSPCL36.ttf": "9bb35b3547829ecc42041b6017e87fd4c5f1da1edcd00f59171777050f346018",
+    "assets/noto-sans-bengali-bold-C27FT5SS.ttf": "22c9ff99baca4d31c531ce450a1369beed889467e1ad964f4b8a6f810aa46955",
+    "assets/writer-CUBFIV7E.css": "aba8ad6782f49a0ce252feca419e0a67776248a0d7286a5c93522f611506e975",
+    "assets/pdf-IVLTMKSS.js": "30cfe7ba64763eabd70f5650e4465b12c5181cde0e4c79d7e04ad730ecebe347",
+    "assets/pdfworker-TMVSBJWS.js": "894b8b6737f8abf81615164cdf597648b7bdfb5f0765c8e003ba8498efa591ca",
+    "assets/flow-5ACBC7RW.js": "13b4418b8ef144fffc107df5c74f076be4df0caa23399918d021325940d157a8",
+    "assets/flow-HIN2WBLS.css": "6e44508da3069e860c4aac4694f66617cccafd24ee84a829e2f02b854c5a1e75",
+    "assets/encoder-5TJLGF7R.js": "17b8050cc2c66e23110e41219f825ea40f3486b722aa7dad05c33f601513bbb7",
+    "index.html": "0f552fd8edac287b561d400449c7e3da4331d64fafdff8751f5c5b1bef78d636"
+  },
+  "comparisonNote": "Original editor captures refreshed at both sizes after two-account edits. Planning pairs are FE-008. Task delivery and discussion results are in the walkthrough."
+}

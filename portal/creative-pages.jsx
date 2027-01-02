@@ -229,10 +229,10 @@ export function SourceButton({ r }) {
           onClick={() =>
             r.kind === "File"
               ? open("File details", { file: r.id, v: r.version })
-              : go(...sourceRoute(d, r))
+              : go(...(process.env.KHP_AUTH && r.sourceRoute || sourceRoute(d, r)))
           }
         >
-          {label}
+          {process.env.KHP_AUTH && r.sourceLabel || label}
         </button>
         <small>
           {r.kind === "File" ? (

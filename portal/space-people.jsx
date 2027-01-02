@@ -36,7 +36,7 @@ export function TeamForm() {
     ctx = scopeData(d, modal.space);
   const [team, set] = useState(
     () =>
-      pick(ctx.space.groups, modal.group) || {
+      modal.team || pick(ctx.space.groups, modal.group) || {
         name: "",
         symbol: "",
         description: "",
@@ -64,7 +64,7 @@ export function TeamForm() {
           ...team, roles:Object.fromEntries(team.members.map(k=>[k,team.roles[k]||{writer:"View",flow:"View"}]))
         } },
         action === "group" ? "Team saved" : "Team removed",
-      )
+      ) && !process.env.KHP_AUTH
     )
       show(null);
   }
@@ -265,7 +265,7 @@ export function TeamForm() {
   );
 }
 export function PeoplePane({ ctx, compact = false }) {
-  const { go, d, open, send, sub } = use();
+  const { go, d, open, send, sub, refresh, remote } = use();
   const { space, members, tasks, division, target } = ctx;
   const [q, find] = useState(""),
     [group, set] = useState(!compact && pick(space.groups, sub) ? sub : ""),
@@ -315,7 +315,7 @@ export function PeoplePane({ ctx, compact = false }) {
       {!division && !compact && space.manage && (
         <section className="spStack" aria-label="Project tools">
           <h3>Project tools</h3>
-          <small>Turning a tool off preserves its documents and tasks. {d.browserDemo?"This applies to every demo profile.":"This setting applies to this browser only."}</small>
+          <small>Turning a tool off preserves its documents and tasks. {process.env.KHP_AUTH ? "" : d.browserDemo?"This applies to every demo profile.":"This setting applies to this browser only."}</small>
           <div className="spBar">
           {[["writer","Cutroom"],["flow","SceneFlow and Storyboard"]].map(([key,label])=>{
             const enabled=target.moduleFlags?.[key]!==false;
@@ -325,6 +325,10 @@ export function PeoplePane({ ctx, compact = false }) {
             </button>
           })}
           </div>
+          {process.env.KHP_AUTH && (
+            <remote.ToolAccess key={target.policyVersion} embedded project={target} refresh={refresh}
+              people={target.participants.map(k => ({id:k,display_name:name(k)}))} />
+          )}
         </section>
       )}
       {!!space.groups.length && (
@@ -475,7 +479,7 @@ export function ChartPane({ ctx }) {
     y: i === 0 ? 24 : 148 + Math.floor((i - 1) / 3) * 116,
     links: i === 0 ? ids.slice(1) : [],
   }));
-  const nodes = draft ?? (space.chart.length ? space.chart : starter),
+  const nodes = draft ?? (space.chart.length || (process.env.KHP_AUTH && Number(space.chartRecord?.version)>1) ? space.chart : starter),
     current = pick(nodes, active);
   const width = Math.max(625, ...nodes.map((n) => n.x + 212)),
     height = Math.max(325, ...nodes.map((n) => n.y + 98));

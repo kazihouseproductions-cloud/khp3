@@ -1,0 +1,42 @@
+# Opt in only with compose.vectors.yaml on a qualified isolated installation.
+services:
+  embedding:
+    image: khp3-embedding:local
+    build:
+      context: ../..
+      dockerfile: deploy/khp3/Dockerfile
+      target: embedding
+    user: "12003:12003"
+    profiles: [vectors]
+    network_mode: none
+    read_only: true
+    restart: unless-stopped
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1.0
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ulimits:
+      core: 0
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m"]
+    environment:
+      KHP_BGE_PROFILE: ${KHP_BGE_PROFILE:?reviewed encoder digest required}
+    volumes:
+      - ${KHP_DATA_ROOT}/bge:/models:ro
+      - ${KHP_DATA_ROOT}/encoder-ipc:/run/khp-embed
+    logging:
+      driver: json-file
+      options: {max-size: "1m", max-file: "2"}
+  api:
+    environment:
+      KHP_BGE_PROFILE: ${KHP_BGE_PROFILE:?reviewed encoder digest required}
+    volumes:
+      - ${KHP_DATA_ROOT}/search-ipc:/run/khp-search:ro
+  worker:
+    environment:
+      KHP_INFERENCE_FLOOR_MIB: ${KHP_INFERENCE_FLOOR_MIB:-0}
+      KHP_BGE_PROFILE: ${KHP_BGE_PROFILE:?reviewed encoder digest required}
+    volumes:
+      - ${KHP_DATA_ROOT}/encoder-ipc:/run/khp-embed:ro
+      - ${KHP_DATA_ROOT}/search-ipc:/run/khp-search

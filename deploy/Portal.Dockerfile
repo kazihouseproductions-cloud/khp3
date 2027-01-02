@@ -10,5 +10,5 @@ COPY portal/studio/source/modules/type/ ./portal/studio/source/modules/type/
 ENV PORTAL_MODE=production PORTAL_STORE=/data PORTAL_PORT=4318 PORTAL_CONTAINER=1 PORTAL_BUILD=prebuilt NODE_ENV=production
 USER node
 EXPOSE 4318
-HEALTHCHECK --interval=30s --timeout=6s --retries=3 CMD node -e "const req=require('node:http').get({host:'127.0.0.1',port:4318,path:'/health',headers:{host:'portal.synology.me'}},r=>process.exit(r.statusCode===200?0:1));req.on('error',()=>process.exit(1))"
+HEALTHCHECK --interval=30s --timeout=6s --retries=3 CMD node -e "const req=require('node:http').get({host:'127.0.0.1',port:4318,path:'/health',headers:{host:new URL(process.env.PORTAL_ORIGIN||'https://portal.synology.me').host}},r=>process.exit(r.statusCode===200?0:1));req.on('error',()=>process.exit(1))"
 CMD ["node","portal/protected.mjs"]

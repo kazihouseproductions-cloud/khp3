@@ -1,0 +1,41 @@
+# PC loopback preview only. Exclude this overlay and relay from Synology packages.
+services:
+  relay:
+    image: khp3-cloud-preview:local
+    build:
+      context: ../..
+      dockerfile: deploy/khp3/Dockerfile
+      target: cloud_preview
+    restart: "no"
+    user: "12003:12003"
+    networks: [outbound]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from pathlib import Path; exit(0 if Path('/run/khp-cloud/relay.sock').is_socket() else 1)"]
+      interval: 10s
+      timeout: 4s
+      retries: 4
+    read_only: true
+    mem_limit: 96m
+    memswap_limit: 96m
+    cpus: 0.25
+    pids_limit: 16
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ulimits:
+      core: 0
+    secrets: [openai]
+    volumes: [cloud-socket:/run/khp-cloud]
+    logging:
+      driver: none
+  api:
+    environment:
+      KHP_STAGING_OPENAI: "1"
+      KHP_PREVIEW_ORIGIN: ${KHP_PREVIEW_ORIGIN:?loopback preview required}
+    volumes: [cloud-socket:/run/khp-cloud:ro]
+networks:
+  outbound: {}
+volumes:
+  cloud-socket:
+secrets:
+  openai:
+    file: ${KHP_OPENAI_KEY_FILE:?provide a local path only}

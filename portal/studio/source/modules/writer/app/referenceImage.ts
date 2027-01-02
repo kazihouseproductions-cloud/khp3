@@ -56,3 +56,18 @@ export async function referenceThumbnail(file: File, usage: 'reference'|'icon' =
   }
 }
 
+
+export async function projectReference(file:File):Promise<string>{
+  if(process.env.KHP_AUTH)return parent.qStudio.upload(file)
+  return referenceThumbnail(file)
+}
+
+// Generated artwork must pass the same project and image checks as a file.
+export async function storeRaster(src:string,comment=false):Promise<string>{
+  if(!process.env.KHP_AUTH)return src
+  const match=/^data:image\/(jpeg|png|webp);base64,(.+)$/i.exec(src)
+  if(!match)throw Error("Choose a raster image.")
+  const data=Uint8Array.from(atob(match[2]),c=>c.charCodeAt(0))
+  const file=new File([data],"Artwork-"+crypto.randomUUID()+"."+match[1],{type:"image/"+match[1]})
+  return comment?parent.qStudio.uploadComment(file):projectReference(file)
+}

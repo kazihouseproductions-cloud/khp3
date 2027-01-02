@@ -3,10 +3,10 @@ import { use, Btn, id, pick, endpoint } from "../shared";
 import { visibleStoryboard } from "../production.mjs";
 export { visibleStoryboard };
 import { studioParams, studioRoute } from "./routes.mjs";
-import { capabilities, imagePolicy, reference, source } from "../ai-model.mjs";
+import { imagePolicy, reference, source } from "../ai-model.mjs";
 import { groupDocument } from "../module-groups.mjs";
 import { moodParams } from "./mood-file.mjs";
-import { day } from "../seed.mjs";
+import { day } from "../business-date.mjs";
 import {
   projectPosts,
   visibleJobs,
@@ -26,6 +26,7 @@ export function storyPage(
   mode = "storyboard",
   shot = "",
   panel = "",
+  documentId = "",
 ) {
   const record = d.storyboards?.find((b) => b.project === project);
   const flow = d.boards.find(
@@ -34,7 +35,7 @@ export function storyPage(
   return studioRoute({
     project,
     module: "flow",
-    flow: record?.flow || flow?.id || "studio",
+    flow: documentId || record?.flow || flow?.id || "studio",
     ...(record?.script ? { script: record.script } : {}),
     mode,
     shot,
@@ -48,7 +49,7 @@ export function StudioFrame({ frame, board, point }) {
       {
         type: "khp:threads",
         ai: {
-          ask: capabilities(d).ask && !!source(d, p.id, reference("board", board)),
+          ask: !!source(d, p.id, reference("board", board)),
           image: imagePolicy(d, p.id, board.id),
         },
         project: p.id,

@@ -1,3 +1,4 @@
+import { studioRoute } from "./studio/routes.mjs";
 import { ancestry } from "./organization.mjs";
 
 export const tools = ["Moodboard", "Cutroom", "SceneFlow"];
@@ -35,9 +36,17 @@ export function locateFrame(board, r) {
     !r.feedback &&
     sameMedia(shot) &&
     r.sourceTime >= shot.offset &&
-    r.sourceTime < shot.offset + shot.length
-  )
-    return moment(board, shot, shot.start + r.sourceTime - shot.offset);
+    r.sourceTime < shot.offset + shot.length * (shot.speed || 1)
+  ) {
+    if(shot.fps) {
+      const frame=Math.round((r.sourceTime-shot.offset)*shot.fps);
+      const previous=Math.round((r.at-shot.start)*shot.fps);
+      const index=previous>=0 && previous<Math.round(shot.length*shot.fps) &&
+        Math.floor(previous*shot.speed)===frame?previous:Math.ceil(frame/shot.speed);
+      if(index<Math.round(shot.length*shot.fps) && Math.floor(index*shot.speed)===frame)
+        return moment(board,shot,shot.start+index/shot.fps);
+    } else return moment(board, shot, shot.start + r.sourceTime - shot.offset);
+  }
   const saved = shot?.takes?.find(sameMedia);
   return { ...r, take: saved?.take ?? r.take, archived: true };
 }
@@ -71,6 +80,19 @@ export function parseFrame(token) {
 export function sourceRoute(d, r) {
   const b = d.boards.find((x) => x.id === r.id && x.type === r.kind);
   if (!b) return [];
+  if (b.record?.checkpoint_id) {
+    const project=b.project;
+    if (b.record.kind==="story") return studioRoute({project,flow:b.id,mode:"storyboard"});
+    if (b.record.kind==="cut") {
+      const point=locateFrame(b,r);
+      return studioRoute({project,flow:b.id,...(r.clip&&!point.archived?
+        {source:r.clip,at:point.at,anchor:"moment",mode:"view"}:{})});
+    }
+    const route=studioRoute({project,module:"writer",script:b.id,
+      ...(r.scene?{anchor:r.scene}:r.image||r.card?{card:r.image||r.card}:{})});
+    if (b.record.kind==="mood")route[0]="Moodboard";
+    return route;
+  }
   const args = [r.kind, b.project, r.id];
   if (r.scene) args.push(r.scene);
   else if (r.image || r.card) args.push(encodeURIComponent(r.image || r.card));
@@ -262,7 +284,9 @@ export function moment(b, shot, at = shot.start) {
     shot: shot.shot,
     take: shot.take,
     at,
-    sourceTime: shot.offset + at - shot.start,
+    sourceTime: shot.fps ?
+      shot.offset + Math.floor(Math.round((at-shot.start)*shot.fps)*shot.speed)/shot.fps :
+      shot.offset + at - shot.start,
   };
 }
 

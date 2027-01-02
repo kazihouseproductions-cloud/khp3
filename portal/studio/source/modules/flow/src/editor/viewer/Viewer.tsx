@@ -1,4 +1,5 @@
 import { useMediaUrl } from "../review/reviewCommon";
+import { bufferWindow } from "../media/buffering.mjs";
 import { Film, MessageSquarePlus, Minimize, Upload, X } from "lucide-react";
 import {
   type RefObject,
@@ -354,12 +355,33 @@ export default function Viewer({
     return () => document.removeEventListener("fullscreenchange", changed);
   }, []);
   const url = media.id === id ? media.url : undefined;
+  const [buffer, setBuffer] = useState({ahead: 0, target: 3, waiting: false});
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !url) return;
+    const update = () => {
+      const waiting = video.readyState < 2 || (video.readyState < 3 && playing);
+      const stats = bufferWindow(video.buffered, video.currentTime, video.duration);
+      setBuffer({ ...stats, waiting });
+    };
+    const events = ["loadstart", "progress", "waiting", "canplay", "loadeddata", "playing", "seeked"];
+    for (const event of events) video.addEventListener(event, update);
+    update();
+    return () => { for (const event of events) video.removeEventListener(event, update); };
+  }, [url, videoRef, playing]);
   const position = clip
     ? Math.max(0, clip.offset + (time - clip.start) * (clip.speed ?? 1))
     : 0;
   const sync = useCallback(() => {
     const el = videoRef.current;
-    if (!el || !url || !el.readyState) return;
+    if (!el) return;
+    // At an exclusive out point the current clip disappears. The browser
+    // may still have the preceding video buffered, including its audio.
+    if (!url) {
+      el.pause();
+      return;
+    }
+    if (!el.readyState) return;
     if (!playing) el.pause();
     const goal = Math.min(
       position,
@@ -715,7 +737,7 @@ export default function Viewer({
           <X size={13} />
         </button>
       )}
-      {(!clip || error || !url || buffering) && (
+      {(!clip || error || !url || buffering || buffer.waiting) && (
         <div className="sf-preview-message">
           {empty ? (
             <>
@@ -757,6 +779,14 @@ export default function Viewer({
                       : "Gap"
                     : "No video at the playhead"}
               </output>
+              {clip && v && (
+                <span style={{display:"grid",gap:6,justifyItems:"center",marginTop:8}}>
+                  <progress aria-label="Video buffered ahead" max={buffer.target}
+                    value={url ? Math.min(buffer.ahead, buffer.target) : undefined}
+                    style={{width:190,accentColor:"#56d6b0"}} />
+                  {url && <small>{buffer.ahead.toFixed(1)} s ready ahead</small>}
+                </span>
+              )}
             </p>
           )}
         </div>

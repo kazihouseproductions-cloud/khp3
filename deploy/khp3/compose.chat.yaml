@@ -1,0 +1,47 @@
+# Offline Qwen. Only the worker can reach the inference socket.
+services:
+  qwen:
+    image: khp3-qwen:local
+    build:
+      context: ../..
+      dockerfile: deploy/khp3/Dockerfile
+      target: qwen
+    network_mode: none
+    healthcheck:
+      test: ["CMD", "/usr/bin/python3", "-c", "from pathlib import Path; exit(0 if Path('/run/khp-qwen/model.sock').is_socket() else 1)"]
+      interval: 10s
+      timeout: 4s
+      retries: 8
+    restart: "no"
+    user: "12003:12003"
+    read_only: true
+    mem_limit: 2048m
+    memswap_limit: 2048m
+    cpus: 1.0
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ulimits:
+      core: 0
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m"]
+    volumes:
+      - ${KHP_DATA_ROOT:?dedicated model root required}/qwen:/models:ro
+      - model-socket:/run/khp-qwen
+    logging:
+      driver: json-file
+      options: {max-size: "1m", max-file: "2"}
+  worker:
+    environment:
+      KHP_LOCAL_CHAT: "1"
+      KHP_INFERENCE_FLOOR_MIB: ${KHP_INFERENCE_FLOOR_MIB:?measured minimum required}
+    volumes:
+      - model-socket:/run/khp-qwen:ro
+      - dialog-socket:/run/khp-dialog
+  api:
+    environment:
+      KHP_LOCAL_CHAT: "1"
+    volumes:
+      - dialog-socket:/run/khp-dialog:ro
+volumes:
+  model-socket:
+  dialog-socket:

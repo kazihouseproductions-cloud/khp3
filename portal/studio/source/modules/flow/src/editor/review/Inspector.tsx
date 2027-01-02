@@ -32,7 +32,7 @@ import {
   clipInfoForViewer,
   feedbackThreadSource,
 } from "../project/sharedReview";
-import { saveMedia } from "../project/storage";
+import { saveReviewMedia as saveMedia } from "../project/storage";
 import type {
   Clip,
   Command,
@@ -182,7 +182,7 @@ export default function Inspector(props: Props) {
     focusSeq,
     onPinFilter,
   } = props;
-  const allowFeedback = canReview(props.actor);
+  const allowFeedback = canReview(props.actor) && (!process.env.KHP_AUTH || parent.qStudio.canComment);
   const selectedClip =
     project.clips.find((c) => c.id === selected[0]) ?? activeClip;
   const displayClip = backendEnabled
@@ -1043,7 +1043,7 @@ export default function Inspector(props: Props) {
                   />
                 </>
               )}
-              {allowFeedback&&<button type="button" className="sendSelection" title="Click a note, then Shift-click another to select a range" onClick={()=>parent.qStudio.sendSelected()}>Turn into tasks</button>}
+              {allowFeedback&&(!process.env.KHP_AUTH || !parent.qStudio.view)&&<button type="button" className="sendSelection" title="Click a note, then Shift-click another to select a range" onClick={()=>parent.qStudio.sendSelected()}>Turn into tasks</button>}
               <div
                 data-filtered={
                   !noFilters || reverted || undefined
@@ -1276,7 +1276,7 @@ export default function Inspector(props: Props) {
                       actor={props.actor}
                       directory={props.directory}
                       onHover={item.image ? undefined : props.onHoverFeedback}
-                      canManage={canManageFeedback(
+                      canManage={(!process.env.KHP_AUTH || allowFeedback) && canManageFeedback(
                         item,
                         props.actor,
                         props.directory,

@@ -1,6 +1,6 @@
 # Projects and Divisions in KHP Portal
 
-This is a guide to the local Portal implementation of Studio Desk v72. Projects remains the first screen. A division is a department or group from Admin. Each workspace can have smaller teams.
+This is a guide to the local Portal implementation of Studio Desk v72. Start from My tasks and open Projects. A division is a department or group from Admin. Each workspace can have smaller teams.
 
 Under People, use Manage members to change access or New team to create a team inside the workspace. Choose one member at a time to set the local position and tool permissions. A title describes the work and the access role governs privileges. Team leads see attendance and delivery summaries for their members. Profile → My team also brings direct reports together across divisions.
 
@@ -17,8 +17,8 @@ Under People, use Manage members to change access or New team to create a team i
 
 ## Setup and access
 
-- An admin can create a root project. A project manager can create a subproject. Choose the parent, production type, departments, structure, workflow, dates and runtime. A series can generate seasons and episodes. Children use the existing branch grant rules.
-- The project options menu contains **Project settings**, **Manage phases** and **Members**. A cover selected from Files appears inside the workspace. Project lists stay thumbnail-free. Archive keeps links available. Admin deletion of a root project is reversible from **Trash** and hides the branch from project views until restored.
+- Admin can create a root. A project manager can add a child. Enter **Name**, choose **Inside**, and optionally add a **Description** and people or departments. Admin can assign a department. Subproject sharers can add eligible individuals. Use the picker repeatedly to add more, or remove a selection with its × button. In the local preview, Admin confirms access after creation. Cancelling that review leaves the project in place. KHP3 will [review both together](../docs/backend/API-ACCESS.md#initial-project-access).
+- The project options menu contains **Project settings**, **Manage phases** and **Edit access** or **View access**. Configure structure, type, dates, runtime and production departments in settings. A new board starts with To do, In progress and Completed. Add seasons or episodes individually under the appropriate parent. A cover selected from Files appears inside the workspace. Project lists stay thumbnail-free. Archive keeps links available. Admin deletion of a root project is reversible from **Trash** and hides the branch from project views until restored. The [KHP3 walkthrough](../docs/context/TESTING.md#khp3-frontend-checks) includes a separate reviewed series batch under Episodes.
 - **People** contains membership, member order and local teams. Use a position preset or select individual tabs and set module levels. Project membership is the outer access check. Tab choices from participating project teams combine. Admin and project managers retain editing rights. Division positions do not automatically confer project permissions.
 - **Sharing & permissions** controls directory collaboration for existing members. A more specific grant overrides an inherited one. Upload and module creation can be set separately. A shared link uses the recipient's own session. Underlying project file access, project membership and editor permissions are independent.
 - The org chart is a planning diagram. Approval routing and actual reporting lines remain in Admin. The chart supports assigned positions, connectors, drag, zoom, fit, saved layout and a shareable link.

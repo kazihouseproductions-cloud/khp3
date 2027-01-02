@@ -27,7 +27,10 @@ function composite(planes:Plane[],target:Paint){
  }
 }
 async function bitmap(url:string){
- if(!/^(?:\/media\/[a-fA-F0-9-]{36}$|data:image\/|blob:)/.test(url))throw Error('Choose an image from this project')
+ const admitted=process.env.KHP_AUTH
+  ? /^\/api\/v1\/files\/[a-f0-9-]{36}\/versions\/[a-f0-9-]{36}\/content$/.test(url)
+  : /^(?:\/media\/[a-fA-F0-9-]{36}$|data:image\/|blob:)/.test(url)
+ if(!admitted)throw Error('Choose an image from this project')
  const image=new Image();image.src=url;await image.decode()
  const canvas=sheet(),ctx=canvas.getContext('2d')!,r=Math.min(W/image.width,H/image.height)
  ctx.drawImage(image,(W-r*image.width)/2,(H-r*image.height)/2,r*image.width,r*image.height)
@@ -195,7 +198,7 @@ export default function StoryCanvas({player71,vertical71,pageTarget,tools41,pref
  function display(list:Plane[]){if(surface.current)composite(list,surface.current)}
  function repaint(next:Plane[],remember=true){
   if(remember){past.current.push(latest.current);if(past.current.length>14)past.current.shift();future.current=[]}
-  ensure42(next);latest.current=next;setPlanes(next);display(next);version.current++
+  ensure42(next);latest.current=next;setPlanes(next);display(next);version.current++;q.setDirty?.(true)
   if(!next.some(l=>l.id===active))choose(next.at(-1)!.id)
   clearTimeout(timer.current);timer.current=window.setTimeout(flush,650)
  }
@@ -215,7 +218,7 @@ export default function StoryCanvas({player71,vertical71,pageTarget,tools41,pref
       return {...rest,url:paint?sources.get(paint):undefined}
      }))
      if(version.current!==n)continue
-     const image=await q.upload(await encode(flat,'image/webp'))
+     const image=await q.upload(await encode(flat,process.env.KHP_AUTH?'image/png':'image/webp'))
      if(version.current!==n)continue
      await callback.current({layers,image,artWidth:W});saved.current=n
     }

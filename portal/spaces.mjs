@@ -683,6 +683,8 @@ export function productionRows(d, ids) {
       boards = d.boards.filter((b) => b.project === project);
     const rows = [];
     for (const b of boards) {
+      // Saved Studio headings already carry the correct route and edit rights in meta.items.
+      if (b.record?.kind==="script" && meta.items.some(i=>i.board===b.id && i.category==="Scenes")) continue;
       for (const s of b.scenes || [])
         rows.push({
           category: "Scenes",
@@ -741,6 +743,7 @@ export function productionRows(d, ids) {
           file: pic.file,
           version: pic.version,
           task: item.task,
+          ...(d.deployed && d.viewer && {canPlan:!!d.viewer.manage}),
           board: "picture:" + pic.file + ":" + pic.version,
         });
     return rows.map((row) => ({

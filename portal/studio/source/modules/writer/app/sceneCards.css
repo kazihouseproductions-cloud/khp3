@@ -142,3 +142,9 @@
 .sc-preview-cast small{display:block;font-weight:400;white-space:normal}.sc-board .sc-stage,.sc-board .sc-display-tools{min-width:0}.sc-board .sc-toolbar{align-items:center}.sc-board .sc-source-description{font:14px/1.45 var(--sans,system-ui)}
 .sc-heading .sc-heading-link{display:inline;background:transparent;border:0;padding:0;font:inherit;color:inherit;text-align:start;text-transform:inherit;white-space:normal;overflow-wrap:anywhere;cursor:pointer}.sc-heading-link:hover{text-decoration:underline}
 .pm-card[data-kind=folder]{min-width:220px;min-height:96px}.pm-card[data-cutout=true]:not(:hover):not([data-selected=true]){background:transparent;box-shadow:none;border-color:transparent}.pm-card[data-cutout=true] .pm-art{object-fit:contain;background:transparent}.pm-directory{white-space:nowrap;font-weight:500}.reports-workspace>.production-disclosure{flex:none}
+
+/* Fit the existing player to the same grid track as the other card faces. */
+.sc-card .sc-linked-cut{flex:1;min-height:0;overflow:auto}
+.sc-linked-cut .cut35{display:flex;flex-direction:column;height:100%;margin:0}
+.sc-linked-cut .cutScreen{flex:1;min-height:0;margin-inline:auto;max-width:100%}
+.sc-linked-cut .cutBar{flex:none}

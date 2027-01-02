@@ -18,7 +18,7 @@ import { recordChanges, workspaceView } from "./qboard-model.mjs";
 async function components() {
   const entry = new URL("./main.jsx", import.meta.url);
   const source = await readFile(entry, "utf8");
-  const bootstrap = source.lastIndexOf("if (!mountLocalEditor())");
+  const bootstrap = source.lastIndexOf("if (!process.env.KHP_AUTH && !mountLocalEditor())");
   assert.ok(bootstrap > 0);
   const result = await build({
     stdin: {
@@ -32,6 +32,7 @@ async function components() {
     jsx: "automatic",
     bundle: true,
     platform: "node",
+    define: { "process.env.KHP_AUTH": "false" },
     packages: "external",
     format: "cjs",
     write: false,

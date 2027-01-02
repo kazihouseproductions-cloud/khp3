@@ -15,6 +15,7 @@ export default [
   {
     files: [
       "portal/*.{jsx,mjs}",
+      "portal/connected/**/*.{jsx,mjs}",
       "portal/studio/*.{jsx,mjs}",
       "portal/prebuilt/studio.js",
       "portal/creative/*.{jsx,js,mjs}",

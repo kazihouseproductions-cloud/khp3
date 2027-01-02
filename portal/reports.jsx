@@ -7,7 +7,7 @@ import {
   Plus,
   CheckSquare,
 } from "lucide-react";
-import { day } from "./seed.mjs";
+import { day } from "./business-date.mjs";
 import { people, manager, MemberLink } from "./shared";
 import {
   typeLabel,
@@ -68,7 +68,7 @@ export function Reports() {
         ),
     )
     .sort((a, b) => b.events.at(-1).at - a.events.at(-1).at);
-  if (pid) return <RequestDetail request={pick(d.reports, pid)} />;
+  if (pid) return <RequestDetail key={pid} request={pick(d.reports, pid)} />;
   return (
     <>
       <Heading
@@ -139,7 +139,7 @@ export function Reports() {
               <span>
                 <button className="recordLink" onClick={() => go("Reports", r.id)}><strong>{requestTitle(r)}</strong></button>
                 <small>
-                  {r.id} · <MemberLink u={r.user} /> · {dates(r.date)}
+                  {r.id} · <MemberLink u={r.user} /> · {process.env.KHP_AUTH && !r.date ? "Updated " + stamp(r.at) : dates(r.date)}
                   {r.end && r.end !== r.date ? " – " + dates(r.end) : ""}
                 </small>
                 <small>
@@ -174,7 +174,8 @@ export function Reports() {
               <span>
                 {typeLabel(k)}
                 <small>
-                  <MemberLink u={d.reportRoutes[k].owner} /> · {d.reportRoutes[k].label}
+                  {d.reportRoutes[k] ? <><MemberLink u={d.reportRoutes[k].owner} /> · {d.reportRoutes[k].label}</>
+                    : "Check the assigned reviewer before sending."}
                 </small>
               </span>
             </div>
@@ -196,13 +197,59 @@ export function Reports() {
     </>
   );
 }
+function RequestEvidence({value,select,remaining=10}){
+  const {remote,send,busy}=use();
+  const [expanded,expand]=useState(value.length>0);
+  const [revision,refresh]=useState(0);
+  const [files,list]=useState([]);
+  const [problem,warn]=useState("");
+  useEffect(()=>{
+    if(!expanded)return;
+    const read=new AbortController();
+    remote.availableEvidence(read.signal).then(rows=>{
+      if(!read.signal.aborted){list(rows);warn("");}
+    }).catch(error=>{if(!read.signal.aborted)warn(remote.problem(error))});
+    return ()=>read.abort();
+  },[remote,expanded,revision]);
+  const upload=async e=>{
+    const file=e.target.files[0];
+    e.target.value="";
+    if(!file || busy || value.length>=remaining)return;
+    const saved=await send({op:"uploadEvidence"},"Private file verified",file);
+    if(!saved)return;
+    const item=saved.lastEvidence;
+    list(rows=>[item,...rows.filter(r=>r.version_id!==item.version_id)]);
+    select([...new Set([...value,item.version_id])]);
+    refresh(n=>n+1);
+  };
+  return <details open={expanded} onToggle={e=>expand(e.currentTarget.open)}>
+    <summary>Attach private evidence{value.length?" ("+value.length+")":""}</summary>
+    {expanded && <div className="stack">
+      <small>Only you and the assigned reviewer can open attached files. You can attach up to {remaining}.</small>
+      <input aria-label="Upload evidence" type="file" onChange={upload} disabled={busy || value.length>=remaining}/>
+      <Btn disabled={busy} onClick={()=>refresh(n=>n+1)}>Refresh evidence</Btn>
+      {files.map(item=>{
+        const key=item.version_id, active=value.includes(key);
+        return <label key={key} className="row">
+          <input type="checkbox" checked={active} disabled={busy || (!active && value.length>=remaining)}
+            onChange={()=>select(active?value.filter(id=>id!==key):[...value,key])}/>
+          {item.name}
+        </label>;
+      })}
+      {problem && <p role="alert">{problem}</p>}
+    </div>}
+  </details>;
+}
+
 const drafts = new Map();
 export function NewRequest() {
-  const { modal: m, go, d, say, send, busy } = use();
+  const { modal: m, go, d, say, send, busy, remote } = use();
+  const [review, preview] = useState(null);
+  const [evidence,select]=useState([]);
   const [kind, set] = useState(m.kind || "Leave");
   const key = (k) => [id, m.task, m.date, k].join("/");
   const init = (k) =>
-    drafts.get(key(k)) || {
+    (!process.env.KHP_AUTH && drafts.get(key(k))) || {
       date: m.date || day(),
       leaveType: "Casual",
       request: crypto.randomUUID(),
@@ -210,7 +257,7 @@ export function NewRequest() {
   const [form, edit] = useState(() => init(kind));
   const put = (change) => {
     const next = { ...form, ...change };
-    drafts.set(key(kind), next);
+    if (!process.env.KHP_AUTH) drafts.set(key(kind), next);
     edit(next);
   };
   const route = d.reportRoutes[kind],
@@ -230,6 +277,12 @@ export function NewRequest() {
   }
   async function submit(e) {
     e.preventDefault();
+    if (process.env.KHP_AUTH) {
+      const plan = await send({ ...form, type: kind, op:"reportPreview", evidence,
+        task:issueType(kind)?task?.id:undefined });
+      if (plan) preview(plan.caseReview);
+      return;
+    }
     const data = await send(
       {
         ...form,
@@ -252,25 +305,29 @@ export function NewRequest() {
       }
     }
   }
+  if (process.env.KHP_AUTH && review)
+    return <remote.CaseReview review={review} back={() => preview(null)} />;
   return (
     <form className="stack" onSubmit={submit}>
       <Field label="Request type">
         <Select
+          disabled={busy}
           value={kind}
           options={requestTypes.map((k) => [k, typeLabel(k)])}
           onChange={(k) => {
             set(k);
+            select([]);
             edit(init(k));
           }}
         />
       </Field>
-      <div className="row assignedTo">
+      {route ? <div className="row assignedTo">
         <Avatar link u={route.owner} s={29} />
         <div>
           <strong>Goes to <MemberLink u={route.owner} /></strong>
           <small>{route.label} · Only you and the assigned reviewer</small>
         </div>
-      </div>
+      </div> : <p>Review the recipient before sending your private request.</p>}
       {kind === "Leave" && (
         <Field label="Leave type">
           <Select
@@ -309,13 +366,14 @@ export function NewRequest() {
           onChange={(e) => put({ reason: e.target.value })}
         />
       </Field>
+      {process.env.KHP_AUTH && <RequestEvidence key={kind} value={evidence} select={select} />}
       {!issueType(kind) && (
         <small>
           Approval records a decision. Attendance entries remain unchanged.
         </small>
       )}
       <button disabled={busy} className="btn primary">
-        {busy ? "Sending…" : "Submit request"}
+        {busy ? "Sending…" : process.env.KHP_AUTH ? "Review request" : "Submit request"}
       </button>
     </form>
   );
@@ -323,6 +381,7 @@ export function NewRequest() {
 function RequestDetail({ request: r }) {
   const { d, go, send, busy, feed, offline } = use();
   const [note, write] = useState("");
+  const [evidence,select]=useState([]);
   const back = () =>
     history.state?.recordOrigin ? history.back() : go("Reports");
   const update = r && feed.find((f) => f.request === r.id);
@@ -343,15 +402,19 @@ function RequestDetail({ request: r }) {
     issue = issueType(r.type),
     dest = r,
     next = nextActor(r);
-  const escalation = dest.escalation && dest.escalation !== r.assigned;
+  const escalation = process.env.KHP_AUTH ? r.record.actions.includes("escalate") :
+    dest.escalation && dest.escalation !== r.assigned;
   async function act(status) {
     if (
       await send(
-        { op: "decision", id: r.id, status, note, expected: r.events.length },
+        { op: "decision", id: r.id, status, note, evidence, expected: r.events.length },
         "Request updated",
       )
-    )
+    ){
       write("");
+      select([]);
+      if(process.env.KHP_AUTH && status==="Escalated")go("Reports");
+    }
   }
   function button(status, label, primary = false, required = false) {
     return (
@@ -364,7 +427,8 @@ function RequestDetail({ request: r }) {
       </Btn>
     );
   }
-  const task = pick(d.tasks, r.task);
+  const linked=r.record?.linked_task;
+  const task = linked ? {...linked,project:linked.project_id} : pick(d.tasks, r.task);
   return (
     <div className="requestDetail">
       <div className="between">
@@ -411,6 +475,12 @@ function RequestDetail({ request: r }) {
               {r.system ? " · " + r.system : ""}
             </strong>
             <p className="prose">{r.reason}</p>
+            {r.record?.evidence?.map(file=>(
+              <a key={file.version_id} className="recordLink" download={file.name}
+                href={"/api/v1/files/"+file.file_id+"/versions/"+file.version_id+"/content"}>
+                {file.name}
+              </a>
+            ))}
             {task && (
               <div>
                 <Btn icon={CheckSquare} onClick={() => go(...taskRoute(task))}>
@@ -423,14 +493,14 @@ function RequestDetail({ request: r }) {
             <h2>Request history</h2>
             {r.events.map((x, i) => (
               <div className="item historyEvent" key={i}>
-                <Avatar link u={x.by} s={22} />
+                <Avatar link={!!x.by} u={x.by || x.actorName} s={22} />
                 <span>
                   <strong>
-                    {i ? x.status : <>Sent to <MemberLink u={x.assigned || r.assigned} /></>}
+                    {i ? x.status : <>Sent to {x.reviewerName && !x.assigned ? x.reviewerName : <MemberLink u={x.assigned || r.assigned} />}</>}
                   </strong>
-                  {x.status === "Escalated" ? <> · <MemberLink u={x.assigned}/></> : ""}
+                  {x.status === "Escalated" ? <> · {x.assigned ? <MemberLink u={x.assigned}/> : x.reviewerName}</> : ""}
                   <small>
-                    <MemberLink u={x.by} /> · {stamp(x.at)}
+                    {x.by ? <MemberLink u={x.by} /> : x.actorName} · {stamp(x.at)}
                   </small>
                   {x.note && <p className="prose">{x.note}</p>}
                 </span>
@@ -470,6 +540,8 @@ function RequestDetail({ request: r }) {
               />
             </Field>
           )}
+          {process.env.KHP_AUTH && author && r.status==="Needs information" && r.record.evidence.length<10 &&
+            <RequestEvidence value={evidence} select={select} remaining={10-r.record.evidence.length}/>}
           {next === id && !author && (
             <>
               {issue ? (
@@ -488,7 +560,7 @@ function RequestDetail({ request: r }) {
               {escalation &&
                 button(
                   "Escalated",
-                  "Escalate to " + name(dest.escalation),
+                  process.env.KHP_AUTH ? "Escalate to Operations" : "Escalate to " + name(dest.escalation),
                   false,
                   true,
                 )}

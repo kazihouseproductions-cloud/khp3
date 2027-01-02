@@ -4,6 +4,7 @@ import {ArrowDownAZ, ArrowUpAZ,GripVertical,Pencil,Plus,Trash2,Users} from 'luci
 import {editorOrigin} from './model'
 import {activeDepartments,departmentName} from './departments'
 import {placeCard,projectPlacements} from './projectBoard'
+import {studioMedia} from './studioMedia'
 import {JobList} from './ItemJobs'
 import './boardTeam.css'
 
@@ -24,7 +25,7 @@ export function crewDrag(e:DragEvent,ref:any){
 }
 function Avatar({person}:{person:Member}){
  const initials=parent.qStudio.code45(person.profile||person.name)||person.name.trim().split(/\s+/).map(p=>p[0]).slice(0,2).join('')
- return person.picture&&/^(\/media\/|data:image\/|https:\/\/)/.test(person.picture)?<img className="crewPic" draggable={false} src={person.picture} alt=""/>:<span className="crewPic">{initials.toUpperCase()}</span>
+ return person.picture&&(process.env.KHP_AUTH?studioMedia(person.picture):/^(\/media\/|data:image\/|https:\/\/)/.test(person.picture))?<img className="crewPic" draggable={false} src={person.picture} alt=""/>:<span className="crewPic">{initials.toUpperCase()}</span>
 }
 export function CrewCard({doc,item}){
  const team=useTeam(doc)

@@ -9,6 +9,7 @@ import {screenplayLayout} from './sceneLayout'
 import {ImageViewer} from './ImageViewer'
 import {dropArtworkOnComment} from './artworkTargets'
 import './inlineInk.css'
+import {storeRaster} from './referenceImage'
 import {postThread,type FeedbackAuthor} from './feedback'
 
 type Point={x:number;y:number}
@@ -16,7 +17,7 @@ type Background='transparent'|'white'|'black'
 type Stroke={color:string;width:number;points:Point[]}
 type Pin={anchor:string;scene:string;x:number;y:number;w:number;h:number}
 type Space={anchor:string;scene:string;margin:boolean;side:'left'|'right'}
-type Group={background:Background;space:Space;strokes:Stroke[];id:string}
+type Group={background:Background;space:Space;strokes:Stroke[];id:string;revision?:number}
 type Basis={left:number;top:number;scale:number}
 type Placement={id:string;ref:ImageRef;left:number;top:number;width:number;height:number}
 type Props={me:FeedbackAuthor;doc:Y.Doc;active:boolean;visible:boolean;readOnly?:boolean;close:()=>void;showMargin:()=>void;notify:(message:string)=>void}
@@ -139,12 +140,25 @@ export function Doodle({me,doc,active,visible,readOnly=false,close,showMargin,no
     path.current?.setAttribute('d',(path.current.getAttribute('d')||'')+' L'+(e.clientX-g.origin.left)+' '+(e.clientY-g.origin.top))
   }
   function commit(group:Group){
+    const revision=group.revision=(group.revision||0)+1
+    if(!process.env.KHP_AUTH||!group.strokes.length)return place(group)
+    const task=(async()=>{
+      // Coalesce adjacent pointer releases and ignore a replaced or undone stroke.
+      await new Promise(resolve=>setTimeout(resolve,200))
+      if(group.revision!==revision||doc.isDestroyed)return
+      const src=await storeRaster(raster(group.strokes,bounds(group.strokes),group.background))
+      if(group.revision===revision&&!doc.isDestroyed&&!parent.qStudio.view)place(group,src)
+    })()
+    parent.qStudio.trackArtwork(task)
+    task.catch(()=>notify('Could not upload the drawing. Check project upload access.'))
+  }
+  function place(group:Group,saved?:string){
     if(!field(group.space.anchor))return
     const {scene,anchor,margin,side}=group.space,owner=sceneKey(scene)
     const prior=imagesFor(doc,owner).find(r=>r.id===group.id)
     doc.transact(()=>{
       if(!group.strokes.length){if(prior)removeImage(doc,prior);pins.delete(group.id);return}
-      const box=bounds(group.strokes),src=raster(group.strokes,box,group.background)
+      const box=bounds(group.strokes),src=saved||raster(group.strokes,box,group.background)
       if(prior)replaceImage(doc,prior,src);else group.id=storeImage(doc,owner,src,'Doodle','Concept')
       if(margin){
         const page=field(anchor)?.closest('.sp-sheet')?.getBoundingClientRect(),boardSide=host.current?.parentElement?.dataset.artSide||'right'
@@ -158,10 +172,22 @@ export function Doodle({me,doc,active,visible,readOnly=false,close,showMargin,no
     measure()
   }
   const caption53=useRef<HTMLTextAreaElement>(null)
+  const sending=useRef(false)
   function send53(){
+    if(sending.current||readOnly)return
+    sending.current=true
+    const task=postDrawing().catch(()=>notify("Could not upload drawing feedback.")).finally(()=>{sending.current=false})
+    if(process.env.KHP_AUTH)parent.qStudio.trackArtwork(task)
+  }
+  async function postDrawing(){
+    if(process.env.KHP_AUTH)await parent.qStudio.waitArtwork()
     const groups53=groups.current.filter(g=>g.id&&g.strokes.length)
     if(!groups53.length||gesture.current||readOnly)return
     const images=groups53.map(g=>({id:crypto.randomUUID(),name:'Drawing',sourceImageId:g.id,src:raster(g.strokes,bounds(g.strokes),g.background)}))
+    if(process.env.KHP_AUTH){
+      for(const image of images)image.src=await storeRaster(image.src,true)
+      if(doc.isDestroyed||parent.qStudio.view)return
+    }
     const id=postThread(doc,{blockId:groups53[0].space.anchor,quote:''},caption53.current?.value||'',me,images)
     if(!id)return notify('Could not post drawing feedback.')
     groups.current=[]

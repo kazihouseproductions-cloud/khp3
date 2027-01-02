@@ -26,9 +26,8 @@ export const people = {
     mode: "Studio",
   },
 };
-export const day = (d = Date.now()) =>
-  new Date(+d + 21600000).toISOString().slice(0, 10);
-export const offset = (n) => day(Date.now() + 86400000 * n);
+import { day, offset } from "./business-date.mjs";
+export { day, offset };
 export const simple = ["To do", "In progress", "Completed"];
 export const full = [
   "Backlog",

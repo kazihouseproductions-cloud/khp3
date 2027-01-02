@@ -68,6 +68,12 @@ function trail(rows, k) {
 function follow({ d, go, open }, ctx, x) {
   const route = ctx.route;
   if (x.kind === "Folder") go(...route, "Directory", x.id);
+  else if (process.env.KHP_AUTH && x.kind === "Group") {
+    const project = d.projects.find(p => "p:" + p.id === ctx.key);
+    const board = d.boards.find(b => b.project === project?.id && b.record?.group_id === x.ref);
+    if (board) go(...boardRoute(board,board.tool));
+    else open("Item details", { space:ctx.key,entry:x.id });
+  }
   else if (x.kind === "Module")
     go(...boardRoute(pick(d.boards, x.ref), x.tool));
   else if (x.kind === "Task") open("Task details", { task: x.ref });
@@ -99,6 +105,7 @@ export function EntryForm() {
     row
       ? {
           id: row.id,
+          ...(process.env.KHP_AUTH ? { version:row.record?.version } : {}),
           kind: row.kind,
           name: row.name,
           text: row.text,
@@ -135,7 +142,7 @@ export function EntryForm() {
           ? "Comment added"
           : "Saved",
     );
-    if (result) show(null);
+    if (result && (!process.env.KHP_AUTH || action!=="share")) show(null);
   };
   const submit = async (e) => {
     e.preventDefault();
@@ -161,7 +168,7 @@ export function EntryForm() {
           },
           "Created in project",
         );
-      if (data) go(...boardRoute(data.boards.at(-1), value.tool));
+      if (data) go(...boardRoute(process.env.KHP_AUTH ? pick(data.boards,data.fileId) : data.boards.at(-1), value.tool));
     } else write("entry");
   };
   if (m.entry && !row) return <Empty>Item unavailable.</Empty>;
@@ -713,7 +720,7 @@ export function DirectoryPane({ ctx, compact = false }) {
           action: "entry",
           space: key,
           value: {
-            ...(drag.entry ? { id: drag.entry.id } : drag.pin),
+            ...(drag.entry ? { id: drag.entry.id, ...(process.env.KHP_AUTH ? {version:drag.entry.record?.version} : {}) } : drag.pin),
             parent: dest,
           },
         },
@@ -832,6 +839,7 @@ export function DirectoryPane({ ctx, compact = false }) {
           />
         </div>
       )}
+      {process.env.KHP_AUTH && !compact && !parent && space.manage && <app.remote.DirectoryTrash id={target.space} entries={rows}/>}
       <div className={grid && !compact ? "spCards" : "spLines"}>
         {filtered.slice(0, compact ? 6 : undefined).map((r, i) => {
           const Icon = types[r.kind] || File;

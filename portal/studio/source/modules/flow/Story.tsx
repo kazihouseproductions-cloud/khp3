@@ -234,7 +234,7 @@ export default function Story({onEdit,onAnimatic}){
    try{
     notify('Saving…')
     if(await q.saveStory(copy)===false)throw Error('Save failed')
-    if(mark===revision.current){pending.current=false;notify('Saved')}
+    if(mark===revision.current){pending.current=false;q.setDirty?.(false);notify('Saved')}
     return true
    }catch(e){notify(e.message||'Save failed');return false}
   })
@@ -244,15 +244,15 @@ export default function Story({onEdit,onAnimatic}){
  if(dock!=='Vertical')return
  const el=document.querySelector('.canvas41 .toolbox41')
  if(!el)return
- const fit=()=>{const r=el.getBoundingClientRect();el.style.zoom=String(Math.max(.82,Math.min(1,(el.closest('.st-art').clientHeight-14)/Math.max(1,el.scrollHeight))))}
+ const fit=()=>{const host=el.closest('.st-art');if(!el.isConnected||!host)return;el.style.zoom=String(Math.max(.82,Math.min(1,(host.clientHeight-14)/Math.max(1,el.scrollHeight))))}
  const o=new ResizeObserver(fit);o.observe(el);o.observe(el.parentElement);o.observe(el.closest(".st-art"));window.addEventListener('resize',fit);fit()
  return()=>{o.disconnect();window.removeEventListener('resize',fit);el.style.zoom=''}
- },[artist,dock,pageTarget,p?.id,study,grid])
+ },[artist,dock,pageTarget,p?.id,study,grid,remote])
  function change(next){
   if(readOnly)return
   const old=doc.current
   if(!restoring.current)history40(a=>[...a.slice(-34),old])
-  doc.current=next;revision.current++;setData(next);pending.current=true
+  doc.current=next;revision.current++;setData(next);pending.current=true;q.setDirty?.(true)
   clearTimeout(timer.current);notify('Editing');timer.current=setTimeout(save,650)
  }
  async function finish(){
@@ -277,7 +277,7 @@ export default function Story({onEdit,onAnimatic}){
  },[])
  useEffect(()=>{
   document.querySelector('.st-stills .st-picked')?.scrollIntoView({block:'nearest',inline:'nearest'})
-  if(p)q.storyFocus={shot:s.id,panel:p.id}
+  if(p){ q.storyFocus={shot:s.id,panel:p.id};q.selectPanel?.(p.id) }
  },[p?.id])
  function put(shots){change(inherit51({...doc.current,shots:sequence37(shots),sounds39:remapSound(doc.current,shots)}))}
  function patch(values,id=s?.id){
@@ -329,13 +329,19 @@ export default function Story({onEdit,onAnimatic}){
   store40({kind:sel.ids.length?sel.kind:'panel',rows,cut:cut&&!!sel.ids.length})
   if(cut)await erase40()
  }
+ function copyPanel40(panel){
+  panel.id=uid()
+  // The new panel has no discussion or shooting call of its own.
+  if(process.env.KHP_AUTH){delete panel.review59;delete panel.call45}
+  return panel
+ }
  async function insert40(replace=false){
   if(!stash||!await finish())return
   const list=doc.current.shots.slice(),i=list.findIndex(a=>a.id===s?.id)
   const rows=structuredClone(stash.rows)
   if(!stash.cut)for(const a of rows){
    a.id=uid();delete a.editClip;delete a.masterPanelId
-   for(const t of a.panels)t.id=uid()
+   for(const t of a.panels)copyPanel40(t)
   }
   if(stash.kind==='panel'&&i>=0){
    const a=list[i],b=a.panels.slice()
@@ -428,7 +434,7 @@ export default function Story({onEdit,onAnimatic}){
  async function addPanel(copy=false){
   if(await flushCanvas.current?.()===false)return
   const shot=doc.current.shots.find(v=>v.id===s.id),a=shot.panels.slice(),i=a.findIndex(t=>t.id===p.id)
-  const panel=copy?{...structuredClone(a[i]),id:uid()}:blank()
+  const panel=copy?copyPanel40(structuredClone(a[i])):blank()
   a.splice(i+1,0,panel);patch({panels:a});focus40(s.id,panel.id)
  }
  async function share(){
@@ -443,6 +449,9 @@ export default function Story({onEdit,onAnimatic}){
   if(file.size>2e6)return alert('Choose a text script under 2 MB.')
   const rows=parseFile(file.name,await file.text())
   if(!rows.length)return alert('No script lines were found.')
+  if(process.env.KHP_AUTH && (rows.length>2048||rows.some(r=>r.text.length>16384||r.type.length>80)||
+    new TextEncoder().encode(JSON.stringify({name:file.name,rows})).byteLength>63500))
+    return alert("Use a shorter excerpt or open the project Cutroom script. The imported script exceeds the live edit limit.")
   change({...doc.current,scriptRows:rows,scriptName:file.name});setScene(rows[0].id)
  }
  function toggleProxy(v){localStorage.proxy39=v?'on':'off';setProxy(v)}

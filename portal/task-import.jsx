@@ -1,5 +1,5 @@
 // @ts-check
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   use,
   id,
@@ -17,6 +17,8 @@ import { taskAction, download } from "./desk-data.mjs";
 export function TaskImport() {
   const {
     d,
+    remote,
+    refresh,
     send,
     busy,
     desk: { local, put },
@@ -35,7 +37,23 @@ export function TaskImport() {
     source?.documentId || "conversationTasks",
   ]);
   const mapping = local.imports?.[scope] || {};
-  const linked = (row) =>
+  const [links, setLinks] = useState(null);
+  useEffect(() => {
+    if (!process.env.KHP_AUTH || !source || !p) return;
+    const controller = new AbortController();
+    const {signal} = controller;
+    setLinks(null);
+    fail("");
+    remote.readImportLinks(p,source,signal).then(rows => {
+      if (!signal.aborted) setLinks({scope,source,rows,signal});
+    }).catch(error => {
+      if (!signal.aborted) fail(remote.problem(error));
+    });
+    return () => controller.abort();
+  },[source,scope,remote]);
+  const current = links?.source === source && links?.scope === scope ? links : null;
+  const checking = process.env.KHP_AUTH && !!source && !current;
+  const linked = (row) => process.env.KHP_AUTH ? current?.rows.get(row.key)?.task :
     d.tasks.find(
       (t) =>
         t.project === project &&
@@ -67,6 +85,7 @@ export function TaskImport() {
     }
   }
   async function apply() {
+    if (checking || working || busy) return;
     wait(true);
     fail("");
     let rev = d.contentRev,
@@ -89,6 +108,27 @@ export function TaskImport() {
               ? old.phase
               : p.phases.find((x) => x !== p.done) || p.phases[0],
         };
+        if (process.env.KHP_AUTH) {
+          const {rows, signal} = current;
+          const link = rows.get(r.key);
+          if (!manager) patch.due = old?.due || "";
+          const steps = requests.current.get(r.key) || {};
+          requests.current.set(r.key,steps);
+          try {
+            const task = await remote.importRow(p,link,patch,steps,signal);
+            if (signal.aborted) return;
+            rows.set(r.key,{key:link.key,task});
+            setLinks({...current,rows:new Map(rows)});
+            requests.current.delete(r.key);
+            choose(prev=>prev.filter(k=>k!==r.key));
+            count++;
+          } catch (error) {
+            if (signal.aborted) return;
+            fail("Import stopped at "+r.title+". "+remote.problem(error));
+            return;
+          }
+          continue;
+        }
         const key =
           requests.current.get(r.key) ||
           (old
@@ -127,8 +167,9 @@ export function TaskImport() {
         choose((prev) => prev.filter((k) => k !== r.key));
         count++;
       }
-      say(count + " assignments saved");
+      say(count + (count === 1 ? " assignment saved" : " assignments saved"));
     } finally {
+      if (process.env.KHP_AUTH && count && !current.signal.aborted) refresh();
       wait(false);
     }
   }
@@ -158,7 +199,8 @@ export function TaskImport() {
     }
   }
   const canSelect = (r) =>
-    !linked(r) || (updates && (manager || linked(r).owner === id));
+    !linked(r) || (updates && (manager || linked(r).owner === id) &&
+      (!process.env.KHP_AUTH || !linked(r).record.completed_at || !r.done));
   if (!p) return <Empty>Choose an accessible project first</Empty>;
   return (
     <fieldset className="stack" disabled={busy || working}>
@@ -168,6 +210,7 @@ export function TaskImport() {
           value={project}
           onChange={(k) => {
             select(k);
+            if (process.env.KHP_AUTH) enable(false);
             choose([]);
             requests.current.clear();
           }}
@@ -180,9 +223,9 @@ export function TaskImport() {
           onChange={(e) => load(e.target.files[0])}
         />
       </Field>
-      {working && <progress aria-label="Processing file" />}
+      {(working || (checking && !error)) && <progress aria-label="Processing file" />}
       {error && <p role="alert">{error}</p>}
-      {source && (
+      {source && !checking && (
         <>
           <h3>{source.title}</h3>
           <p>
@@ -190,6 +233,9 @@ export function TaskImport() {
             Matching uses the conversation task ID within this project. Check
             linked rows before applying updates. Later deadlines use the task
             extension workflow.
+            {process.env.KHP_AUTH && !manager && " A project manager sets deadlines."}
+            {process.env.KHP_AUTH && source.tasks.some(r=>r.done) &&
+              " Completed rows stay open in Portal until their delivery is approved. Import again after approval to complete them."}
           </p>
           {source.tasks.some(linked) && (
             <label className="deskCheck">
@@ -233,7 +279,7 @@ export function TaskImport() {
                 {r.title}
                 <small>
                   {name(owner(r))} · {r.due || "Unscheduled"} ·{" "}
-                  {r.done ? "Complete" : "Open"}
+                  {r.done ? (process.env.KHP_AUTH && linked(r) && !linked(r).record.completed_at ? "Complete in file · Open in Portal" : "Complete") : "Open"}
                   {linked(r) ? " · Linked to " + linked(r).title : ""}
                   {linked(r)?.due &&
                   r.due !== linked(r).due &&

@@ -1,3 +1,4 @@
+import {studioImage} from "./studioMedia.ts"
 import * as Y from 'yjs'
 import {choiceName} from './choiceNames'
 import {stampUpload,writableDiscussion} from './threadActors'
@@ -11,7 +12,7 @@ import {imageOrigin,type ImageRef} from './visualAssets'
 export type BoardPoint={x:number;y:number}
 export type DepartmentBoardMode='mood'|'dream'
 export type DreamReference=ImageRef&{category:string;scene:string}
-const supportedSource=(src:unknown):src is string=>typeof src==='string'&&(src==='/signal-still.webp'||/^\/media\/[a-f0-9-]{36}$/i.test(src)||/^data:image\/(?:png|jpeg|webp);base64,/i.test(src))
+const supportedSource=(src:unknown):src is string=>typeof src==='string'&&studioImage(src)
 const references=(doc:Y.Doc)=>doc.getMap<Y.Map<unknown>>('dreamReferences')
 const positions=(doc:Y.Doc)=>doc.getMap<BoardPoint>('departmentBoardPositions')
 const posKey=(mode:DepartmentBoardMode,category:string,scene:string,id:string)=>JSON.stringify([mode,breakdownCategory(category),scene,id])

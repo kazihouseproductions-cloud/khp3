@@ -266,3 +266,26 @@ test("blank panels have independent revisions and reject stale or malformed save
   assert.deepEqual(applyStory({ story }, null), story);
   assert.deepEqual(applyStory({}, null), initial);
 });
+
+test("saved creative groups use only the permitted files of the selected group",()=>{
+  const projectWithTabs={...project,tabs:[{tab:"flow/review",level:"view"},{tab:"flow/view",level:"off"}]};
+  const doc=(group,slot)=>({project:"p1",name:"River",type:slot==="mood"?"Moodboard":"Cutroom",id:group+"-"+slot,
+    record:{group_id:group,slot},owner:"artist"});
+  const d={...session,projects:[projectWithTabs],boards:[
+    doc("one","write"),doc("two","mood"),doc("one","word"),doc("two","write"),
+    {...doc("three","edit"),type:"SceneFlow"},
+  ]};
+  const {groups,singles}=groupsFor(d,{files:{}},"p:p1");
+  assert.equal(groups.length,3);
+  assert.equal(singles.length,0);
+  assert.deepEqual(groups[0].views,["Script","Word"]);
+  assert.deepEqual(groups[1].views,["Script","Storyboard","Mood board"]);
+  const story=groupRoute(groups[1],"Storyboard");
+  assert.deepEqual(story.slice(0,3),["Moodboard","p1","two-mood"]);
+  assert.equal(new URLSearchParams(Buffer.from(story[3].slice(1),"base64url").toString()).get("board"),"storyboard");
+  assert.deepEqual(groups[2].views,["Edit","Feedback"]);
+  assert.deepEqual(groupRoute(groups[1],"Mood board"),["Moodboard","p1","two-mood"]);
+  assert.equal(groupRoute(groups[0],"Script")[2],"one-write");
+  assert.equal(groupRoute(groups[1],"Script")[2],"two-write");
+  assert.equal(groupRoute(groups[2],"Feedback")[2],"three-edit");
+});

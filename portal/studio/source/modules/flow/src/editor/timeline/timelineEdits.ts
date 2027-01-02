@@ -361,6 +361,23 @@ export function canCommand(
   );
 }
 
+function bindSplitVersions(right:Clip){
+  const splitIds = new Map<string,string>();
+  if(process.env.KHP_AUTH) {
+    // Bind the same protected media to fresh take IDs on the right.
+    // Both halves can then acquire independent versions and decisions.
+    for(const version of right.versions){
+      const previous=version.id;
+      version.splitFrom=previous;
+      version.id=crypto.randomUUID();
+      splitIds.set(previous,version.id);
+    }
+    right.active=splitIds.get(right.active)??right.active;
+    if(right.soundId)right.soundId=splitIds.get(right.soundId)??right.soundId;
+  }
+  return splitIds;
+}
+
 export function editRange(
   p: Project,
   id: string,
@@ -386,6 +403,7 @@ export function editRange(
       length: right,
       offset,
     };
+    const splitIds=bindSplitVersions(next);
     if (c.parentId) {
       const parent = emptyCell(name, "parent", null, cut, right, author);
       next.parentId = parent.id;
@@ -398,7 +416,10 @@ export function editRange(
     else p.clips.push(next);
     copyClipSpec(p, c.id, next.id);
     for (const f of p.feedback)
-      if (f.clipId === c.id && f.sourceTime >= offset) f.clipId = next.id;
+      if (f.clipId === c.id && f.sourceTime >= offset){
+        f.clipId = next.id;
+        f.versionId=splitIds.get(f.versionId)??f.versionId;
+      }
   }
   if (cmd === "trim-left")
     Object.assign(c, { start: cut, length: right, offset });
@@ -452,6 +473,7 @@ export function splitIntervalClip(
     editor: author,
     edited: Date.now(),
   };
+  const splitIds=bindSplitVersions(right);
   clip.length = delta;
   touch(clip, author);
   p.clips.splice(p.clips.indexOf(clip) + 1, 0, right);
@@ -465,8 +487,10 @@ export function splitIntervalClip(
     const versionPlacement =
       clip.versions.find((version) => version.id === note.versionId)
         ?.originalPlacement?.offset ?? activePlacement;
-    if (note.sourceTime - (versionPlacement - activePlacement) >= right.offset)
+    if (note.sourceTime - (versionPlacement - activePlacement) >= right.offset){
       note.clipId = right.id;
+      note.versionId=splitIds.get(note.versionId)??note.versionId;
+    }
   }
   for (const child of children) {
     if (child.start >= cut) child.parentId = right.id;

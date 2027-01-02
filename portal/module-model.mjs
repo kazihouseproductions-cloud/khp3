@@ -193,6 +193,29 @@ export function updateCatalog(db, d, change) {
   return { ...db, files };
 }
 
+
+// A group owns independently authorized files. The same display title can
+// occur in several groups, including in the same project and folder.
+export function savedGroup(files, entry, project) {
+  const slots = new Map(files.map(f => [f.record.slot,f]));
+  const flow = slots.has("story") || slots.has("edit");
+  const available = tab => !project?.tabs || project.tabs.some(r => r.tab === tab && r.level !== "off");
+  const script=slots.get("write");
+  const links = flow
+    ? {Storyboard:slots.get("story"),Edit:slots.get("edit"), Feedback:available("flow/review") && slots.get("edit"),
+       View:available("flow/view") && slots.get("edit")}
+    : {Script:script,Storyboard:slots.get("mood"),"Mood board":slots.get("mood"),
+       Sheets:slots.get("sheets"),Word:slots.get("word"),Slides:slots.get("slides"),
+       "Studio inventory":available("writer/inventory")&&script,
+       "Picture breakdown":available("writer/pictures")&&script,Organizer:available("writer/organizer")&&script};
+  const filesByView = Object.fromEntries(Object.entries(links).filter(([,file])=>file));
+  const board = Object.values(filesByView)[0];
+  if (!board) return;
+  if(!project)return {...board,name:board.groupTitle || board.name,local:true,board,filesByView,tool:flow?"SceneFlow":"Cutroom"};
+  return { id:entry?.id || board.record.group_id, name:entry?.name || board.name,
+    board, filesByView, entry, owner:board.owner, tool:flow?"SceneFlow":"Cutroom", scope:"p:"+project.id };
+}
+
 export function catalogItems(d, db, scope, type = "", query = "") {
   const items = [];
   const space = d.spaces[scope];
@@ -202,7 +225,7 @@ export function catalogItems(d, db, scope, type = "", query = "") {
       const p = d.projects.find((p) => p.id === b.project);
       const tool =
         b.type === "Moodboard" ? "Mood board" : entry?.tool || b.type;
-      if (!p || !allowed(p, tool)) return;
+      if (!p || (!b.record && !allowed(p, tool))) return;
       items.push({
         id: entry?.id || b.id,
         name: entry?.name || b.name,
@@ -241,10 +264,23 @@ export function catalogItems(d, db, scope, type = "", query = "") {
       }
     }
     const mounted = new Set();
+    const related = new Map();
+    for (const board of d.boards) {
+      const group = board.record?.group_id;
+      if (!group || board.project !== project?.id) continue;
+      if (!related.has(group)) related.set(group,[]);
+      related.get(group).push(board);
+      mounted.add(board.id);
+    }
+    for (const [group,files] of related) {
+      const entry = space.entries.find(e => e.kind === "Group" && e.ref === group);
+      const item = savedGroup(files,entry,project);
+      if (item) items.push(item);
+    }
     for (const entry of space.entries) {
       if (entry.kind !== "Module") continue;
       const b = d.boards.find((b) => b.id === entry.ref);
-      if (b) {
+      if (b && !b.record?.group_id) {
         push(b, entry);
         mounted.add(b.id);
       }
@@ -252,9 +288,22 @@ export function catalogItems(d, db, scope, type = "", query = "") {
     for (const b of d.boards)
       if (b.project === project?.id && !mounted.has(b.id)) push(b);
   }
+  const personal = new Map();
   for (const id of Object.keys(db?.files || {})) {
     const file = visibleLocal(db, d, id);
-    if (file?.scope === scope) items.push({ ...file, local: true });
+    if (file?.scope !== scope) continue;
+    // An individual share is a single file. Do not suggest sibling access
+    // to a recipient or combine snapshots that merely have the same title.
+    const group=file.owner===d.user && scope==="General" && file.record?.group_id;
+    if(!group)items.push({ ...file, local: true });
+    else {
+      if(!personal.has(group))personal.set(group,[]);
+      personal.get(group).push(file);
+    }
+  }
+  for(const files of personal.values()){
+    const item=savedGroup(files,null,null);
+    if(item)items.push(item);
   }
   const search = query.trim().toLowerCase();
   return items.filter(

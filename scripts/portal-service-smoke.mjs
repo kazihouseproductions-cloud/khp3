@@ -7,7 +7,7 @@ import { request } from "node:http";
 import { join } from "node:path";
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 const cwd = fileURLToPath(new URL("../", import.meta.url));
 const temp = mkdtempSync(join(tmpdir(), "portal-test-")),
@@ -94,8 +94,8 @@ async function hit(
 ) {
   const production = env.PORTAL_MODE === "production";
   const headers = {
-    host: production ? "portal.synology.me" : "127.0.0.1:" + p,
-    origin: production ? "https://portal.synology.me" : "http://127.0.0.1:" + p,
+    host: production ? new URL(env.PORTAL_ORIGIN || "https://portal.synology.me").host : "127.0.0.1:" + p,
+    origin: production ? env.PORTAL_ORIGIN || "https://portal.synology.me" : "http://127.0.0.1:" + p,
     cookie,
     "X-KHP-Account": "1",
     ...extra,
@@ -197,6 +197,20 @@ try {
   ).files[0];
   const file = "/media?id=" + f.id + "&v=1";
   assert.equal(await hit(file), "recording");
+  assert.equal(await hit(file, 206, null, { Range: "bytes=-3" }), "ing");
+  assert.equal(await hit(file, 206, null, { Range: "bytes=1-3" }), "eco");
+  await hit(file, 416, null, { Range: "bytes=9-" });
+  const head = await fetch("http://127.0.0.1:" + p + file, {
+    method: "HEAD", headers: { cookie },
+  });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get("content-length"), "9");
+  assert.equal(await head.text(), "");
+  const receipt = { "X-Portal-Action": encodeURIComponent(JSON.stringify({ rev, request: randomUUID() })) };
+  const retry = { op: "project", name: "Retry", phases: ["Open", "Done"] };
+  await hit("/api", 200, retry, receipt);
+  assert.equal((await hit("/api", 200, retry, receipt)).projects.length, 2);
+  await hit("/api", 409, { ...retry, name: "Different" }, receipt);
   const change = {
     op: "organization",
     kind: "user",
@@ -307,6 +321,34 @@ try {
   const restored = await hit("/api");
   assert.equal(restored.finance, undefined);
   assert.equal(restored.events.length, 4);
+  await stop();
+  env.PORTAL_ORIGIN = "https://khp3.kazihouseproductions.synology.me";
+  env.PORTAL_STORE = join(temp, "fresh");
+  delete env.PORTAL_COLLECTOR_TOKEN_FILE;
+  delete env.PORTAL_VERIFIED_READERS;
+  const key = randomBytes(32).toString("hex");
+  env.PORTAL_SETUP_SHA256 = createHash("sha256").update(key).digest("hex");
+  env.PORTAL_SETUP_EXPIRES = String(Date.now() + 3600000);
+  await start();
+  await hit("/health", 403, null, { host: "portal.synology.me" });
+  assert.equal(await hit("/health"), "setup");
+  assert.match(await hit("/"), /Set up KHP3/);
+  await hit("/api", 401);
+  const setup = { key, people: JSON.parse(readFileSync(roster)).slice(0, 2) };
+  const headers = { "X-Portal-Setup": "1" };
+  await hit("/setup", 403, { ...setup, key: "wrong" }, headers);
+  await hit("/setup", 403, setup);
+  await hit("/setup", 400, { key, people: [setup.people[0], setup.people[0]] }, headers);
+  const created = await hit("/setup", 200, setup, headers);
+  assert.equal(created.length, 2);
+  await hit("/setup", 404, setup, headers);
+  assert.equal(await hit("/health"), "ready");
+  await auth("activate", { ...created[0], password: pass });
+  assert.ok((await hit("/api")).admin);
+  await stop();
+  await start();
+  assert.equal(await hit("/health"), "ready");
+  await hit("/setup", 404, setup, headers);
   console.log(
     "PASS protected service, invitations, sessions, authorization, project bytes, collector, WFH, private accounts, backup, restore and production proxy headers",
   );

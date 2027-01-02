@@ -16,7 +16,10 @@ export function studioFor(tool) {
 export function studioIndex(page, scope) {
   return (
     (page === "Cutroom" || page === "SceneFlow" || page === "Canvas") &&
-    (!scope || scope === "General" || /^[pd]:/.test(scope))
+    (!scope ||
+      scope === "General" ||
+      scope === "Shared" ||
+      /^[pd]:/.test(scope))
   );
 }
 export function collectionRoute(tool, scope) {

@@ -262,10 +262,17 @@ export function ProjectPanels({
   const { d, send, busy } = use();
   const p = scope.target;
   const keyName = scope.division ? scope.key : p.id;
+  if (process.env.KHP_AUTH && d.layout?.hidden.length) {
+    available = available.filter(k => !d.layout.hidden.includes(k));
+    defaults = defaults.filter(panel => !d.layout.hidden.includes(panel.id));
+  }
   const saved = d.prefs.layouts?.[keyName] || defaults;
   const folded = d.prefs.foldedPanels?.[keyName] || [];
   const fold = (k) =>
-    send({
+    process.env.KHP_AUTH ? send({
+      op:"layout", ...(scope.division ? {division:p.id} : {project:p.id}),
+      panels:saved, folded:folded.includes(k) ? folded.filter(v => v !== k) : [...folded,k],
+    }) : send({
       op: "prefs",
       value: {
         foldedPanels: {
@@ -299,6 +306,7 @@ export function ProjectPanels({
           op: "layout",
           ...(scope.division ? { division: p.id } : { project: p.id }),
           panels: same ? null : panels,
+          ...(process.env.KHP_AUTH ? {folded} : {}),
         },
         "Your layout is saved",
       )

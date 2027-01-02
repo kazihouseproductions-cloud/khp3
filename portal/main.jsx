@@ -1,7 +1,8 @@
+import { transfer, downloadSmallFile } from "./transfers.mjs";
 import {frontendView, switchModule, releaseOwnFeedback} from "./frontend-projection.mjs";
 import {workError} from "./frontend-rules.mjs";
 import React, { useEffect, useState, useRef, useLayoutEffect } from "react";
-import { conversationList, sortOptions } from "./conversation-list.mjs";
+import { conversationList, sortOptions, savedMessageSort } from "./conversation-list.mjs";
 import { createRoot } from "react-dom/client";
 import {
   Reply,
@@ -52,7 +53,7 @@ import {
   ChevronsUpDown,
   Trash2,
 } from "lucide-react";
-import { day } from "./seed.mjs";
+import { day } from "./business-date.mjs";
 import { current, destinations, messageLinks } from "./model.mjs";
 import { messageTitle } from "./message-preview.mjs";
 import { messageTaskKey, messageTaskFields } from "./message-task.mjs";
@@ -155,6 +156,7 @@ import {
   ProjectSetup,
   TaskPane,
 } from "./space-shared";
+import { NewProject } from "./project-create";
 import { EntryForm } from "./space-directory";
 import { TeamForm } from "./space-people";
 import { Planner } from "./space-production";
@@ -256,7 +258,7 @@ const groups = [
     "Calendar",
     "Resources",
   ],
-  ["Studios"],
+  ["Tools"],
   ["Studio", "Members", "Divisions", "Attendance", "Reports"],
 ];
 function closeBoard(fallback) {
@@ -278,9 +280,9 @@ function decodePath(path) {
     return "Projects";
   }
 }
-function App() {
+export function App({ remote }) {
   const [snapshot, setD] = useState(),
-    [route, setRoute] = useState(location.hash),
+    [route, setRoute] = useState(location.hash || (process.env.KHP_AUTH ? "#/Projects" : "")),
     [modal, show] = useState(null),
     [toast, say] = useState(""),
     [mobile, setMobile] = useState(false),
@@ -288,11 +290,32 @@ function App() {
     [offline, setOffline] = useState(false),
     [busy, setBusy] = useState(false),
     [now, tick] = useState(Date.now());
-  const d = useCanvasCatalog(snapshot, route);
+  const d = process.env.KHP_AUTH ? snapshot : useCanvasCatalog(snapshot, route);
+  const active = useRef(null);
+  const currentRoute = useRef(route);
+  currentRoute.current = route;
+  const [failure, fail] = useState("");
+  const [live, invalidateLive] = useState(0);
   const locking = useRef(false);
-  const desk = useDesk(say, d);
-  const modules = useModuleCatalog(d);
+  const desk = process.env.KHP_AUTH ? remote.useDesk(say, d, send, busy) : useDesk(say, d);
+  const modules = process.env.KHP_AUTH ? remote.modules(d, send) : useModuleCatalog(d);
   const [attempt, retry] = useState(0);
+  useEffect(() => {
+    if (!process.env.KHP_AUTH) return;
+    // The bell must update at the chosen Dhaka minute even on a quiet page.
+    let timer;
+    const refreshTime = () => {
+      clearTimeout(timer);
+      tick(Date.now());
+      timer = setTimeout(refreshTime, 60000 - Date.now() % 60000 + 20);
+    };
+    refreshTime();
+    document.addEventListener("visibilitychange", refreshTime);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refreshTime);
+    };
+  }, []);
   const menuRef = useRef(null);
   useEffect(() => {
     if (!mobile) return;
@@ -332,7 +355,7 @@ function App() {
   // Per-tab navigation state. Keep conversations independent of the active thread.
   const chatList = useRef({ top: 0, query: "", selected: "" });
   const [inboxVisit, refreshInbox] = useState(0);
-  const lookup = usePortalSearch(d, go);
+  const lookup = usePortalSearch(d, go, remote, say, active);
   const assistant = useRef(null);
   const raw = decodePath(route.replace(/^#\/?/, ""))
     .split("/")
@@ -348,7 +371,7 @@ function App() {
     }
   }, [canonical, route]);
   const [
-    requested = "My tasks",
+    requested = process.env.KHP_AUTH ? "Projects" : "My tasks",
     routeId = "",
     tab = "Overview",
     sub = "",
@@ -357,10 +380,27 @@ function App() {
   const page = requested === "Teams" ? "Divisions" : requested;
   const pid = routeId;
   const update = (data) => {
-    const next=frontendView(data);
+    const next = process.env.KHP_AUTH ? data : frontendView(data);
     setD((old) => (!old || next.rev >= old.rev ? next : old));
   };
   useEffect(() => {
+    if (process.env.KHP_AUTH) {
+      const request = new AbortController();
+      const { signal } = request;
+      active.current = request;
+      fail("");
+      remote.read(route, signal, chatList.current.selected).then(data => {
+        if (signal.aborted) return;
+        update(data);
+        setOffline(false);
+        tick(Date.now());
+      }).catch(error => {
+        if (signal.aborted) return;
+        setD(null);
+        fail(remote.problem(error));
+      });
+      return () => request.abort();
+    } else {
     async function sync() {
       try {
         let r = await fetch(endpoint + "&rev=" + (d?.rev || 0));
@@ -379,10 +419,78 @@ function App() {
     sync();
     const timer = setInterval(sync, 4000);
     return () => clearInterval(timer);
-  }, [d?.rev, attempt]);
+    }
+  }, [process.env.KHP_AUTH ? route : d?.rev, attempt]);
+  useEffect(() => {
+    if (!process.env.KHP_AUTH) return;
+    return remote.listen(() => invalidateLive(x => x + 1));
+  }, [remote]);
+  useEffect(() => {
+    if (!process.env.KHP_AUTH || !live || !snapshot || snapshot.route !== route) return;
+    const controller = new AbortController();
+    remote.chat(snapshot, controller.signal).then(({patch,changes}) => {
+      if (!controller.signal.aborted)
+        setD(old => old?.route === route ? { ...remote.withLinks(old,changes), ...patch } : old);
+    }).catch(() => {
+      if (!controller.signal.aborted) setOffline(true);
+    });
+    return () => controller.abort();
+  }, [live, route]);
+  const currentTask = process.env.KHP_AUTH && page === "Projects" && tab === "Task" &&
+    snapshot?.route === route && snapshot.tasks.find(row => row.id === sub && row.project === pid);
+  useEffect(() => {
+    if (!currentTask || modal || busy) return;
+    // A task change doesn't always create a chat notice. Check only the visible
+    // record, and never replace the base version under an open decision form.
+    const controller = new AbortController();
+    const {signal} = controller;
+    let timer, reading = false;
+    async function read() {
+      if (signal.aborted || reading || document.hidden) return;
+      clearTimeout(timer);
+      reading = true;
+      try {
+        const change = await remote.taskUpdate(snapshot, currentTask, signal);
+        if (signal.aborted || !change || locking.current) return;
+        setD(data => {
+          if (data?.route !== route || !data.tasks.includes(currentTask)) return data;
+          data = remote.withLinks(data,change.changes);
+          const files = change.files.length ? [
+            ...data.files.filter(file => !change.files.some(next => next.id === file.id)), ...change.files,
+          ] : data.files;
+          return { ...data, files, comments: change.comments,
+            workspace:remote.projectPlans(data.workspace,[change.task]),
+            production:{...data.production,[change.task.project]:{
+              ...data.production[change.task.project],jobs:{...data.production[change.task.project].jobs,
+                [change.task.id]:{parent:change.task.parent}}}},
+            taskReferences: {...data.taskReferences, [sub]:change.references},
+            tasks: data.tasks.map(t => t === currentTask ? change.task : t) };
+        });
+      } catch (error) {
+        if (!signal.aborted && [403, 404].includes(error.status)) {
+          controller.abort();
+          retry(n => n + 1);
+        }
+      } finally {
+        reading = false;
+        if (!signal.aborted) timer = setTimeout(read, 4000);
+      }
+    }
+    timer = setTimeout(read, 4000);
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", read);
+    };
+  }, [currentTask, route, modal, busy, attempt]);
   useEffect(() => {
     const change = () => {
-      setRoute(location.hash);
+      if (process.env.KHP_AUTH && !remote.canNavigate(location.hash || "#/Projects")) {
+        history.replaceState(history.state, "", currentRoute.current);
+        return;
+      }
+      setRoute(location.hash || (process.env.KHP_AUTH ? "#/Projects" : ""));
       show(null);
       setMobile(false);
       const switchingPanel =
@@ -423,11 +531,11 @@ function App() {
         setOffline(true);
       }
     };
-    window.addEventListener("message", editorClosed);
+    if (!process.env.KHP_AUTH) window.addEventListener("message", editorClosed);
     window.addEventListener("hashchange", change);
     window.addEventListener("keydown", keys);
     return () => {
-      window.removeEventListener("message", editorClosed);
+      if (!process.env.KHP_AUTH) window.removeEventListener("message", editorClosed);
       window.removeEventListener("hashchange", change);
       window.removeEventListener("keydown", keys);
     };
@@ -437,7 +545,7 @@ function App() {
   }, [page]);
   useEffect(() => {
     if (
-      d &&
+      d && (!process.env.KHP_AUTH || d.route === route) &&
       page === "Projects" &&
       pid &&
       pick(d.projects, pid) &&
@@ -448,7 +556,7 @@ function App() {
         value: { recent: unique([pid, ...(d.prefs.recent || [])]).slice(0, 3) },
       });
     }
-  }, [page, pid, !!d]);
+  }, [page, pid, !!d, d?.route]);
   useEffect(() => {
     if (toast) {
       const t = setTimeout(() => say(""), 3700);
@@ -459,6 +567,7 @@ function App() {
     if (parts[0] === "Moodboard" && d?.boards.find(b=>b.id===parts[2] && b.project===parts[1])?.canvas) parts[0]="Canvas";
     const [destination, project, item] = parts;
     const next = "#/" + parts.join("/");
+    if (process.env.KHP_AUTH && !remote.canNavigate(next)) return;
     if (page === "Notifications" && destination === "Notifications") {
       history.replaceState({ ...history.state, view: {}, top: 0 }, "");
       refreshInbox((n) => n + 1);
@@ -543,6 +652,48 @@ function App() {
     onRejected,
     revision,
   ) {
+    if (process.env.KHP_AUTH) {
+      const quiet = a.op === "read" || (a.op === "prefs" && a.value?.recent);
+      if (!quiet && locking.current) return false;
+      if (!quiet) { locking.current = true; setBusy(true); }
+      const signal = active.current?.signal;
+      try {
+        const result = await remote.command(d, a, { request, blob, signal });
+        if (signal?.aborted || !result) return false;
+        if (a.op === "previewUndo") {
+          open("Review undo", { review: result.undoReview });
+          return true;
+        }
+        if(a.op==="space" && ["group","removeGroup"].includes(a.action)){
+          open("Review changes",{plan:result,returnDialog:{...modal,team:a.value}});
+          return true;
+        }
+        if (a.op === "moduleSwitch" || a.op === "sheetShare" || (a.op==="space" && a.action==="share")) {
+          open("Review changes",{plan:result});
+          return true;
+        }
+        setD(previous => {
+          if (previous?.route !== d.route) return previous;
+          if (a.op === "read") return { ...previous, read: [...new Set([...previous.read, ...a.ids])] };
+          if (a.op === "prefs" && a.value.recent)
+            return { ...previous, prefs: { ...previous.prefs, recent: a.value.recent } };
+          if (a.op === "prefs")
+            return { ...previous, ...result, prefs: { ...previous.prefs, ...result.preferences.settings } };
+          return { ...previous, ...result };
+        });
+        if (message) say(message);
+        return { ...d, ...result };
+      } catch (error) {
+        if (signal?.aborted) return false;
+        if ([403, 404].includes(error.status)) retry(n => n + 1);
+        const reason = remote.problem(error);
+        onRejected?.(reason);
+        say(reason);
+        return false;
+      } finally {
+        if (!quiet) { locking.current = false; setBusy(false); }
+      }
+    } else {
     const issue=workError(d,a,desk.local.plans);
     if(issue){say(issue);return false;}
     if(a.op==="moduleSwitch"&&!d.browserDemo){
@@ -566,7 +717,8 @@ function App() {
         request,
         ...(blob ? a : {}),
       };
-      const r = await fetch(endpoint, {
+      const transport = blob && !d.browserDemo ? transfer : fetch;
+      const r = await transport(endpoint, {
         method: "POST",
         headers: {
           "X-Portal-Action": encodeURIComponent(JSON.stringify(header)),
@@ -596,8 +748,12 @@ function App() {
         setBusy(false);
       }
     }
+    }
   }
-  if (!d || !desk.ready)
+  if (process.env.KHP_AUTH && failure)
+    return <div className="loading" role="alert">{failure} <Btn onClick={() => retry(n => n + 1)}>Retry now</Btn>
+      <Btn onClick={() => go("Projects")}>Projects</Btn><Btn onClick={remote.signOut}>Sign out</Btn></div>;
+  if (!d || !desk.ready || (process.env.KHP_AUTH && d.route !== route))
     return (
       <div className="loading" role="status">
         {offline ? (
@@ -644,7 +800,7 @@ function App() {
     Reports: Reports,
     Profile: Profile,
     Settings: Profile,
-    Preview: d.deployed ? Missing : Lab,
+    Preview: process.env.KHP_AUTH || d.deployed ? Missing : Lab,
   };
   const Screen =
     page === "Projects" && tab === "Task"
@@ -668,7 +824,7 @@ function App() {
             : false;
     const total =
       label === "Messages"
-        ? unread.length
+        ? (d.unreadTotal ?? unread.length)
         : label === "Reports"
           ? d.reports.filter((r) => nextActor(r) === id).length
           : label === "Admin" && manager
@@ -721,7 +877,7 @@ function App() {
         ));
   const session = status(d, id),
     syncBehind = d.delayed || !!(d.syncDue && now >= d.syncDue),
-    feed = signals(d),
+    feed = process.env.KHP_AUTH ? remote.signals(d) : signals(d),
     attention =
       feed.filter((x) => !d.read.includes(x.id)).length +
       alertsFor(d, desk.local, now).length;
@@ -731,6 +887,8 @@ function App() {
         d,
         feed,
         assistant,
+        remote,
+        refresh: () => retry(n => n + 1),
         chatList,
         desk,
         modules,
@@ -766,9 +924,9 @@ function App() {
         }
       >
         {page === "Module" ? (
-          <ModuleStudio key={pid + "/" + tab} />
+          process.env.KHP_AUTH ? <remote.Editor key={route} id={pid} /> : <ModuleStudio key={pid + "/" + tab} />
         ) : editorBoard ? (
-          <LinkedEditor key={route} board={editorBoard} />
+          process.env.KHP_AUTH ? <remote.Editor key={route} id={editorBoard.id} /> : <LinkedEditor key={route} board={editorBoard} />
         ) : (
           <>
             {mobile && (
@@ -785,7 +943,7 @@ function App() {
                 onClick={() => go("My tasks")}
               >
                 <strong>KHP Portal</strong>
-                {d.browserDemo ? (
+                {!process.env.KHP_AUTH && d.browserDemo ? (
                   <span title="Sample data. Changes stay in this browser.">
                     Demo
                   </span>
@@ -796,10 +954,8 @@ function App() {
               <div className="navscroll">
                   {mobile && <AskButton mobile />}
                 {groups.map(([k, ...items]) =>
-                  k === "Studios" ? (
-                    <React.Fragment key={k}>
-                      <StudioNav close={() => setMobile(false)} />
-                    </React.Fragment>
+                  k === "Tools" ? (
+                    <StudioNav key={k} close={() => setMobile(false)} />
                   ) : (
                     <div className="group" key={k}>
                       <small>{k}</small>
@@ -940,7 +1096,7 @@ function App() {
                 </button>
               </header>
               {lookup.results}
-              {d.temporaryDemo && (
+              {!process.env.KHP_AUTH && d.temporaryDemo && (
                 <div role="alert" className="warning">
                   Browser storage is unavailable. Demo changes last until
                   reload.
@@ -1005,12 +1161,18 @@ function App() {
           </div>
         )}
       </div>
-      <React.Fragment key={accessKey(d)}><Assistant control={assistant} /></React.Fragment>
+      <React.Fragment key={accessKey(d)}>{process.env.KHP_AUTH ? <remote.Assistant control={assistant} /> : <Assistant control={assistant} />}</React.Fragment>
     </ctx.Provider>
   );
 }
 
 function counts(d, p) {
+  if (p.summary) {
+    const rows = scopeData(d, "p:" + p.id).projects.map(q => q.summary);
+    const sum = key => rows.reduce((n, row) => n + row[key], 0);
+    return { total: sum("total"), done: sum("completed"), own: sum("mine"),
+      unplannedCount: sum("unplanned"), latest: Math.max(0, ...rows.map(row => Date.parse(row.last_activity) || 0)) };
+  }
   const ids = scopeData(d, "p:" + p.id).ids;
   const tasks = leafTasks(
     d,
@@ -1027,7 +1189,8 @@ function counts(d, p) {
       .filter((f) => ids.includes(f.project))
       .map((f) => f.versions.at(-1).at),
   );
-  return { tasks, done, latest };
+  return { total: tasks.length, done, latest, unplannedCount: tasks.filter(t => unplanned(d, t)).length,
+    own: tasks.filter(t => assignedTo(t, id) && t.phase !== pick(d.projects, t.project)?.done).length };
 }
 function StarBtn({ project }) {
   const { d, send } = use(),
@@ -1054,7 +1217,7 @@ function StarBtn({ project }) {
   );
 }
 function folderColor(k) {
-  return (
+  return process.env.KHP_AUTH ? ["#8d839e", "#b09773", "#77859f", "#928eac", "#8198a8", "#b68b82", "#a18ba1", "#af8e99", "#77969e"][(parseInt(k, 16) || 0) % 9] : (
     {
       alif: "#8d839e",
       prop: "#b09773",
@@ -1094,7 +1257,7 @@ function Directory() {
   const folded = branches.some((k) => collapsed.includes(k));
   const visit = (p) => go("Projects", p.id);
   function render(p, depth = 0) {
-    const { tasks, done, latest } = counts(d, p),
+    const { total, done, latest, unplannedCount } = counts(d, p),
       children = list.filter((x) => x.parent === p.id),
       on = tree && !!children.length && !collapsed.includes(p.id);
     const toggle = () =>
@@ -1138,11 +1301,11 @@ function Directory() {
           <button
             className={filter === "To plan" ? "green spPlanCount" : "progress"}
             title={
-              tasks.filter((t) => unplanned(d, t)).length +
+              unplannedCount +
               " to plan · " +
               done +
               " of " +
-              tasks.length +
+              total +
               " complete"
             }
             onClick={() =>
@@ -1157,15 +1320,14 @@ function Directory() {
             {filter !== "To plan" && (
               <div>
                 <i
-                  style={{ width: (done / (tasks.length || 1)) * 100 + "%" }}
+                  style={{ width: (done / (total || 1)) * 100 + "%" }}
                 />
               </div>
             )}
             <span>
               {filter === "To plan"
-                ? tasks.filter((t) => t.project === p.id && unplanned(d, t))
-                    .length + " to plan"
-                : done + "/" + tasks.length}
+                ? (p.summary?.unplanned ?? d.tasks.filter(t => t.project === p.id && unplanned(d, t)).length) + " to plan"
+                : done + "/" + total}
             </span>
           </button>
           <ProjectPages project={p} />
@@ -1193,18 +1355,15 @@ function Directory() {
         filter === "All projects" ||
         filter === "Archived" ||
         (filter === "To plan" &&
-          d.tasks.some((t) => t.project === p.id && unplanned(d, t))) ||
+          (p.summary ? p.summary.unplanned > 0 : d.tasks.some((t) => t.project === p.id && unplanned(d, t)))) ||
         (filter === "Starred"
           ? (d.prefs.stars || []).includes(p.id)
           : filter === "Needs attention" && attention.has(p.id)),
     );
   if (sort) filtered.sort((a, b) => a.name.localeCompare(b.name));
   function card(p) {
-    const { tasks, done } = counts(d, p);
+    const { total, done, own } = counts(d, p);
     const parent = pick(d.projects, p.parent);
-    const own = tasks.filter(
-      (t) => assignedTo(t, id) && t.phase !== pick(d.projects, t.project)?.done,
-    ).length;
     return (
       <article className="projectCard" key={p.id}>
         <div className="projectLink locationRow">
@@ -1224,8 +1383,8 @@ function Directory() {
                 <ProjectLocation project={parent.id} />
               ) : own ? (
                 plural(own, "task") + " for you"
-              ) : tasks.length ? (
-                done + " of " + plural(tasks.length, "task") + " complete"
+              ) : total ? (
+                done + " of " + plural(total, "task") + " complete"
               ) : (
                 "No tasks yet"
               )}
@@ -1311,7 +1470,7 @@ function Directory() {
               <div className="spLine" key={x.id}>
                 <span className="spFill">
                   {x.name}
-                  <small>{since(x.at)}</small>
+                  {x.at && <small>{since(x.at)}</small>}
                 </span>
                 <Btn onClick={() => open("Restore project", { restore: x.id })}>
                   Restore
@@ -1412,7 +1571,7 @@ function Directory() {
   );
 }
 function Project() {
-  const { d, p, tab, sub, open, go } = use(),
+  const { d, p, tab, sub, open, go, refresh, remote } = use(),
     [scope, set] = useViewSetting("subprojects", !!d.prefs.scope);
   const [arranging, customize] = useState(false);
   useEffect(() => customize(false), [p?.id, tab]);
@@ -1450,6 +1609,8 @@ function Project() {
             <Faces links ids={users(p)} />
             <Btn
               icon={Upload}
+              disabled={process.env.KHP_AUTH && p.record?.can_upload === false}
+              title={process.env.KHP_AUTH && p.record?.can_upload === false ? "Upload permission required" : undefined}
               onClick={() => open("Upload", { project: p.id })}
             >
               Upload
@@ -1497,7 +1658,10 @@ function Project() {
               <Toggle
                 label="Include subprojects"
                 on={scope}
-                toggle={() => set(!scope)}
+                toggle={() => {
+                  set(!scope);
+                  if (process.env.KHP_AUTH) refresh();
+                }}
               />
             )}
         </div>
@@ -1553,7 +1717,7 @@ function Project() {
                           <span>
                             {x.name}
                             <small>
-                              {plural(counts(d, x).tasks.length, "task")}
+                              {plural(counts(d, x).total, "task")}
                             </small>
                           </span>
                         </button>
@@ -1601,6 +1765,8 @@ function Project() {
         Calendar={Calendar}
       />
       {tab === "Thread" && thread}
+      {process.env.KHP_AUTH && (overview || tab==="Production") && <remote.ProjectRecords key={p.id+tab+sub} project={p}
+        section={overview ? "Overview" : sub || "Progress"}/>}
     </>
   );
 }
@@ -1622,12 +1788,12 @@ function Thumb({ f, v = f.versions?.length || 1 }) {
     <div className="thumb">
       {imgFile(f) ? (
         <img src={fileUrl(f, v)} alt="" />
-      ) : source === "spin.mp4" ? (
+      ) : !process.env.KHP_AUTH && source === "spin.mp4" ? (
         <>
           <img src="/cover.jpg" alt="" />
           <Play className="play" fill="white" />
         </>
-      ) : source === "alif.blend" ? (
+      ) : !process.env.KHP_AUTH && source === "alif.blend" ? (
         <img src="/study.jpg" alt="" />
       ) : (
         <File size={32} />
@@ -1876,7 +2042,7 @@ function Boards() {
                       <h4>
                         <i
                           style={{
-                            background: folderColor(
+                            background: process.env.KHP_AUTH ? ["#8198a8", "#8d839e", "#77859f", "#928eac", "#b68b82", "#77859f"][i % 6] : folderColor(
                               ["web", "alif", "may", "stage", "audio", "may"][
                                 i
                               ],
@@ -2167,7 +2333,7 @@ function Thread({ ids, target, parent = undefined, full = false, inbox = undefin
     if (focusPost)
       timeline.current?.querySelector('[aria-current="true"][data-message]')
         ?.scrollIntoView({ block: "nearest" });
-    if (full && timeline.current)
+    if (full && !focusPost && timeline.current)
       timeline.current.scrollTop = timeline.current.scrollHeight;
   }, [target, full, focusPost]);
   function reveal(messageId) {
@@ -2187,7 +2353,7 @@ function Thread({ ids, target, parent = undefined, full = false, inbox = undefin
   }
   const render = (m, nested = false) => {
     const replies = d.posts.filter((r) => r.parent === m.id && r.project === m.project);
-    const showing = parent || filtering || expanded.includes(m.id);
+    const showing = parent || filtering || expanded.includes(m.id) || (!!focusPost && replies.some(p=>p.id===focusPost));
     return (
       <article
         data-message={m.id}
@@ -2201,7 +2367,8 @@ function Thread({ ids, target, parent = undefined, full = false, inbox = undefin
             <strong><MemberLink u={m.author} /></strong>
             <small title={dates(m.at) + " " + time(m.at)}>{since(m.at)}</small>
             {unread.includes(m) && <i className="dot" title="Unread" />}
-            <MessageTools message={m} />
+            {process.env.KHP_AUTH && m.record?.edited_at && !m.record.retracted && <small>Edited</small>}
+            {(!process.env.KHP_AUTH || !m.record?.retracted) && <MessageTools message={m} />}
           </div>
           {ids.length > 1 && !nested && (
             <small>
@@ -2392,15 +2559,7 @@ function Messages({ inbox = undefined }) {
     if (pid) chatList.current.selected = pid;
   }, [pid, chatList]);
   const sortKey = "khp/messages/sort/v1/" + id;
-  const [sort, setSort] = useState(() => {
-    try {
-      const saved = localStorage.getItem(sortKey);
-      if (sortOptions.includes(saved)) return saved;
-    } catch {
-      // Storage may be unavailable in a private window.
-    }
-    return "Newer messages";
-  });
+  const [sort, setSort] = useState(() => savedMessageSort(id));
   const { entries, groups } = conversationList(
     d,
     id,
@@ -2412,6 +2571,7 @@ function Messages({ inbox = undefined }) {
   const last = chatList.current.selected;
   const target =
     pid ||
+    (process.env.KHP_AUTH && !inbox && d.defaultChannel) ||
     (entries.some(([v]) => v === last)
       ? last
       : entries.some(([v]) => v === first)
@@ -2476,7 +2636,7 @@ function Messages({ inbox = undefined }) {
             <div className="group" key={k}>
               {k && <small>{k}</small>}
               {links.map(([v, n, path, u]) => {
-                const count = unread.filter((x) => x.project === v).length;
+                const count = d.conversations?.[v]?.unread ?? unread.filter((x) => x.project === v).length;
                 const selectChannel = () => {
                   chatList.current.top = list.current.scrollTop;
                   chatList.current.selected = v;
@@ -2526,7 +2686,7 @@ function Messages({ inbox = undefined }) {
         </section>
         {entries.some(([v]) => v === target) ? (
           <React.Fragment key={target}>
-            <Thread full ids={[target]} target={target} inbox={inbox} />
+            <Thread full ids={[target]} target={target} inbox={inbox} focusPost={process.env.KHP_AUTH && !inbox ? d.parts[2] : undefined} />
           </React.Fragment>
         ) : !target ? (
           <Empty>
@@ -2540,7 +2700,7 @@ function Messages({ inbox = undefined }) {
   );
 }
 function AttendanceMonth() {
-  const { d, open } = use(),
+  const { d, open, remote } = use(),
     [sel, set] = useState(day());
   const date = new Date(sel + "T12:00:00Z"),
     year = date.getUTCFullYear(),
@@ -2557,8 +2717,21 @@ function AttendanceMonth() {
     },
     (_, i) => monthDay(i - first + 1),
   );
+  const [monthData,changeMonth] = useState(null), [attempt,retry]=useState(0);
+  const start=days[0], end=days.at(-1);
+  useEffect(()=>{
+    if (!process.env.KHP_AUTH) return;
+    const ctl=new AbortController();
+    remote.monthAttendance(start,end,ctl.signal).then(events=>{
+      if (!ctl.signal.aborted) changeMonth({start,events});
+    }).catch(e=>{
+      if (!ctl.signal.aborted) changeMonth({start,error:remote.problem(e)});
+    });
+    return ()=>ctl.abort();
+  },[start,end,remote,d.rev,attempt]);
+  const visible=process.env.KHP_AUTH && monthData?.start===start ? monthData.events || [] : d.events;
   const events = (v) =>
-    d.events.filter((e) => e.user === id && (e.workDate || day(e.at)) === v);
+    visible.filter((e) => e.user === id && (e.workDate || day(e.at)) === v);
   const step = (n) =>
     set(new Date(Date.UTC(year, month + n, 1, 6)).toISOString().slice(0, 10));
   return (
@@ -2575,6 +2748,8 @@ function AttendanceMonth() {
           <Btn icon={ChevronRight} label="Next month" onClick={() => step(1)} />
         </div>
       </div>
+      {process.env.KHP_AUTH && (monthData?.start!==start ? <small role="status">Loading attendance…</small> :
+        monthData.error && <div role="alert">{monthData.error} <Btn onClick={()=>retry(n=>n+1)}>Retry</Btn></div>)}
       <div className="calendar attcal">
         {"Mon Tue Wed Thu Fri Sat Sun".split(" ").map((n) => (
           <small key={n}>{n}</small>
@@ -2730,7 +2905,7 @@ function Calendar({ ctx = undefined } = {}) {
     ];
   const detail = (t) =>
     t.id.startsWith("shoot/")
-      ? go(...storyPage(d, t.project, "storyboard", t.shot, t.panel))
+      ? go(...storyPage(d, t.project, "storyboard", t.shot, t.panel, t.flow))
       : open("Task details", { task: t.id });
   const today = day();
   const dayName = (v) =>
@@ -2991,8 +3166,27 @@ function Calendar({ ctx = undefined } = {}) {
   );
 }
 function Attendance() {
-  const { d, send, now, offline, busy, open, go } = use(),
+  const { d, send, now, offline, busy, open, go, remote } = use(),
     [tab, set] = useViewSetting("attendanceTab", "My attendance");
+  const monitorTab = d.rights.includes("attendance") && tab !== "My attendance";
+  const [team, updateTeam] = useState(null);
+  const [retryMonitor, tryAgain] = useState(0);
+  const [period, setPeriod]=useState(null), admin=!!d.admin;
+  const endDate=period?.end || d.attendance?.work_date || day();
+  const startDate=period?.start || addDays(endDate,-29);
+  useEffect(() => {
+    if (!process.env.KHP_AUTH || !monitorTab) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    updateTeam(null);
+    remote.attendanceMonitor(tab, d.attendance.work_date, signal, admin, {start:startDate,end:endDate}).then(result => {
+      if (!signal.aborted) updateTeam({ ...result, tab });
+    }).catch(error => {
+      if (!signal.aborted) updateTeam({ error:remote.problem(error), tab });
+    });
+    return () => controller.abort();
+  }, [remote, monitorTab, tab, d.attendance?.work_date, retryMonitor, admin, startDate, endDate]);
+  const staff = process.env.KHP_AUTH ? team : d;
   const e = current(d, id),
     active = e?.dir === "IN",
     first = active
@@ -3003,17 +3197,17 @@ function Attendance() {
             .at(-1)
         : null;
   const key = "pending-" + id,
-    [pending, push] = useState(JSON.parse(localStorage.getItem(key) || "null"));
+    [pending, push] = useState(process.env.KHP_AUTH ? null : JSON.parse(localStorage.getItem(key) || "null"));
   const check = async () => {
     const job = pending || {
       op: "wfh",
       dir: active ? "OUT" : "IN",
       key: crypto.randomUUID(),
     };
-    localStorage.setItem(key, JSON.stringify(job));
+    if (!process.env.KHP_AUTH) localStorage.setItem(key, JSON.stringify(job));
     push(job);
     const clear = () => {
-      localStorage.removeItem(key);
+      if (!process.env.KHP_AUTH) localStorage.removeItem(key);
       push(null);
     };
     const accepted = await send(
@@ -3060,29 +3254,36 @@ function Attendance() {
           set={set}
         />
       )}
-      {d.rights.includes("attendance") && tab === "On shift" ? (
+      {process.env.KHP_AUTH && monitorTab && team?.tab !== tab ? (
+        <p role="status">Loading attendance…</p>
+      ) : process.env.KHP_AUTH && monitorTab && team?.error ? (
+        <div className="panel box section">
+          <p role="alert">{team.error}</p>
+          <Btn onClick={() => tryAgain(n => n + 1)}>Retry</Btn>
+        </div>
+      ) : d.rights.includes("attendance") && tab === "On shift" ? (
         <div className="panel box section">
           <h2>Who’s on shift</h2>
           {late && (
             <p>Device updates are delayed. Showing last confirmed records.</p>
           )}
           {!Object.keys(people).some(
-            (u) => people[u].active && status(d, u) === "On shift",
+            (u) => people[u].active && status(staff, u) === "On shift",
           ) && <Empty>No one is currently on shift.</Empty>}
           {Object.keys(people)
-            .filter((u) => people[u].active && status(d, u) === "On shift")
+            .filter((u) => people[u].active && status(staff, u) === "On shift")
             .map((u) => (
               <div className="item" key={u}>
                 <Avatar link u={u} />
                 <MemberLink u={u} />
                 <small>
-                  {workMode(d, u)} · Since {time(current(d, u).at)}
+                  {workMode(staff, u)} · Since {time(current(staff, u).at)}
                 </small>
               </div>
             ))}
         </div>
       ) : d.rights.includes("attendance") && tab === "Sync status" ? (
-        <SyncPanel />
+        <SyncPanel monitor={team} range={{start:startDate,end:endDate}} setRange={setPeriod} reload={()=>tryAgain(n=>n+1)} />
       ) : me.mode === "Remote" ? (
         <Empty>Attendance not required for your engagement.</Empty>
       ) : (
@@ -3109,8 +3310,10 @@ function Attendance() {
                     ? "Offline · Last confirmed record"
                     : problem
                       ? "Updates delayed · Last confirmed record"
+                      : process.env.KHP_AUTH && !d.attendance.contract
+                        ? "No work mode is in effect today."
                       : mode === "Studio"
-                        ? d.deployed
+                        ? process.env.KHP_AUTH || d.deployed
                           ? d.syncEnabled
                             ? "Studio reader"
                             : "Studio reader sync is disabled"
@@ -3127,7 +3330,7 @@ function Attendance() {
               {(!active || mode === "WFH" || pending) && (
                 <Btn
                   className="primary"
-                  disabled={busy || offline}
+                  disabled={busy || offline || (process.env.KHP_AUTH && !d.attendance.action)}
                   icon={Clock}
                   onClick={check}
                 >
@@ -3168,7 +3371,7 @@ function Attendance() {
               <p>
                 Checking in through KHP Portal always records work from home
                 (WFH).{" "}
-                {d.deployed
+                {process.env.KHP_AUTH || d.deployed
                   ? !d.syncEnabled
                     ? "Ask your manager about recording studio hours."
                     : "Studio punches sync every five minutes."
@@ -3298,7 +3501,7 @@ function Toast() {
   );
 }
 function Dialog() {
-  const { modal: m, go, show, d, busy } = use(),
+  const { modal: m, go, show, d, busy, remote } = use(),
     ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -3336,6 +3539,7 @@ function Dialog() {
       "Link from Library": ProjectLibrary,
       "Project discussion": ProjectDiscussion,
       "Review changes": ConfirmAdmin,
+      "Review undo": process.env.KHP_AUTH ? remote.TaskUndo : null,
       Replies: Replies,
       "Manage phases": Phases,
       "Edit task": TaskForm,
@@ -3350,8 +3554,8 @@ function Dialog() {
       "Request extension": ExtensionForm,
       "Extend deadline": ExtensionForm,
       "Withdraw extension": ExtensionForm,
-      "Change password": SecurityForm,
-      "Set password": SecurityForm,
+      "Change password": process.env.KHP_AUTH ? remote.Security : SecurityForm,
+      "Set password": process.env.KHP_AUTH ? remote.Security : SecurityForm,
       "Sign out": Logout,
       "Project options": ProjectOptions,
       "Request sync": ReaderForm,
@@ -3362,11 +3566,11 @@ function Dialog() {
       "New entry": JournalForm,
       "Void entry": JournalForm,
       "Work hours": ShiftForm,
-      "Project expenses": Expenses,
+      "Project expenses": process.env.KHP_AUTH ? remote.Expenses : Expenses,
       "Restore project": RestoreProject,
-      "New project": ProjectSetup,
-      "New subproject": ProjectSetup,
-      "Project settings": ProjectSetup,
+      "New project": process.env.KHP_AUTH ? remote.NewProject : NewProject,
+      "New subproject": process.env.KHP_AUTH ? remote.NewProject : NewProject,
+      "Project settings": process.env.KHP_AUTH ? remote.ProjectSettings : ProjectSetup,
       "Division settings": ProjectSetup,
       "New team": TeamForm,
       "Edit team": TeamForm,
@@ -3378,8 +3582,8 @@ function Dialog() {
       "Item details": EntryForm,
       "Add to directory": EntryForm,
       "Plan production tasks": Planner,
-      "Edit access": ProjectAccess,
-      "View access": ProjectAccess,
+      "Edit access": process.env.KHP_AUTH ? remote.Members : ProjectAccess,
+      "View access": process.env.KHP_AUTH ? remote.Members : ProjectAccess,
     }[m.type] || Missing;
   if (
     (m.space && !d.spaces[m.space]) ||
@@ -3479,18 +3683,40 @@ function Replies() {
   const { d, modal } = use(),
     m = pick(d.posts, modal.post);
   return m ? (
-    <Thread ids={[m.project]} target={m.project} parent={m.id} focusPost={modal.focusPost} />
+    <Thread ids={[m.project]} target={m.project} parent={m.parent || m.id} focusPost={modal.focusPost || m.id} />
   ) : (
     <Missing />
   );
 }
-function usePortalSearch(d, go) {
+function usePortalSearch(d, go, remote, say, request) {
   const [query, setQuery] = useState(""),
     [active, setActive] = useState(-1),
     [expanded, setExpanded] = useState(false);
   const input = useRef(null),
     list = useRef(null);
-  const rows = React.useMemo(() => searchPortal(d, query), [d, query]);
+  const [found, resultsFor] = useState(null);
+  const text = query.trim();
+  useEffect(() => {
+    if (!process.env.KHP_AUTH) return;
+    resultsFor(null);
+    if (!d || !text || text.length > 120) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      remote.search(text,controller.signal).then(rows => {
+        if (!controller.signal.aborted) resultsFor({ text, rows });
+      }).catch(() => {
+        if (!controller.signal.aborted) resultsFor({ text, rows:[], failed:true });
+      });
+    }, 180);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [text,d?.route]);
+  const rows = React.useMemo(() => {
+    const local = searchPortal(d, query);
+    if (!process.env.KHP_AUTH || found?.text !== text) return local;
+    const identity = r => r.kind + "/" + r.route.at(-1);
+    const visible = new Set(local.map(identity));
+    return [...local, ...found.rows.filter(row => !visible.has(identity(row)))];
+  }, [d,query,found]);
   const visible = !!query.trim();
   const focus = () => {
     setExpanded(true);
@@ -3506,6 +3732,25 @@ function usePortalSearch(d, go) {
   const select = (row) => {
     if (row) {
       clear();
+      if (process.env.KHP_AUTH && row.fromSearch && row.route[0]==="Projects") {
+        const signal=request.current.signal;
+        remote.resolveProject(row.route[1],signal).then(link=>{
+          if(!signal.aborted) {
+            if(link?.kind==="project")go("Projects",link.id);
+            else say("This project is no longer available.");
+          }
+        }).catch(error=>{if(!signal.aborted)say(remote.problem(error));});
+        return;
+      }
+      if (process.env.KHP_AUTH && row.route[0] === "Tasks") {
+        const signal = request.current.signal;
+        remote.task(row.route[1],signal).then(task => {
+          if (signal.aborted) return;
+          if (task.project_id) go("Projects",task.project_id,"Task",task.id);
+          else go("My tasks");
+        }).catch(error => { if (!signal.aborted) say(remote.problem(error)); });
+        return;
+      }
       const [type, , key, selection] = row.route;
       const board = !selection && tools.includes(type) && pick(d.boards, key);
       go(...(board ? boardRoute(board, savedTool(d, board)) : row.route));
@@ -3659,7 +3904,8 @@ function usePortalSearch(d, go) {
         })}
       </div>
       {!rows.length && (
-        <p role="status">No matches. Try a shorter name or a folder path.</p>
+        <p role="status">{process.env.KHP_AUTH && text.length <= 120 && !found ? "Searching…" :
+          found?.failed ? "Search is unavailable. Try again." : "No matches. Try a shorter name or a folder path."}</p>
       )}
     </section>
   );
@@ -3690,12 +3936,15 @@ function RecordPage() {
   const [Form, props, back] = info;
   const exit = () => go(...back);
   if (tab === "File" && anchor.includes("~")) {
-    const [v, area] = anchor.split("~");
+    const [v, area, board, image] = anchor.split("~");
+    const source = process.env.KHP_AUTH && board && image ? {board,image} : undefined;
+    if (source && !d.boards.some(b => b.id === board && b.project === pid &&
+      b.images?.some(i => i.image === image && i.file === sub && i.version === Number(v)))) return <Missing />;
     return (
       <ctx.Provider
         value={{
           ...state,
-          modal: { file: sub, v: Number(v), area },
+          modal: { file: sub, v: Number(v), area, source },
           show: exit,
         }}
       >
@@ -3728,9 +3977,11 @@ function RecordPage() {
   );
 }
 function RestoreProject() {
-  const { d, send, modal, go } = use(),
+  const { d, send, modal, go, remote } = use(),
     p = pick(d.recycle, modal.restore);
+  const [proposal, review] = useState(null);
   if (!p) return <Missing />;
+  if (process.env.KHP_AUTH && proposal) return <remote.ProjectReview proposal={proposal} back={() => review(null)} />;
   return (
     <div className="stack">
       <p>
@@ -3740,6 +3991,8 @@ function RestoreProject() {
       <Btn
         className="primary"
         onClick={async () => {
+          if (process.env.KHP_AUTH) return review({kind:"restore",project_id:p.id,
+            parent_id:p.parent_id, name:p.name, base_version:p.version});
           if (
             await send(
               { op: "recycle", project: p.id, restore: true },
@@ -3755,17 +4008,33 @@ function RestoreProject() {
   );
 }
 function Phases() {
-  const { d, modal, show, send } = use(),
+  const { d, modal, show, send, remote, refresh } = use(),
     p = pick(d.projects, modal.project);
   const [rows, set] = useState(
       p.phases.map((old) => ({ old, name: old, key: old })),
     ),
     [done, finish] = useState(p.done),
     [move, map] = useState({});
-  const removed = p.phases.filter(
-    (ph) =>
-      !rows.some((r) => r.old === ph) &&
-      d.tasks.some((t) => t.project === p.id && t.phase === ph),
+  const [workflow, setWorkflow] = useState(null);
+  const [error, warn] = useState("");
+  useEffect(() => {
+    if (!process.env.KHP_AUTH) return;
+    const request = new AbortController();
+    const { signal } = request;
+    remote.workflow(p.id, signal).then(board => {
+      if (signal.aborted) return;
+      set(board.phases.map(({label}) => ({ old: label, name: label, key: label })));
+      finish(board.phases.find(col => col.finish).label);
+      setWorkflow(board);
+    }).catch(e => { if (!signal.aborted) warn(remote.problem(e)); });
+    return () => request.abort();
+  }, [remote, p.id]);
+  if (error) return <p role="alert">{error}</p>;
+  if (process.env.KHP_AUTH && !workflow) return <p role="status">Loading phases…</p>;
+  const count = ph => workflow ? workflow.phases.find(col => col.label === ph).tasks :
+    d.tasks.filter(t => t.project === p.id && t.phase === ph).length;
+  const removed = (workflow ? workflow.phases.map(col => col.label) : p.phases).filter(
+    ph => !rows.some(r => r.old === ph) && count(ph),
   );
   const swap = (a, b) => {
     const next = rows.slice();
@@ -3829,8 +4098,7 @@ function Phases() {
           label={
             "Move " +
             plural(
-              d.tasks.filter((t) => t.project === p.id && t.phase === ph)
-                .length,
+              count(ph),
               "task",
             ) +
             " from " +
@@ -3853,6 +4121,7 @@ function Phases() {
             await send(
               {
                 op: "phases",
+                ...(process.env.KHP_AUTH ? {workflow} : {}),
                 project: p.id,
                 rows,
                 done: rows.find((r) => r.key === done)?.name.trim(),
@@ -3860,8 +4129,10 @@ function Phases() {
               },
               "Workflow saved",
             )
-          )
+          ) {
             show(null);
+            if (process.env.KHP_AUTH) refresh();
+          }
         }}
       >
         Save changes
@@ -3916,11 +4187,14 @@ function TaskForm() {
       blocked: "",
     },
     ...t,
+    ...(process.env.KHP_AUTH && t?.record?.checklist ? {
+      checks:t.record.checklist.map(item=>[item.label,!!item.checked_at,item.id]),
+    }:{}),
   });
   const p = pick(d.projects, a.project),
     file = pick(d.files, a.file),
     [check, type] = useState(""),
-    request = useRef(m.draftId || messageTaskKey(m.sourcePost));
+    request = useRef(process.env.KHP_AUTH ? crypto.randomUUID() : m.draftId || messageTaskKey(m.sourcePost));
   const put = (x) => set({ ...a, ...x }),
     lock = !!t && !manager && t.owner !== id;
   const input = (k, kind = "text") => (
@@ -3941,7 +4215,7 @@ function TaskForm() {
     ? p.participants
     : supervisorKeys(p, a.owner, projectLead);
   const chosen = supervisors.includes(supervisor) ? supervisor : "";
-  const studioValues = studio && studioAssignments(p, a.owner, others, chosen);
+  const studioValues = (studio || process.env.KHP_AUTH) && studioAssignments(p, a.owner, others, chosen);
   const coOwners = studioValues?.studioAssignees?.slice(1);
   const personOption = (k) => [
     k,
@@ -3970,6 +4244,7 @@ function TaskForm() {
               ? [...a.checks, [check.trim(), false]]
               : a.checks,
             requestKey: request.current,
+            ...(process.env.KHP_AUTH ? { parentTask: m.parentTask, sourcePost: m.sourcePost, draftId: m.draftId } : {}),
           },
           t ? "Saved changes" : "Task created",
           null,
@@ -3980,10 +4255,10 @@ function TaskForm() {
           const created =
             !t && result.tasks.find((x) => x.requestKey === request.current);
           const patch = {};
-          if (!studio && chosen !== (previousPlan?.supervisor || ""))
+          if (!process.env.KHP_AUTH && !studio && chosen !== (previousPlan?.supervisor || ""))
             patch.supervisor = chosen;
-          if (created && m.parentTask) patch.parent = m.parentTask;
-          if (created && m.draftId)
+          if (!process.env.KHP_AUTH && created && m.parentTask) patch.parent = m.parentTask;
+          if (!process.env.KHP_AUTH && created && m.draftId)
             await desk.consumeDraft(m.draftId, created, patch);
           else if ((created || t) && Object.keys(patch).length) {
             await desk.put(
@@ -4129,9 +4404,9 @@ function TaskForm() {
               value={chosen}
               onChange={assignSupervisor}
             />
-            <small>Saved in this browser for review requests.</small>
+            <small>{process.env.KHP_AUTH ? "Suggested reviewer for this task." : "Saved in this browser for review requests."}</small>
           </Field>
-          {studio && a.owner && (
+          {(studio || (process.env.KHP_AUTH && (manager || coOwners.length>0))) && a.owner && (
             <Field label="Additional assignees">
               {manager && (
                 <TaskPicker
@@ -4243,7 +4518,7 @@ function TaskForm() {
                   checked={on}
                   onChange={() =>
                     put({
-                      checks: a.checks.map((x, j) => (i === j ? [s, !on] : x)),
+                      checks: a.checks.map((x, j) => (i === j ? (process.env.KHP_AUTH ? [s, !on, ...x.slice(2)] : [s, !on]) : x)),
                     })
                   }
                 />
@@ -4371,7 +4646,7 @@ function UploadForm() {
   );
 }
 function Preview() {
-  const { modal: m, d, open, send, say, show } = use(),
+  const { modal: m, d, open, send, say, show, remote } = use(),
     f = m.file ? pick(d.files, m.file) : pick(d.library, m.asset);
   const [v, version] = useState(m.v || f?.versions?.length || 1),
     [dest, select] = useState(m.project || ""),
@@ -4379,9 +4654,9 @@ function Preview() {
     [zoom, enlarge] = useState(false);
   if (!f) return <Missing />;
   const marked = pictureTasks(d, { kind: "File", id: f.id, version: v });
-  const url = fileUrl(f, v) + (rend ? "&width=" + rend : ""),
+  const url = fileUrl(f, v) + (!process.env.KHP_AUTH && rend ? "&width=" + rend : ""),
     meta = f.versions?.[v - 1],
-    path = m.file ? pathOf(d, f.project) : "/assets/" + f.folder + "/" + f.name;
+    path = m.file ? pathOf(d, f.project) : process.env.KHP_AUTH ? f.folder + " / " + f.name : "/assets/" + f.folder + "/" + f.name;
   return (
     <div className="stack">
       <div>
@@ -4392,7 +4667,12 @@ function Preview() {
         )}
       </div>
       <div className="viewer">
-        {imgFile(f) ? (
+        {process.env.KHP_AUTH && m.asset && f.record?.kind !== "file" ? (
+          <div className="stack">
+            <p>{f.detail}</p>
+            {f.record?.kind === "url" && <a href={f.url} target="_blank" rel="noopener noreferrer">{f.url}</a>}
+          </div>
+        ) : imgFile(f) ? (
           <button onClick={() => enlarge(!zoom)}>
             <img className={zoom ? "zoom" : ""} alt={f.name} src={url} />
           </button>
@@ -4403,7 +4683,7 @@ function Preview() {
             controls
             src={url}
             poster={
-              meta?.src === "spin.mp4" || f.src === "spin.mp4"
+              !process.env.KHP_AUTH && (meta?.src === "spin.mp4" || f.src === "spin.mp4")
                 ? "/cover.jpg"
                 : undefined
             }
@@ -4419,7 +4699,7 @@ function Preview() {
       </div>
       {meta ? (
         <>
-          {filePlaces(d, f, v).map((r) => (
+          {process.env.KHP_AUTH ? <remote.FilePlaces key={meta.id} file={f} version={meta} /> : filePlaces(d, f, v).map((r) => (
             <SourceButton r={r} key={JSON.stringify(r)} />
           ))}
           <small>
@@ -4438,8 +4718,8 @@ function Preview() {
         </>
       ) : (
         <>
-          <small>Original · {size(f.size)} · Available</small>
-          {imgFile(f) && (
+          <small>{process.env.KHP_AUTH ? f.type : <>Original · {size(f.size)} · Available</>}</small>
+          {!process.env.KHP_AUTH && imgFile(f) && (
             <Select
               first="Original"
               value={rend}
@@ -4460,10 +4740,13 @@ function Preview() {
             returnTo={{ type: "File details", file: f.id, v }}
           />
         )}
-        <a className="btn primary" href={url + "&download=1"} download>
+        {!!url && <a className="btn primary" href={process.env.KHP_AUTH ? url : url + "&download=1"} download
+          onClick={(event) => {
+            if (meta && !d.browserDemo) void downloadSmallFile(event, f.name, meta.size, say);
+          }}>
           <Download size={16} />
           Download
-        </a>
+        </a>}
         {meta ? (
           <Btn
             icon={Upload}
@@ -4556,7 +4839,7 @@ function Preview() {
           </Field>
           <Btn
             icon={Link2}
-            disabled={!dest}
+            disabled={!dest || (process.env.KHP_AUTH && d.refs.some(r => r.asset === f.id && r.project === dest))}
             onClick={async () => {
               if (
                 await send(
@@ -4574,7 +4857,7 @@ function Preview() {
     </div>
   );
 }
-if (!mountLocalEditor())
+if (!process.env.KHP_AUTH && !mountLocalEditor())
   createRoot(document.querySelector("#root")).render(
     <PortalEntry>
       <App />

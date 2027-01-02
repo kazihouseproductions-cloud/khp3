@@ -321,22 +321,92 @@
   background: color-mix(in srgb, var(--surface) 38%, transparent);
   color: var(--muted);
 }
-.emptyGroup .toolGroupHeading h3 {
-  color: #606c85;
-  font-weight: 550;
+.moduleStart {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 160px;
+  padding: 20px;
 }
-.emptyGroup .innerModules button {
-  border-color: #dce1ed;
-  background: transparent;
-  color: #616d85;
+.moduleStart .modulePreview,
+.moduleStart .startLabel {
+  grid-area: 1 / 1;
+  pointer-events: none;
 }
-.emptyGroup .innerModules button:not(:hover, :focus-visible) svg,
-.emptyGroup .toolGroupHeading svg {
-  opacity: 0.56;
+.modulePreview {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  align-items: center;
+  gap: 22px;
+  width: 100%;
+  filter: grayscale(1);
+  opacity: 0.35;
 }
-.emptyGroup .innerModules button:is(:hover, :focus-visible) {
-  color: var(--portal-deep);
+.modulePreview .innerModules {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.modulePreview .innerModules > span {
+  flex: 1 1 0;
+  max-width: 230px;
+}
+@container (max-width: 534px) {
+  .modulePreview .innerModules > span {
+    flex-basis: calc(50% - 4px);
+    font-size: 12px;
+  }
+  .modulePreview .innerModules:has(> :nth-child(5)) > span {
+    flex-basis: calc(33.333% - 6px);
+  }
+}
+.moduleStart .startLabel {
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  color: var(--ink);
+  padding: 11px 18px;
   background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 8px #17243c0c;
+  border-radius: 9px;
+}
+.moduleStart:is(:hover, :focus-visible) {
+  border-color: var(--action);
+  background: var(--accent-soft);
+}
+.moduleStart:is(:hover, :focus-visible) .startLabel {
+  color: var(--portal-deep);
+}
+.sharedLocations {
+  margin: 18px 0;
+}
+.sharedLocations h3 {
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.sharedLocations button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  width: 100%;
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.sharedLocations button span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.sharedLocations svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.sharedLocations button:is(:hover, :focus-visible) {
+  color: var(--portal-deep);
+  background: var(--soft);
 }
 .toolGroupHeading {
   min-height: 36px;
@@ -378,7 +448,7 @@
     grid-template-columns: repeat(9, minmax(0, 1fr));
   }
 }
-.innerModules :is(a, button) {
+.innerModules > :is(a, span) {
   color: var(--ink);
   display: flex;
   flex-direction: column;
@@ -398,12 +468,12 @@
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.innerModules :is(a, button):hover {
+.innerModules a:hover {
   color: var(--portal-deep);
   border-color: #bfb9ea;
   background: var(--accent-soft);
 }
-.innerModules :is(a, button):focus-visible,
+.innerModules a:focus-visible,
 .moduleKindSwitch:focus-visible {
   outline: 2px solid var(--action);
   outline-offset: 2px;
@@ -416,7 +486,7 @@
   flex-direction: column;
   gap: 0;
 }
-.groupList .innerModules :is(a, button) {
+.groupList .innerModules a {
   flex-direction: row;
   justify-content: flex-start;
   min-height: 41px;
@@ -471,7 +541,7 @@
   .toolGroup .innerModules {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .toolGroup .innerModules :is(a, button) {
+  .toolGroup .innerModules > :is(a, span) {
     min-height: 74px;
     gap: 5px;
   }

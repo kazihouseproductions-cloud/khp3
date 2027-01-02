@@ -4,7 +4,7 @@ import {useId,useState,useRef,type RefObject} from 'react'
 import {ChevronDown,ImagePlus,Plus,X} from 'lucide-react'
 import {parseProductionList} from './listInput'
 import {SheetLinkPicker} from './SheetCellEdit'
-import {referenceThumbnail} from './referenceImage'
+import {projectReference} from './referenceImage'
 import type {SheetColumn} from './sheetData'
 
 type Option={key:string;name:string}
@@ -57,7 +57,7 @@ export function SheetDraftRow({columns,definitions,stages,titleOf,linksFor,scene
       else if(id==='Images')content=<label className="sheet-draft-upload" title="Attach artwork"><ImagePlus size={15}/>{loading?'…':images.length||null}<input type="file" aria-label="New row artwork" accept="image/png,image/jpeg,image/webp" multiple disabled={loading} onChange={async e=>{
         const files=Array.from(e.currentTarget.files||[]);e.currentTarget.value=''
         const token=++generation.current;setLoading(true);setImageError('')
-        try{const added=await Promise.all(files.map(async file=>({name:file.name.replace(/\.[^.]+$/,'')||'Reference',src:await referenceThumbnail(file)})))
+        try{const added=await Promise.all(files.map(async file=>({name:file.name.replace(/\.[^.]+$/,'')||'Reference',src:await projectReference(file)})))
           if(token===generation.current)setImages(old=>[...old,...added])
         }catch{setImageError('Could not read that image.')}finally{if(token===generation.current)setLoading(false)}
       }}/>{imageError&&<small role="alert">{imageError}</small>}</label>

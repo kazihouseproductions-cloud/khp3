@@ -52,7 +52,7 @@ function Model({data,put,locked,choose,target}){
  function fly(t){cancelAnimationFrame(motion.current);const start=performance.now()
  function step(now){const r=Math.min(1,(now-start)/400),u=r*r*(3-2*r);pose(Object.fromEntries(Object.keys(cam).map(k=>[k,cam[k]+(t[k]-cam[k])*u])));if(r<1)motion.current=requestAnimationFrame(step)}
  motion.current=requestAnimationFrame(step)}
- return <div>{!locked&&<label>Upload 3D file <input type="file" accept=".obj,.xyz,.ply" onChange={async e=>{const f=e.target.files[0];if(!f)return;try{warn('Loading…');if(f.size>32000000)throw Error('Use a scan under 32 MB');cloud46(await f.text());put({model46:await parent.qStudio.upload(new Blob([f],{type:'application/octet-stream'}))});warn('')}catch(err){warn(err.message)}}}/></label>}
+ return <div>{!locked&&<label>Upload 3D file <input type="file" accept=".obj,.xyz,.ply" onChange={async e=>{const f=e.target.files[0];if(!f)return;try{warn('Loading…');if(f.size>32000000)throw Error('Use a scan under 32 MB');cloud46(await f.text());put({model46:process.env.KHP_AUTH?await parent.qStudio.uploadModel(f):await parent.qStudio.upload(new Blob([f],{type:'application/octet-stream'}))});warn('')}catch(err){warn(err.message)}}}/></label>}
  <small>OBJ vertices, XYZ or ASCII PLY · Drag to orbit</small>{error}
  <canvas ref={canvas} width={800} height={500} style={{width:'100%',touchAction:'none',cursor:'grab'}} onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))pose({...cam,yaw:cam.yaw+e.movementX*.01,pitch:cam.pitch+e.movementY*.01})}}/>
  <label>{cam.lens.toFixed(0)} mm<input type="range" min={10} max={180} value={cam.lens} onChange={e=>pose({...cam,lens:+e.target.value})}/></label>
@@ -89,7 +89,7 @@ export default function Map46({items,doc,initial,choose,locked=false,attached,so
  const store=doc?.getMap('plans42'),[remote,update]=useState({}),queue=useRef(Promise.resolve()),area=useRef(null),gesture=useRef(null),clickTimer=useRef(null),moved=useRef(false)
  useEffect(()=>{pick(attached||"")},[attached])
  useEffect(()=>{const changed=()=>refresh(n=>n+1);store?.observe(changed);return()=>store?.unobserve(changed)},[store])
- const read=k=>scenePlan&&k===initial?scenePlan:store?.get(k)||remote[k]||locations.find(i=>i.key===k)?.plan42||(k==='global46'?(source?world:q.script().global46):null)||{}
+ const read=k=>scenePlan&&k===initial?scenePlan:store?.get(k)||remote[k]||locations.find(i=>i.key===k)?.plan42||(k==='global46'?(source?world:q.script?.()?.global46):null)||{}
  const data=read(key),global=key==='global46',loc=locations.find(i=>i.key===key)
  const disabled=locked||(!scenePlan&&!doc&&!(q.mapRights50?.(source)??q.editMap46))
  function save(v,k=key){

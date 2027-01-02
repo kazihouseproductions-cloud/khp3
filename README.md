@@ -1,14 +1,18 @@
 # KHP PORTAL · Developer handoff
 
+**Connected KHP3 development build** · Follow the [FastAPI setup and tests](backend/README.md), [implementation tracker](docs/backend/IMPLEMENTATION-STATUS.md) and [isolated Docker rehearsal](deploy/khp3/README.md). The connected build uses PostgreSQL, generated types and the existing React session and creation screens. It covers selected workflows and is not approved for production. The reference instructions below still apply to the older preview.
+
 **28 December 2026** · UI v0.1alpha · PRD 4.2 · Intended production URL **https://portal.synology.me/**
 
 This folder contains the current Portal client, editor sources, sample media, portable preview, protected Node service, collector, NAS deployment files and tests. Extract the entire **KHP-PORTAL** folder before starting. Use **Node.js 24** for both paths below.
 
-**Deploying the pilot?** Read the [deployment and recovery runbook](docs/product-requirements/KHP-PORTAL-Deployment.md) first. Use `portal/protected.mjs` and [the base Compose configuration](deploy/compose.yaml). This is a deployment candidate. No NAS installation, domain change, production identities or live attendance sync have taken place.
+**KHP3 frontend handoff · 31 December 2026.** Start at [coordination](docs/COORDINATION.md), [implementation status](docs/backend/IMPLEMENTATION-STATUS.md) and [frontend readiness](docs/qa/frontend-readiness.md). The [FastAPI decisions](docs/backend/README.md) govern production. The Node preview, invitation service and 4.2 deployment guide below are historical reference implementations.
 
-## QBoard AI browser demo
+Use **Projects → New project** for Name, Inside, optional Description and eligible people or departments. Production settings remain under project options. For an offline walkthrough of username sign-in, password replacement, device controls, Admin recovery and reviewed project creation, run `npm run preview:access` after setup and open the printed file. Use synthetic values only. The [KHP3 React entry](portal/khp3.jsx) is also wired to the [protected workspace](portal/connected/main.jsx) in the separate FastAPI build.
 
-The [AI plan and implementation status](docs/context/QBOARD-AI-PLAN.md) covers Ask QBoard, reviewed task changes, personal and project memory, and image generation on project Mood boards. The [browser demo checks](docs/context/TESTING.md#assistant-and-moodboard-verification) use sample data and bundled images. The portable preview and standard server hide AI controls without explicit service permissions.
+## KHP Chatbot and Mood boards
+
+The [AI plan and implementation status](docs/context/QBOARD-AI-PLAN.md) covers **KHP Chatbot** in the standard local app. Search accessible tasks and project briefs, review task changes, manage temporary preferences and prepare image prompts on project Mood boards. Generated answers, persistent memory and image generation require backend services. See [verification steps](docs/context/TESTING.md#assistant-and-moodboard-verification).
 
 ## Open the preview first
 
@@ -39,9 +43,9 @@ Setup installs both pinned dependency trees. It uses the npm registry or an exis
 
 ## Backend reading order
 
-1. [Product requirements](docs/product-requirements/KHP-PORTAL-PRD.md) covers user responsibilities, workflows and release gates.
+1. Read [KHP3 decisions](docs/backend/README.md), [API contracts](docs/backend/API.md) and [frontend mapping](docs/backend/API-FRONTEND.md) before the [product workflows](docs/product-requirements/KHP-PORTAL-PRD.md).
 2. [Architecture context](docs/product-requirements/KHP-PORTAL-Architecture-Context.md) maps the current HTTP requests, local persistence and proposed production services.
-3. [Production deployment brief](docs/product-requirements/KHP-PORTAL-Deployment.md) and [environment template](deploy/portal.env.example) specify the public origin, hosting assumptions and release checks.
+3. Follow the [KHP3 prelaunch checks](docs/backend/PRELAUNCH.md). The [4.2 pilot runbook](docs/product-requirements/KHP-PORTAL-Deployment.md) covers the original Node package only.
 4. [Project and division walkthrough](portal/PROJECTS-AND-DIVISIONS.md) and [creative editors](portal/studio/README.md) explain project setup, permissions, scheduling, shared work and the editor bridge.
 5. [Administration](docs/product-requirements/KHP-Portal-Administration.md), [tasks and reports](docs/product-requirements/KHP-Portal-Task-and-Request-Workflows.md), [demo accounts](portal/README.md) and [test guide](CHECKS.md) describe repeatable acceptance scenarios.
 

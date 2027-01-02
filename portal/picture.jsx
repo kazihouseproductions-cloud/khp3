@@ -59,7 +59,7 @@ export function PictureButton({
 }) {
   const { d, open } = use();
   const n = pictureFor(d, file.id, version)?.items.length;
-  if (!imgFile(file) || (!manager && !n)) return null;
+  if (!imgFile(file) || (!manager && !n) || (process.env.KHP_AUTH && !file.versions[version-1]?.still)) return null;
   const label = n
     ? "View breakdown · " + plural(n, "area")
     : "Break down image";
@@ -491,7 +491,7 @@ function AreaForm({ item: i, patch, remove, p, group, setGroup, initial }) {
           )}
           {[
             ["hours", "Hours"],
-            ["cost", "Cost (BDT)"],
+            ...(!process.env.KHP_AUTH || p.record?.cost_access==="manage" ? [["cost", "Cost (BDT)"]] : []),
           ].map(([k, label]) => (
             <Field label={label} key={k}>
               <input
@@ -651,7 +651,7 @@ export function PictureEditor({ embedded = false }) {
   const destination = d.boards
     .filter((b) => b.type === "Moodboard" && b.project === file?.project)
     .flatMap((b) =>
-      b.images
+      (b.images || [])
         .filter((x) => x.file === m.file && x.version === v)
         .map((x) => ({ b, ref: { ...boardRef(b), ...x } })),
     );
@@ -663,6 +663,7 @@ export function PictureEditor({ embedded = false }) {
         file: m.file,
         version: v,
         revision: saved?.revision || 0,
+        ...(process.env.KHP_AUTH && {ledgerVersion:saved?.ledgerVersion}),
         items,
         source: m.source,
         group: grouped.length ? group : undefined,

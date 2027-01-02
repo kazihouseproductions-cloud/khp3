@@ -58,6 +58,15 @@
   background: #fff;
   color: #4036a9;
 }
+.qbModule .qbTop .portalAsk:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #5146ce;
+}
+.qbModule .qbTop .portalAsk[hidden] {
+  display: none;
+}
 .qbModule .qbTop .tab:hover,
 .qbModule .qbTop .tab[aria-pressed="true"] {
   background: #eae9ff;

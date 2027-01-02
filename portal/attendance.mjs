@@ -1,6 +1,6 @@
 // Stable physical IDs. Never translate these using the legacy cross-labelled source keys.
 import { active, allowed, getOrg } from "./organization.mjs";
-import { day } from "./seed.mjs";
+import { day } from "./business-date.mjs";
 import { validDay } from "./task-work.mjs";
 
 export const locations = { ogopogo: "Ogopogo", mayapur: "Mayapur" };

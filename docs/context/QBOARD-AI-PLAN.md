@@ -1,19 +1,19 @@
-# QBoard AI features in KHP Portal
+# KHP Chatbot and image generation in KHP Portal
 
-**Planning context · 30 December 2026 · Proposed for Portal 4.2**
+**Planning context · 31 December 2026 · Portal 4.2**
 
 ## What you can try today
 
-The [browser demo](TESTING.md#assistant-and-moodboard-verification) runs four workflows with synthetic data. It matches a limited set of questions and uses bundled sample images. It makes no provider requests and spends no credits. The production architecture, provider choices and cost examples below are planning assumptions. Check current terms before budgeting.
+Run the [standard application](TESTING.md#assistant-and-moodboard-verification) with `npm start` after setup. The frontend uses the signed-in user’s current Portal records. Local matching handles a limited set of questions. It sends no provider requests and spends no credits. The service architecture, provider choices and cost examples below remain proposals.
 
 | Workflow | Where to try it | Implemented frontend | Still planned |
 | --- | --- | --- | --- |
-| Ask QBoard | Open a task in **Head**, choose **Ask about this task**, then **Who owns this task?** | [Assistant](../../portal/assistant.jsx) with project scope, checked facts, citations and return navigation | Hybrid retrieval, generated answers and durable private history |
-| Task changes | Choose **Create task** or **Reassign task** in the assistant. Review, edit, cancel or confirm. | [Demo actions](../../portal/ai-demo.mjs) validate the selection and recover a receipt after a lost response | Service authorization, persistent proposals and receipts |
-| Memory | Open **Assistant options → AI memory** or **Project memory**. | [Memory controls](../../portal/assistant.jsx) support explicit saving, corrections and forgetting. Personal entries stay in this browser tab. | Private cross-device storage, expiry and deletion across indexes |
-| Generate image | Open **Cutroom → Head → The first blink → Mood board** in Freeform. Add a note, then select **Generate image → Choose notes → Generate**. | [Image card](../../portal/studio/source/modules/writer/app/ImageGenerator.tsx) with ordered inputs, preview, versioned sample files and reload recovery | Server checks, provider generation, cost limits and durable jobs |
+| KHP Chatbot | Open the robot button on My tasks and ask “Show active tasks in Head.” From task detail, try **Ask about this task**. | [Chat panel](../../portal/assistant.jsx) with project name and path matching, task and brief lookup, sources and return navigation | Authorized retrieval, generated answers and durable private history |
+| Task changes | Type “Create a task called Prepare lighting in Head” or use **Create task** or **Reassign task** in project context. Review or cancel. Confirm saves a real Portal change. | [Workspace actions](../../portal/ai-workspace.mjs) validate editable proposals and reuse existing Portal writes | Service authorization, persistent proposals and receipts |
+| Memory | Open **Assistant options → AI memory** or **Project memory**. | [Memory controls](../../portal/assistant.jsx) support explicit saving, editing and forgetting. Entries stay private to the current page until reload or an account or access change. | Cross-device storage, shared project decisions, expiry and deletion |
+| Image prompts | Open **Cutroom → Head → The first blink → Mood board** in Freeform. Add a note and use **Generate image → Choose notes**. | [Image card](../../portal/studio/source/modules/writer/app/ImageGenerator.tsx) with ordered inputs, preview and settings. Generate stays disabled. | Provider generation, cost limits, durable jobs and versioned output |
 
-An individual project Mood board file also supports the image card. The **Canvas** editor and **General** files stay separate. A standard Portal build hides AI controls without the required service permissions.
+Individual project Mood board files also support the image card. Canvas, General files and read-only boards exclude creation. Protected deployments require explicit service permissions. The separate static fixture remains available for automated tests of synthetic responses, receipts and image jobs.
 
 See the [frontend implementation map](FRONTEND_ARCHITECTURE.md#frontend-implementation-map), [acceptance criteria](PRD.md#ai-pilot-acceptance), [data shapes](SCHEMA.md#assistant-and-image-data) and [proposed service routes](BACKEND_ARCHITECTURE.md#assistant-service-proposals).
 
@@ -41,7 +41,7 @@ The brass lamp example follows the [assignment review scenario](FRONTEND_ARCHITE
 
 ## Fit with the existing application
 
-The original review covered QBoard inside [KHP Portal 4.2](../../README.md), based on `868c0f0` with local changes. File paths below are relative to that checkout. The review covered local sources. It did not establish what was deployed on the NAS.
+The original review compared the QBoard reference with [KHP Portal 4.2](../../README.md), based on `868c0f0` with local changes. File paths below are relative to that checkout. The review covered local sources. It did not establish what was deployed on the NAS.
 
 | Existing behavior | Consequence for AI |
 | --- | --- |
@@ -104,7 +104,7 @@ Give every source type an explicit policy. Preserve original records and version
 
 ## What happens on each chat turn
 
-Open **Ask QBoard** as a private panel with the current project shown. Allow the user to narrow to a task, shot or board. Require an explicit switch to search across accessible projects. Opening a source should use normal Portal navigation without posting a message or marking a thread read automatically.
+Open **KHP Chatbot** from any supported screen. Start in the current project or across permitted workspace records without a project picker. A project name or full path in a question takes precedence. Clarify ambiguous matches and display the resolved project. Allow clearing the project or narrowing to a task, shot or board. A task write requires one identified project and a review. Opening a source uses Portal navigation without posting or marking a thread read. The remaining retrieval steps describe the planned backend.
 
 **Start with one embedding model and two search methods.** BM25 scores matching words and needs no trained language model. [BGE-M3](https://huggingface.co/BAAI/bge-m3) supplies multilingual, 1,024-dimensional dense vectors. It can also produce learned sparse weights, which are an alternative to BM25 worth testing later. Exact IDs and title prefixes use ordinary matching. Keep a separate reranker optional until tests show a ranking problem.
 

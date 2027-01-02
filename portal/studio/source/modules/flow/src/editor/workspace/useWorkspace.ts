@@ -221,7 +221,7 @@ export function useWorkspace(
   useEffect(() => {
     let alive = true;
     active.current = true;
-    loadWorkspace(projectId, initialTitle.current)
+    const refresh = () => loadWorkspace(projectId, initialTitle.current)
       .then((value) => {
         if (!alive) return;
         normalizeShotBlocks(value.project);
@@ -236,16 +236,76 @@ export function useWorkspace(
         if (alive)
           setStatus(`Could not open local storage. ${String(e.message)}`);
       });
+    const reload = () => {
+      if (!parent.qStudio.dirty) {
+        undoList.current = [];
+        redoList.current = [];
+        void refresh();
+      }
+    };
+    void refresh();
+    window.addEventListener("khp:refresh",reload);
     return () => {
+      window.removeEventListener("khp:refresh",reload);
       alive = false;
       active.current = false;
     };
   }, [projectId]);
+  useEffect(() => {
+    if (!process.env.KHP_AUTH || !ready) return;
+    const q = parent.qStudio;
+    if (!q.review) return;
+    let stopped = false, reading = false;
+    const idle = () => !stopped && !document.hidden && !q.dirty &&
+      !restoring.current && latest.current === committed.current &&
+      !document.activeElement?.matches("input, textarea, select, [contenteditable=true]") &&
+      !document.querySelector("dialog[open]");
+    async function receive() {
+      if (reading || !idle()) return;
+      const before = latest.current;
+      reading = true;
+      try {
+        let changed;
+        try {
+          changed = await q.review.load(() => idle() && latest.current === before);
+        } catch (error) {
+          if (stopped || ![401,403,404].includes((error as {status?:number}).status ?? 0)) return;
+          q.canComment = false;
+          changed = q.review.revoke();
+        }
+        if (!changed || stopped || latest.current !== before) return;
+        const feedback = structuredClone(q.review.list(q.read())) as Project["feedback"];
+        // Keep the existing timeline, playhead and local history. An undo of
+        // an unrelated trim must not undo another reviewer's reply.
+        const rebase = (project: Project) => ({ ...project, feedback: [
+          ...project.feedback.filter(item => !changed.has(item.id)),
+          ...feedback.filter(item => changed.has(item.id)),
+        ] });
+        undoList.current = undoList.current.map(rebase);
+        redoList.current = redoList.current.map(rebase);
+        const next = {...before, project:rebase(before.project)};
+        latest.current = committed.current = next;
+        setState(next);
+      } finally {
+        reading = false;
+      }
+    }
+    const timer = window.setInterval(receive, 8000);
+    document.addEventListener("visibilitychange", receive);
+    window.addEventListener("online", receive);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", receive);
+      window.removeEventListener("online", receive);
+    };
+  }, [ready, projectId]);
   const publish = useCallback(
     (updated: Saved) => {
       if (!editorSession() || restoring.current) return;
       latest.current = updated;
       setState(updated);
+      parent.qStudio.setDirty?.(true);
       setStatus("Saving to KHP Portal");
       const sequence = ++saveSequence.current;
       queue.current = queue.current.then(async () => {
@@ -266,6 +326,7 @@ export function useWorkspace(
           if (latest.current === value) {
             latest.current = saved;
             setState(saved);
+            parent.qStudio.setDirty?.(false);
             setStatus("Saved to KHP Portal");
           }
           void syncTasks();
@@ -407,6 +468,12 @@ export function useWorkspace(
           ...checkpoints,
         ];
       synchronizeActiveSequence(project);
+      if (process.env.KHP_AUTH && feedbackId &&
+          (action === "Feedback deleted" || !action) &&
+          old.project.feedback.some(f => f.id === feedbackId) &&
+          !project.feedback.some(f => f.id === feedbackId)) {
+        parent.qStudio.review?.requestRemoval(feedbackId);
+      }
       publish({
         ...old,
         revision: old.revision + 1,

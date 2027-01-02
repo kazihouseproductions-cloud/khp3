@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { saveMedia } from "../project/storage";
+import { saveReviewMedia as saveMedia } from "../project/storage";
 
 type CaptureState = "requesting" | "recording" | "saving" | "retry";
 type Session = {

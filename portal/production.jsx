@@ -87,13 +87,13 @@ export function TinyMedia({ r, file, asset, wide = false }) {
   const f = file || asset || describe(d, r).file;
   const v = r?.version || f?.versions?.length || 1;
   const src = f && fileUrl(f, v);
-  const spin = ["spin.mp4", "blink-block.mp4"].includes(
+  const spin = !process.env.KHP_AUTH && ["spin.mp4", "blink-block.mp4"].includes(
     f?.versions?.[v - 1]?.src || f?.src,
   );
   return (
     <span className={"prodThumb" + (wide ? " wide" : "")}>
-      {imgFile(f) ? (
-        <img loading="lazy" alt="" src={src + (asset ? "&width=360" : "")} />
+      {imgFile(f) && (!process.env.KHP_AUTH || !!src) ? (
+        <img loading="lazy" alt="" src={src + (!process.env.KHP_AUTH && asset ? "&width=360" : "")} />
       ) : spin ? (
         <img alt="" src="/cover.jpg" />
       ) : isVideo(f) ? (
@@ -914,7 +914,7 @@ export function ConnectWork({ r, choices }) {
                       onChange={(e) => {
                         seek(+e.target.value);
                         video.current.currentTime =
-                          shot.offset + +e.target.value / 24;
+                          moment(target.b,shot,shot.start + +e.target.value / 24).sourceTime;
                       }}
                     />
                     <small>Choose the frame to link.</small>
@@ -1013,6 +1013,7 @@ export function LibraryView({ project = "", inline = false }) {
   const [onlyLinked, toggle] = useState(false);
   const [dest, choose] = useState(project || "");
   const linked = (a) =>
+    process.env.KHP_AUTH ? d.refs.find(r => r.asset === a.id && r.project === dest) :
     d.files.find((f) => f.asset === a.id && f.project === dest);
   const available = d.library.filter(
     (a) => !dest || canLinkAsset(d, dest, a.id),
@@ -1024,7 +1025,7 @@ export function LibraryView({ project = "", inline = false }) {
       (!kind || kind === a.type) &&
       (!onlyLinked || linked(a)),
   );
-  if (d.deployed)
+  if (!process.env.KHP_AUTH && d.deployed)
     return (
       <div className="empty">
         <p>
@@ -1067,7 +1068,7 @@ export function LibraryView({ project = "", inline = false }) {
         />
       </div>
       <div className="between wrap">
-        <small>{plural(items.length, "sample asset")}</small>
+        <small>{plural(items.length, process.env.KHP_AUTH ? "asset" : "sample asset")}</small>
         {!project && (
           <Select
             label="Destination project"
@@ -1113,10 +1114,10 @@ export function LibraryView({ project = "", inline = false }) {
                   icon={Check}
                   className="ghost green"
                   onClick={() =>
-                    open("File details", { file: file.id, project: dest })
+                    open("File details", process.env.KHP_AUTH ? { asset: a.id, project: dest } : { file: file.id, project: dest })
                   }
                 >
-                  In Project Files
+                  {process.env.KHP_AUTH ? "Linked to project" : "In Project Files"}
                 </Btn>
               ) : (
                 <Btn
@@ -1128,7 +1129,8 @@ export function LibraryView({ project = "", inline = false }) {
                       { op: "useAsset", project: dest, asset: a.id },
                       "Linked to " + pathOf(d, dest),
                     );
-                    if (inline && result)
+                    if (process.env.KHP_AUTH && inline && result) open("File details", { project: dest, asset: a.id });
+                    else if (inline && result)
                       open("File details", {
                         project: dest,
                         file: result.files.find(

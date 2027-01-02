@@ -1,0 +1,368 @@
+.workspacePanels {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.workspacePanel,
+.planningNode {
+  display: grid;
+  padding: 12px;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.planningNode {
+  position: absolute;
+  width: 180px;
+  height: 74px;
+  overflow: auto;
+  background: white;
+  color: #203c3a;
+  cursor: grab;
+}
+.planningNode[aria-pressed="true"] {
+  border: 2px solid var(--action);
+}
+@media (max-width: 760px) {
+  .workspacePanels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.personalCanvas {
+  overflow: auto;
+  max-height: 65vh;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.personalCanvas > div {
+  position: relative;
+  width: 1220px;
+  height: 1980px;
+  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0/18px 18px;
+}
+.personalCanvas article {
+  position: absolute;
+  width: 196px;
+  max-height: 174px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.personalCanvas article strong {
+  cursor: move;
+  touch-action: none;
+  display: block;
+  user-select: none;
+}
+.calendarGrid {
+  overflow-x: auto;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.calendarWeek {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(80px, 1fr));
+  min-width: 560px;
+  gap: 5px;
+  min-height: 80px;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.calendarWeek.singleDay {
+  grid-template-columns: 1fr;
+  min-width: 0;
+}
+.calendarWeek time {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.calendarWeek time[aria-current] {
+  color: var(--action);
+}
+.calendarWeek .calendarSpan {
+  display: block;
+  text-decoration: none;
+  text-align: left;
+  padding: 7px;
+  min-width: 0;
+  border: 0;
+  border-left: 4px solid var(--action);
+  background: var(--accent-soft);
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--ink);
+  font: inherit;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.calendarWeek .calendarSpan:hover {
+  text-decoration: underline;
+}
+.sheetGrid {
+  overflow: auto;
+  max-height: 70dvh;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.sheetGrid .structured-doc nav {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 12px;
+  gap: 10px;
+  white-space: normal;
+}
+.sheetGrid .structured-doc button {
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  color: var(--action);
+  background: white;
+}
+.sheetGrid table {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+.sheetGrid td,
+.sheetGrid th {
+  border: 1px solid var(--line);
+  min-width: 2rem;
+  padding: 4px;
+}
+.sheetGrid th {
+  background: var(--accent-soft);
+}
+.sheetGrid .structured-doc textarea,
+.sheetGrid .structured-doc input:not([type="checkbox"]) {
+  width: 100%;
+  min-height: 2rem;
+  padding: 6px;
+  resize: none;
+  border: 0;
+  font: inherit;
+}
+.sheetGrid .structured-doc input[type="checkbox"] {
+  width: auto;
+}
+.connectedBoard {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(min(100%, 220px), 1fr);
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 10px;
+}
+.connectedBoard section {
+  border-top: 3px solid;
+  min-width: 0;
+  background: var(--accent-soft);
+  border-radius: 8px;
+  padding: 12px;
+}
+.connectedBoard section > div {
+  background: white;
+  border-radius: 6px;
+  padding: 12px;
+  margin-block: 8px;
+}
+.connectedPhaseRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding-block: 10px;
+}
+.connectedPhaseRow input[type="color"] {
+  width: 36px;
+  height: 36px;
+  padding: 3px;
+}
+.connectedPortal {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  color: var(--ink);
+}
+.connectedPortal nav {
+  padding: 30px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  background: white;
+  border-right: 1px solid var(--line);
+}
+.connectedPortal nav a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.connectedPortal nav .connectedBrand {
+  font: 750 21px var(--portal-display);
+  color: var(--ink);
+  margin-bottom: 18px;
+}
+.connectedPortal nav a[aria-current],
+.connectedPortal nav a:hover {
+  color: var(--action);
+  background: var(--accent-soft);
+}
+.connectedPortal nav button {
+  margin-top: auto;
+}
+.connectedPortal main {
+  width: min(100%, 1030px);
+  margin: 0 auto;
+  padding: clamp(14px, 4vw, 46px);
+  min-width: 0;
+}
+.connectedHead,
+.connectedList > * {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.connectedHead > span,
+.connectedList span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.connectedSurface {
+  background: white;
+  padding: clamp(16px, 3vw, 34px);
+  margin-top: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  gap: 22px;
+  overflow-wrap: anywhere;
+}
+.connectedSurface a {
+  color: var(--action);
+}
+.connectedCount {
+  border-radius: 12px;
+  color: white;
+  background: #bc3b36;
+  padding: 2px 7px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.connectedSurface .stack {
+  min-width: 0;
+}
+.connectedList > * {
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.connectedList > a:hover {
+  background: #f8f9fc;
+}
+.connectedPhase {
+  background: var(--accent-soft);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.connectedSurface details {
+  padding: 10px 0;
+}
+.connectedSurface summary {
+  cursor: pointer;
+  color: var(--action);
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.connectedSurface [role="alert"] {
+  color: #a42b39;
+}
+.connectedSurface textarea {
+  min-height: 100px;
+}
+.connectedFlag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.connectedFlag input[type="checkbox"] {
+  height: 18px;
+  width: 18px;
+  accent-color: var(--action);
+}
+.connectedList article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+}
+.connectedList article[data-unread] {
+  padding-left: 14px;
+  border-left: 3px solid var(--action);
+}
+.messageBody {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.connectedList blockquote {
+  margin: 0;
+  padding: 8px 14px;
+  background: var(--accent-soft);
+  border-radius: 8px;
+}
+.connectedCheck,
+.connectedCheck label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-width: 0;
+}
+.connectedCheck input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--action);
+}
+@media (max-width: 760px) {
+  .connectedPortal {
+    display: block;
+  }
+  .connectedPortal nav {
+    padding: 10px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 3px;
+    border-bottom: 1px solid var(--line);
+  }
+  .connectedPortal nav a {
+    padding: 8px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .connectedPortal nav .connectedBrand {
+    width: 100%;
+    margin: 0;
+    font-size: 18px;
+  }
+  .connectedPortal nav button {
+    margin: 0;
+  }
+  .connectedSurface .fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

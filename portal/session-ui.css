@@ -1,0 +1,129 @@
+.sessionGate {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: clamp(14px, 4vw, 36px);
+  background: #f5f6fc;
+}
+.accountGate.sessionGate .panel {
+  width: min(420px, 100%);
+  min-width: 0;
+  padding: clamp(20px, 6vw, 34px);
+  gap: 24px;
+  border-radius: 18px;
+  box-shadow: 0 10px 32px #2933620b;
+}
+.sessionBrand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 17px var(--portal-display);
+  letter-spacing: -0.4px;
+}
+.sessionBrand > span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: var(--portal-action);
+  color: white;
+  font-size: 20px;
+  border-radius: 10px;
+}
+.sessionIntro {
+  display: grid;
+  gap: 6px;
+}
+.sessionIntro h1 {
+  outline: none;
+  font: 700 26px var(--portal-display);
+  letter-spacing: -0.9px;
+}
+.sessionGate p,
+.securityView p,
+.securityView small {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.sessionGate summary {
+  color: var(--action);
+  cursor: pointer;
+  font-weight: 550;
+}
+.sessionGate details p {
+  margin-top: 8px;
+}
+.sessionGate input,
+.sessionGate .btn {
+  min-height: 44px;
+}
+.sessionGate .secret,
+.securityView .secret {
+  display: flex;
+  position: relative;
+  min-width: 0;
+}
+.sessionGate .secret input,
+.securityView .secret input {
+  width: 100%;
+  padding-right: 44px;
+}
+.sessionGate .secret .btn,
+.securityView .secret .btn {
+  position: absolute;
+  right: 2px;
+  inset-block: 2px;
+  min-height: 0;
+}
+.sessionGate [role="alert"],
+.securityView [role="alert"] {
+  color: #9f263a;
+}
+.sessionWarning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #fff5dd;
+  color: #744400;
+}
+.securityView .between {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.securityView,
+.sessionGate,
+.securityView fieldset,
+.sessionGate fieldset {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.securityView .sessionDevice {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.sessionDevice small {
+  display: block;
+  margin-top: 3px;
+}
+.securityView output {
+  font-family: monospace;
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 12px;
+  user-select: all;
+}
+.securityView li + li {
+  margin-top: 6px;
+}
+@media (max-width: 520px) {
+  .securityView .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sessionGate input,
+  .securityView input {
+    font-size: 16px;
+  }
+}

@@ -1,5 +1,7 @@
 # KHP Portal frontend integrations
 
+See [current KHP3 readiness](frontend-readiness.md) for screen coverage, project creation, authentication, verification and the open FastAPI acceptance cases.
+
 > **Historical verification** · The [QBoard 70.1 changes and test results](../context/QBOARD-PRD-PARITY.md) supersede the permission, routing, retry, reporting and test counts below.
 
 30 December 2026 · KHP Portal 4.2 · Working tree based on `868c0f0`

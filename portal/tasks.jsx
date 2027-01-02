@@ -30,7 +30,7 @@ import {
   Clock,
   X,
 } from "lucide-react";
-import { day } from "./seed.mjs";
+import { day } from "./business-date.mjs";
 import { messageLinks } from "./model.mjs";
 import { MessageSource, MessageTools } from "./message-tools";
 import { pendingExtension, deliveries, taskRoute } from "./task-work.mjs";
@@ -80,10 +80,13 @@ function isLinked(post, t) {
   );
 }
 function commentsOn(d, t) {
+  const comments = process.env.KHP_AUTH ? (d.comments || []).filter(m => m.taskId === t.id) : [];
+  const mirrored = new Set(comments.map(m => m.record.message_id).filter(Boolean));
+  const posts = process.env.KHP_AUTH ? [...d.posts.filter(m => !mirrored.has(m.id)), ...comments] : d.posts;
   const roots = new Set(
-    d.posts.filter((m) => !m.parent && isLinked(m, t)).map((m) => m.id),
+    posts.filter((m) => !m.parent && isLinked(m, t)).map((m) => m.id),
   );
-  return d.posts.filter(
+  return posts.filter(
     (m) => m.project === t.project && (roots.has(m.parent) || isLinked(m, t)),
   );
 }
@@ -164,6 +167,78 @@ function FileButton({ file, v }) {
   );
 }
 
+function CheckActions({t,index}) {
+  const {send,busy}=use();
+  const [removing,confirm]=useState(null);
+  const item=t.record.checklist[index];
+  const action={op:"check",task:t.id,index,item:item.id,itemVersion:item.version,version:t.record.checklist_version};
+  return <span className="row">
+    {removing ? <>
+      <button type="button" disabled={busy} onClick={()=>send({...removing,remove:true},"Checklist item removed")}>Confirm removal</button>
+      <button type="button" onClick={()=>confirm(null)}>Cancel</button>
+    </> : <>
+      <button type="button" aria-label={"Move up "+item.label} disabled={busy || !index} onClick={()=>send({...action,step:-1})}>↑</button>
+      <button type="button" aria-label={"Move down "+item.label} disabled={busy || index===t.record.checklist.length-1} onClick={()=>send({...action,step:1})}>↓</button>
+      <button type="button" aria-label={"Remove "+item.label} disabled={busy} onClick={()=>confirm(action)}><X size={14}/></button>
+    </>}
+  </span>;
+}
+
+function TaskDependencies({t}) {
+  const {d,busy,send,go}=use();
+  const [parent,choose]=useState(t.parent || ""),[before,change]=useState(t.record.predecessor_ids);
+  const rows=d.tasks.filter(row=>row.id!==t.id && row.project===t.project);
+  const available=t.record.can_edit && !["pending","approved"].includes(t.record.delivery);
+  return <details className="panel box">
+    <summary>Task relationships</summary>
+    <div className="stack section">
+      {[t.parent,...t.record.predecessor_ids].filter(Boolean).map(key=>{
+        const row=pick(rows,key);
+        return row ? <button className="recordLink" key={key} onClick={()=>go(...taskRoute(row))}>
+          {t.parent===key?"Parent":"Predecessor"} · {row.title}</button> : <small key={key}>Related task unavailable</small>;
+      })}
+      {available && <>
+        <label>Parent task<select value={parent} onChange={e=>choose(e.target.value)}>
+          <option value="">No parent</option>
+          {rows.filter(r=>r.id===t.parent || (!before.includes(r.id) && r.record.can_edit && !["pending","approved"].includes(r.record.delivery)))
+            .map(row=><option key={row.id} value={row.id}>{row.title}</option>)}
+        </select></label>
+        <label>Add predecessor<select value="" onChange={e=>change([...before,e.target.value])}>
+          <option value="" disabled>Choose another task</option>
+          {rows.filter(r=>r.id!==parent && !before.includes(r.id)).map(row=><option key={row.id} value={row.id}>{row.title}</option>)}
+        </select></label>
+        {before.map(key=><Btn key={key} onClick={()=>change(before.filter(id=>id!==key))}>
+          Remove predecessor · {pick(rows,key)?.title || "Unavailable"}</Btn>)}
+        <Btn disabled={busy || (parent===(t.parent||"") && before.join()===t.record.predecessor_ids.join())}
+          onClick={()=>send({op:"dependencies",task:t.id,version:t.record.version,parent,before},"Task links saved")}>Save task links</Btn>
+      </>}
+    </div>
+  </details>;
+}
+
+function CommentActions({t,m}) {
+  const {d,send,busy,go}=use();
+  const [preview,set]=useState(null);
+  const r=m.record,channel=d.conversations[t.project];
+  if(r.withdrawn)return null;
+  const command={op:"commentAction",comment:m.id,task:t.id,version:r.version};
+  const mine=m.author===d.user;
+  return <div className="replyActions">
+    {r.resolved_by && <small>Resolved by <MemberLink u={r.resolved_by}/></small>}
+    {(mine || d.viewer.manage) && <button disabled={busy} onClick={()=>send({...command,resolved:!r.resolved_by},
+      r.resolved_by?"Comment reopened":"Comment resolved")}>{r.resolved_by?"Reopen comment":"Resolve comment"}</button>}
+    {r.message_id && channel && <button onClick={()=>go("Messages",t.project,r.message_id)}>View in thread</button>}
+    {!r.message_id && channel?.can_send && mine && r.text && !m.restricted && r.source_version===t.record.version &&
+      (preview ? <div className="stack">
+        <small>Share this comment and its links with {preview.audience.map(name).join(", ")} in the project thread.</small>
+        <div className="row">
+          <button disabled={busy} onClick={()=>send(preview,"Comment shared in project thread")}>Confirm sharing</button>
+          <button onClick={()=>set(null)}>Cancel</button>
+        </div>
+      </div> : <button onClick={()=>set({...command,publish:true,audience:channel.audience,taskVersion:t.record.version})}>Share to project thread</button>)}
+  </div>;
+}
+
 function Checklist({ t, edit }) {
   const { send, busy } = use();
   const [adding, start] = useState(false),
@@ -195,7 +270,8 @@ function Checklist({ t, edit }) {
             />
           </div>
           {checks.map(([item, done], i) => (
-            <label key={i} className={"lineCheck" + (done ? " isDone" : "")}>
+            <React.Fragment key={process.env.KHP_AUTH ? t.record.checklist[i].id : i}>
+            <label className={"lineCheck" + (done ? " isDone" : "")}>
               <input
                 type="checkbox"
                 checked={done}
@@ -206,6 +282,8 @@ function Checklist({ t, edit }) {
               />
               <span>{item}</span>
             </label>
+            {process.env.KHP_AUTH && edit && <CheckActions t={t} index={i}/>}
+            </React.Fragment>
           ))}
         </>
       )}
@@ -290,9 +368,10 @@ function Comments({ t, comments, anchor }) {
               <small className="fromProject">Project thread</small>
             )}
             {pending.includes(m) && <i className="dot" title="Unread" />}
-            <MessageTools message={m} />
+            {!m.discussion && <MessageTools message={m} />}
           </div>
           <MessageBody message={m} task={t.id} />
+          {process.env.KHP_AUTH && m.discussion && <CommentActions t={t} m={m}/>}
           <div className="replyActions">
             <button
               onClick={() => {
@@ -411,7 +490,7 @@ function Related({ t, comments }) {
   );
 }
 function Activity({ t }) {
-  const { d } = use();
+  const { d, send, busy } = use();
   const rounds = deliveries(t);
   return (
     <>
@@ -455,6 +534,11 @@ function Activity({ t }) {
               <MemberLink u={h.by} /> · {stamp(h.at)}
             </small>
           </span>
+          {process.env.KHP_AUTH && h.undoRequest && (
+            <Btn disabled={busy} onClick={() => send({op:"previewUndo", task:t.id, original:h.undoRequest})}>
+              Review undo
+            </Btn>
+          )}
         </div>
       ))}
       {!t.history.length && <p>No changes recorded yet.</p>}
@@ -477,7 +561,8 @@ function Delivery({ t, edit, activity }) {
   const { d, open, busy } = use(),
     rounds = deliveries(t),
     r = rounds.at(-1),
-    file = pick(d.files, t.file);
+    evidence = process.env.KHP_AUTH && r?.record ? r : t,
+    file = pick(d.files, evidence.file);
   const submitted = t.review === "Submitted",
     changes = t.review === "Changes requested",
     approved = t.review === "Approved",
@@ -502,8 +587,8 @@ function Delivery({ t, edit, activity }) {
       {r?.source && <SourceButton r={r.source} />}
       {file && (
         <>
-          <FileButton file={file} v={t.version} />
-          {t.version < file.versions.length && (
+          <FileButton file={file} v={evidence.version} />
+          {evidence.version < file.versions.length && (
             <button
               className="inlineAction"
               onClick={() => open("File details", { file: file.id })}
@@ -885,6 +970,7 @@ export function TaskPage() {
           ) : null}
           <TaskPictures task={t} />
           <TaskReferences task={t} />
+          {process.env.KHP_AUTH && <TaskDependencies key={t.id+t.record.version} t={t}/>}
           <section ref={section} className="panel box taskTalk">
             <div className="tabs" aria-label="Task sections">
               {["Comments", "Files & links", "History"].map((k) => (
@@ -965,7 +1051,7 @@ export function ExtensionForm() {
           ? "Deadline updated"
           : "Request " + status.toLowerCase(),
     );
-    if (out && proposal && m.request === proposal.request) {
+    if (!process.env.KHP_AUTH && out && proposal && m.request === proposal.request) {
       if (status === "Approved") {
         const latest = pick(out.tasks, t.id),
           patch = startAfterApproval(latest, proposal, m.request);
@@ -1000,7 +1086,8 @@ export function ExtensionForm() {
             <MemberLink u={x.by} /> requested {dates(x.to)}
           </strong>
           <p className="prose">{x.reason}</p>
-          {proposal?.request === x.id && (
+          {process.env.KHP_AUTH && x.start !== t.start && <p>Proposed start · {x.start ? dates(x.start) : "No start date"}</p>}
+          {!process.env.KHP_AUTH && proposal?.request === x.id && (
             <p>Proposed start · {dates(proposal.start)}</p>
           )}
         </div>
@@ -1091,9 +1178,12 @@ export function DeliveryForm() {
     revision = m.type === "Request changes";
   const [note, write] = useState(""),
     [due, date] = useState("");
-  const [selected, select] = useState(t.file || ""),
+  const [error,fail] = useState("");
+  const canUpload = !process.env.KHP_AUTH || !!pick(d.projects,t.project)?.summary?.can_upload;
+  const evidence = process.env.KHP_AUTH && r?.record && (!submitting || r.file) ? r : t;
+  const [selected, select] = useState(evidence.file || ""),
     f = pick(d.files, selected);
-  const [v, setVersion] = useState(t.version || f?.versions.length || 1);
+  const [v, setVersion] = useState(evidence.version || f?.versions.length || 1);
   const takes = submitting ? deliveryTakes(d, t) : [];
   const [takeKey, chooseTake] = useState(
     m.take ? refKey(m.take) : takes[0] ? refKey(takes[0]) : "",
@@ -1107,6 +1197,7 @@ export function DeliveryForm() {
   const input = useRef();
   async function submit(e) {
     e.preventDefault();
+    fail("");
     const status = submitting
       ? "Submitted"
       : revision
@@ -1135,6 +1226,7 @@ export function DeliveryForm() {
       submitting ? "Delivery " + (rounds.length + 1) + " submitted" : status,
       upload,
       request.current,
+      process.env.KHP_AUTH ? fail : undefined,
     );
     if (data) show(null);
   }
@@ -1158,17 +1250,18 @@ export function DeliveryForm() {
               options={[
                 "Saved file",
                 ...(takes.length ? ["SceneFlow take"] : []),
-                ...(t.file ? ["New revision"] : []),
-                "New file",
+                ...(canUpload && evidence.file && (!process.env.KHP_AUTH || pick(d.files, evidence.file)) ? ["New revision"] : []),
+                ...(canUpload ? ["New file"] : []),
               ]}
               onChange={(v) => {
                 setMode(v);
-                select(t.file || "");
-                setVersion(t.version || 1);
+                select(evidence.file || "");
+                setVersion(evidence.version || 1);
                 setFile(null);
               }}
             />
           </Field>
+          {!canUpload && <small>Use a saved file or a note. New uploads require project upload permission.</small>}
           {take ? (
             <>
               <Field label="Current shot">
@@ -1277,11 +1370,11 @@ export function DeliveryForm() {
         </>
       ) : (
         <>
-          {f && (
+          {(f || (process.env.KHP_AUTH && (r?.note || r?.record?.file_name))) && (
             <div className="assignedTo">
-              <strong>
-                {f.name} · v{t.version}
-              </strong>
+              {(f || r?.record?.file_name) && <strong>
+                {f?.name || r.record.file_name} · v{evidence.version}
+              </strong>}
               {r?.note && <p className="prose">{r.note}</p>}
             </div>
           )}
@@ -1308,6 +1401,7 @@ export function DeliveryForm() {
           )}
         </>
       )}
+      {error && <p role="alert">{error}</p>}
       <Field
         label={
           revision

@@ -19,7 +19,7 @@ import {
   manager,
   MemberLink,
 } from "./shared";
-import { day } from "./seed.mjs";
+import { day } from "./business-date.mjs";
 import { results } from "./staff.mjs";
 export { results };
 import { scopeData } from "./space-shared";
@@ -27,16 +27,37 @@ const dateShift = (s, n) =>
   new Date(Date.parse(s) + 86400000 * n).toISOString().slice(0, 10);
 const monday = (s) => dateShift(s, -((new Date(s).getUTCDay() + 6) % 7));
 export function WorkWeek({ ctx }) {
-  const { d, open, go } = use();
+  const { d, open, go, remote } = use();
   const [start, set] = useState(monday(day())),
     [view, change] = useState("Grouped"),
     [person, choose] = useState(""),
     [more, add] = useState([]);
   const days = Array.from({ length: 7 }, (_, i) => dateShift(start, i));
+  const [work, setWork] = useState(null);
+  const divisions = [ctx.target.id,...more].join(",");
+  const key = [divisions,start,d.rev,d.shiftRevision].join("/");
+  useEffect(() => {
+    if(!process.env.KHP_AUTH)return;
+    const request = new AbortController();
+    remote.schedules(divisions.split(","),start,dateShift(start,6),request.signal).then(rows=>{
+      if(!request.signal.aborted)setWork({key,rows});
+    }).catch(error=>{
+      if(!request.signal.aborted)setWork({key,error:remote.problem(error)});
+    });
+    return ()=>request.abort();
+  },[divisions,start,key,remote]);
+  const current = work?.key===key ? work : null;
   const list = [
     ctx,
     ...more.map((k) => scopeData(d, "d:" + k)).filter(Boolean),
-  ];
+  ].map(c=>{
+    if(!process.env.KHP_AUTH)return c;
+    const record = current?.rows?.[c.target.id];
+    return {...c,members:record?.members || c.members,space:{...c.space,
+      manage:!!record?.plan,shifts:record?.shifts || {},plan:record?.plan}};
+  });
+  const editDay=(c,person,date)=>open("Work hours",{space:c.key,person,date,
+    ...(process.env.KHP_AUTH ? {plan:c.space.plan,shift:c.space.shifts[person+"/"+date]} : {})});
   const ids = unique(list.flatMap((c) => c.members));
   function grid(scopes) {
     const pairs = scopes.flatMap((c) =>
@@ -77,7 +98,7 @@ export function WorkWeek({ ctx }) {
                         disabled={!c.space.manage}
                         aria-label={name(k) + " · " + date}
                         onClick={() =>
-                          open("Work hours", { space: c.key, person: k, date })
+                          editDay(c,k,date)
                         }
                       >
                         {shift?.absent
@@ -154,6 +175,9 @@ export function WorkWeek({ ctx }) {
           </div>
         </details>
       </div>
+      {process.env.KHP_AUTH && !current && <small role="status">Loading work hours…</small>}
+      {current?.error && <small role="alert">{current.error}</small>}
+      {list.filter(c=>c.space.plan?.draft).map(c=><small key={c.key}>{c.target.name} · Draft hours are visible to leads only.</small>)}
       {view === "Overlay"
         ? grid(list)
         : list.map((c) => (
@@ -176,11 +200,7 @@ export function WorkWeek({ ctx }) {
                               className="between"
                               disabled={!c.space.manage}
                               onClick={() =>
-                                open("Work hours", {
-                                  space: c.key,
-                                  person: k,
-                                  date,
-                                })
+                                editDay(c,k,date)
                               }
                             >
                               {dates(date)}
@@ -240,7 +260,8 @@ export function WorkWeek({ ctx }) {
 export function ShiftForm() {
   const {
       d,
-      modal: { person, date, space },
+      modal: { person, date, space, plan, shift },
+      remote, busy,
       send,
       show,
     } = use(),
@@ -250,19 +271,44 @@ export function ShiftForm() {
     date,
     start: "09:00",
     end: "18:00",
-    ...ctx.space.shifts[person + "/" + date],
+    ...(process.env.KHP_AUTH ? shift : ctx.space.shifts[person + "/" + date]),
   });
-  const save = async (clear) => {
+  const [review,propose] = useState(null);
+  const [error,fail] = useState("");
+  const save = async (clear,draft) => {
+    if(process.env.KHP_AUTH && !review){
+      try {
+        propose({clear,rows:remote.proposedWeek(plan,{...value,clear})});
+        fail("");
+      } catch(e) { fail(remote.problem(e)); }
+      return;
+    }
     if (
       await send(
-        { op: "space", space, action: "shift", value: { ...value, clear } },
-        "Work calendar updated",
+        { op: "space", space, action: "shift", value: { ...value, clear },
+          ...(process.env.KHP_AUTH ? {plan,draft} : {}) },
+        draft ? "Week draft saved" : "Work calendar updated",
       )
     )
       show(null);
   };
+  if(review)return <div className="stack">
+    <b>{ctx.target.name} · Week of {dates(plan.week)}</b>
+    {review.clear && <small>Clear {name(person)} · {dates(date)}</small>}
+    {review.rows.map(r=><div className="between" key={r.person_id+r.day}>
+      <MemberLink u={r.person_id} /><span>{dates(r.day)}</span>
+      <span>{r.kind==="absence"?"Absent":r.start+" – "+r.end}</span>
+    </div>)}
+    <small>Publishing replaces the full week. Only leads can see a draft. Attendance stays unchanged.</small>
+    <div className="row">
+      <Btn disabled={busy} onClick={()=>propose(null)}>Back to editing</Btn>
+      <Btn disabled={busy} onClick={()=>save(review.clear,true)}>Save plan draft</Btn>
+      <Btn disabled={busy} className="primary" onClick={()=>save(review.clear,false)}>Publish week</Btn>
+    </div>
+  </div>;
   return (
     <div className="stack">
+      {error && <small role="alert">{error}</small>}
       <b>
         <MemberLink u={person} /> ·{" "}
         {dates(date, { weekday: "long", day: "numeric", month: "long" })}
@@ -300,7 +346,7 @@ export function MemberContext({ person: k, space }) {
   if (!ctx?.members.includes(k)) return null;
   const tasks = ctx.tasks.filter((t) => t.owner === k),
     { scored, average } = results(d, tasks);
-  const admin = ctx.division && ctx.space.manage;
+  const admin = ctx.division && (process.env.KHP_AUTH ? ctx.space.canPlan : ctx.space.manage);
   return (
     <div className="stack">
       {ctx.space.groups
@@ -328,7 +374,7 @@ export function MemberContext({ person: k, space }) {
             .filter((c) => c.person === k)
             .slice(0, 5)
             .map((c) => (
-              <small key={c.at}>
+              <small key={c.at+"/"+c.date}>
                 {dates(c.date)} · {c.value} · <MemberLink u={c.by} />
               </small>
             ))}
@@ -339,7 +385,7 @@ export function MemberContext({ person: k, space }) {
           {ctx.space.staffNotes
             .filter((n) => n.person === k)
             .map((n) => (
-              <div key={n.at}>
+              <div key={n.id || n.at}>
                 <small>
                   <MemberLink u={n.by} /> · {since(n.at)}
                 </small>
@@ -636,7 +682,7 @@ export function Expenses() {
             <>
               <h3>Share totals with</h3>
               <p>
-                Selected members can view QBoard totals in this browser. Rates,
+                Selected members can view budget totals in this browser. Rates,
                 names and receipts stay in the manager view.
               </p>
               {members.map((k) => (

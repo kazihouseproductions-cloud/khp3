@@ -313,6 +313,7 @@ export default function Timeline(props: TimelineProps) {
       }
     }
     function outside(e:globalThis.PointerEvent){
+      if(process.env.KHP_AUTH && (e.target as Element).closest(".sf36export,.sf-header button"))return
       if(range&&!(e.target as Element).closest(".sf-range-bar,.sf-range-input,.sf-range-export,.deskLink,.deskMoment,.sft-tool-button"))props.onRange(null)
     }
     window.addEventListener("keydown",escape)

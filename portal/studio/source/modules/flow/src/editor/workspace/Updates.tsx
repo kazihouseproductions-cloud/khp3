@@ -52,6 +52,8 @@ export default function Updates({ items: latest, author, actorId, open, historyU
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [older, setOlder] = useState<Activity[]>([]);
+  const native = process.env.KHP_AUTH && parent.qStudio.family==="flow" && !parent.qStudio.storyMode;
+  const [pageCursor, setPageCursor] = useState<string>();
   const [reading, setReading] = useState(false);
   const [complete, setComplete] = useState(false);
   const [error, setError] = useState("");
@@ -80,16 +82,55 @@ export default function Updates({ items: latest, author, actorId, open, historyU
     setOlder([]); setComplete(false); setReading(false); setError(""); setPage(0);
     return () => request.current?.abort();
   }, [historyUrl, projectId]);
-  const items = useMemo(() => [...new Map([...older, ...latest].map((item) => [item.id, item])).values()]
-    .sort((a, b) => b.created - a.created || (b.revision ?? 0) - (a.revision ?? 0)), [older, latest]);
+  useEffect(() => {
+    if (!native) return;
+    const host=parent.qStudio;
+    let sequence=-1;
+    const refresh=()=>{
+      const next=host.snapshot().sequence;
+      if (next===sequence) return;
+      sequence=next;
+      request.current?.abort();
+      const controller=new AbortController();
+      request.current=controller;
+      setReading(true);
+      setPageCursor(undefined);
+      host.activityPage(undefined,controller.signal).then(result=>{
+        if (controller.signal.aborted) return;
+        setOlder(result.rows);
+        setPageCursor(result.next);
+        setError("");
+      }).catch(()=>{
+        if (!controller.signal.aborted) {
+          setOlder([]);
+          setError("Could not load activity. Reopen this panel to retry.");
+        }
+      }).finally(()=>{if (!controller.signal.aborted) setReading(false)});
+    };
+    refresh();
+    window.addEventListener("khp:document",refresh);
+    return ()=>{window.removeEventListener("khp:document",refresh);request.current?.abort()};
+  },[native,projectId]);
+  const items = useMemo(() => [...new Map((native ? older : [...older, ...latest]).map((item) => [item.id, item])).values()]
+    .sort((a, b) => b.created - a.created || (b.revision ?? 0) - (a.revision ?? 0)), [older, latest, native]);
   const revisions = items.flatMap((item) => item.revision === undefined ? [] : [item.revision]);
   const cursor = revisions.length ? Math.min(...revisions) : undefined;
-  const canLoad = !!historyUrl && cursor !== undefined && !complete && latest.length >= 200;
+  const canLoad = native ? !!pageCursor : !!historyUrl && cursor !== undefined && !complete && latest.length >= 200;
   async function loadOlder() {
-    if (!canLoad || reading || !historyUrl) return;
+    if (!canLoad || reading || (!native && !historyUrl)) return;
     const controller = new AbortController(); request.current = controller;
     setReading(true);
     try {
+      if (native) {
+        const result=await parent.qStudio.activityPage(pageCursor,controller.signal);
+        if (!controller.signal.aborted) {
+          setOlder(previous=>[...previous,...result.rows]);
+          setPageCursor(result.next);
+          setError("");
+        }
+        return;
+      }
+      if (!historyUrl) return;
       const entries = await serverApi.request<Activity[]>(`${historyUrl}${historyUrl.includes("?") ? "&" : "?"}before=${cursor}`, { signal: controller.signal });
       if (controller.signal.aborted) return;
       setOlder((previous) => [...previous, ...entries]);
@@ -108,7 +149,7 @@ export default function Updates({ items: latest, author, actorId, open, historyU
   const hasFilters = mine || unseenOnly || kind !== "all" || !!who || period !== "0";
   const filtered = items.filter((item) => {
     const group = category(item.action, item.message);
-    return (!mine || (item.authorId ? item.authorId === actorId : !historyUrl && item.author === author)) &&
+    return (!mine || (item.authorId ? item.authorId === (native ? parent.qStudio.actorId : actorId) : !historyUrl && item.author === author)) &&
       (!unseenOnly || unseen(item)) && (!who || authorKey(item) === who) &&
       (!Number(period) || Date.now() - item.created <= Number(period) * 86400000) &&
       (kind === "all" || (kind === "uploads" && group === "Uploaded") || (kind === "feedback" && group === "Feedback") || (kind === "reviews" && reviewCategories.has(group)) || (kind === "edits" && !reviewCategories.has(group) && group !== "Uploaded" && group !== "Feedback"));

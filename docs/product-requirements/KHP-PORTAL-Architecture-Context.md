@@ -1,5 +1,7 @@
 # KHP PORTAL · Architecture context
 
+> **Historical 4.2 reference and earlier proposals.** For KHP3 follow [finalized decisions](../backend/README.md), [session screens](../backend/API-FRONTEND.md#khp3-screen-integration) and [typed project reviews](../backend/API-ACCESS.md#initial-project-access). The email and invitation flow, SQLite data service, polling and proposed endpoints below are superseded.
+
 **Backend handoff · v4.2 · 28 December 2026**  
 [Product requirements](KHP-PORTAL-PRD.md) · [Local runbook](../../portal/README.md) · [HTTP exercise](../../scripts/portal-smoke.mjs) · [Generate a sample response](../../scripts/portal-sample.mjs)
 
@@ -138,7 +140,7 @@ For upload, put `op: "upload"` and its metadata in the same encoded header along
 
 | `op` | Key command fields and behavior |
 | --- | --- |
-| `project`, `members` | Create with `project` as parent ID (empty for root), `name`, `phases[]`. For direct membership use `project` and `members[]`. Inherited exceptions use Admin. |
+| `project`, `members` | Reference app only. Create with `project` as parent ID (empty for root), `name`, `phases[]`. For direct membership use `project` and `members[]`. Inherited exceptions use Admin. | KHP3 uses [one project review](../backend/API-ACCESS.md#initial-project-access) for initial access.
 | `phases` | `project, rows[{old,name}], move, done`. The move map sends each removed occupied name to a retained phase. Validate before moving cards. |
 | `task` | `project, task?, title, description, owner, priority, phase, start, due, blocked, checks, file?, version?, requestKey?`. An absent task ID creates work. Checklist entries are pairs of text and boolean. |
 | `move`, `check` | For a move supply `task, project, phase`. For a check supply `task` and `text` to append or `index, done` to toggle. |
@@ -152,7 +154,7 @@ For upload, put `op: "upload"` and its metadata in the same encoded header along
 | `wfh`, `device`, `delay` | `key, dir` with IN or OUT. WFH uses the session user and server time. Admin simulator adds `user, at?`. Delay toggles the simulated health state. |
 | `organization` | `kind, id, value, version, transfer?`. Kinds are `user, role, status, team, access, projectAccess, routing`. Two-step review described below. |
 | `ref` | `project, asset` links a sample reference. This operation is retained for compatibility with local data. |
-| `space`, `recycle` | For workspace changes use `space, action, value`. Settings, archive, group, order, chart, shift, staff notes, directory entries, comments and sharing are scoped separately. Root recycle requires `project, confirm` or `project, restore:true`. Project creation also accepts `setup` for structure and season generation. |
+| `space`, `recycle` | For workspace changes use `space, action, value`. Settings, archive, group, order, chart, shift, staff notes, directory entries, comments and sharing are scoped separately. Root recycle requires `project, confirm` or `project, restore:true`. The historical action supports `setup` for structure and season generation. The simplified form creates only one node. |
 | `layout`, `picture` | Send `project` or `division` with `panels` for a personal layout, or null to reset. An image change uses `project, file, version, revision, items` plus optional source and assignment details. |
 | `planWork`, `linkTask` | Plan up to 100 distinct `work[]` items by source key with an existing task or new assignment fields. Link a reference with `project, task, reference`. Revalidate the source and owner. |
 | `useAsset`, `connectWork`, `captionPanel`, `movePanel`, `disconnectWork` | Link a sample asset into Project Files or update project-local connection edges and linked panels. These are separate from the Studio storyboard document. |
@@ -198,7 +200,7 @@ Choose stable IDs for all entities. Keep business dates as dates, instants in UT
 | --- | --- |
 | `users, roles, role_capabilities, sessions` | Unique identity subject, active flag, role, job title, mode, home department and optional supervisor. Check supervisor eligibility and cycles. Scope sessions by user and expiry. Revocation must work across instances. |
 | `teams, team_members, team_project_listings, routing_settings` | Department or group, unique membership with lead status, navigation shortcuts, operations reviewer and independent reviewer. Enforce distinct active reviewers. |
-| `projects, project_rules, project_phases` | Parent FK, display name, storage mapping, sort order and version. Prevent cycles. Unique normalized sibling names including roots. One rule per project and subject. Index parent and rule subject. Phase IDs survive renames. Exactly one completion phase for a configured board. |
+| `projects, project_rules, project_phases` | Parent FK, display name, description, storage mapping, sort order and version. Prevent cycles. Unique normalized sibling names including roots. One rule per project and subject. Index parent and rule subject. Phase IDs survive renames. Exactly one completion phase for a configured board. |
 | `tasks, checklist_items, task_history` | Project, phase, owner, start, due, blocker, priority, description, working revision and version. A composite phase FK keeps a task in its own workflow. Index project/phase/order and owner/due. Preserve dated actions and old/new values. |
 | `extension_requests, delivery_rounds, delivery_decisions` | From/to dates, requester, reason, status, timestamps, decision maker, pinned file revision and due snapshot. Unique pending extension and pending round per task separately. Unique decision per round. |
 | `conversations, conversation_members, posts, mentions, post_links` | Project, team or canonical pair of users. Each post stores author, root post, reply target, optional task and time. Validate parent and reply in the same conversation. Index conversation/time/ID and task/time. Store mentions by user ID. |
@@ -311,4 +313,4 @@ A proposed conflict response for an authorized reviewer might look like this.
 3. Test an admin, a manager, a staff member and a restricted collaborator in separate authenticated sessions. Include narrow screens, reloads, long chat lists, keyboard navigation and a dropped connection.
 4. Rehearse schema rollback, interrupted NAS finalization, outbox replay and backup restore on test infrastructure. Get explicit studio authorization before connecting a real reader or changing live storage.
 
-The [PRD acceptance gates](KHP-PORTAL-PRD.md#9-pilot-acceptance-and-decisions), [administration guide](KHP-Portal-Administration.md) and [task and report journeys](KHP-Portal-Task-and-Request-Workflows.md) define expected outcomes. Passing the local tests establishes reference behavior. Production acceptance requires repeating the relevant gates against the new infrastructure.
+The [PRD acceptance gates](KHP-PORTAL-PRD.md#9-release-acceptance-and-decisions), [administration guide](KHP-Portal-Administration.md) and [task and report journeys](KHP-Portal-Task-and-Request-Workflows.md) define expected outcomes. Passing the local tests establishes reference behavior. Production acceptance requires repeating the relevant gates against the new infrastructure.

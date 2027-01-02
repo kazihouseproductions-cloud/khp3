@@ -80,21 +80,41 @@ export function PlanningScript({doc,language,initialScene,tabs,takeHost,readOnly
  const dash=format!=='Words',code=(s,n)=>format==='Only'?'Shot '+n:dash?s+'-'+n:'Scene '+s+' · '+n
  const [labels46,labelsOn]=useState(true),[activePanel,selectPanel]=useState('')
  const [schedule,planning]=useState(false),[tags41,tagsOn]=useState(true),[sel,chooseSel]=useState({kind:'panel',ids:[]}),[proxy,flip]=useState(true),[past,remember]=useState(null)
- const [sheet,setSheet]=useState(new URLSearchParams(parent.location.search).get('mode')==='shotlist')
+ const [sheet,setSheet]=useState((process.env.KHP_AUTH?q.requestedPane:new URLSearchParams(parent.location.search).get('mode'))==='shotlist')
  const [all,showAll]=useState(true),[draft,write]=useState({}),[mood,showMood]=useState(false)
  const isolated=doc.getMap('isolatedCoverage38')
- const [linked,link]=useState(!isolated.has('draft'))
+ const [linked,link]=useState(!isolated.has('draft')&&(!process.env.KHP_AUTH||q.hasStoryboard()))
+ function liveBoard(){
+  const story=q.story()||{shots:[]}
+  if(!process.env.KHP_AUTH)return story
+  const meta=doc.getMap('planningCurrent')
+  return {...story,...Object.fromEntries(meta),
+   defaultMaps51:{...Object.fromEntries(doc.getMap('defaultMaps51')),...story.defaultMaps51},
+   scenePlans51:{...Object.fromEntries([...doc.getMap('plans42')].filter(([key])=>key.startsWith('scene51/'))),...story.scenePlans51}}
+ }
+ function persistPlanFields(next){
+  if(!process.env.KHP_AUTH||readOnly||doc.isDestroyed)return
+  const meta=doc.getMap('planningCurrent')
+  doc.transact(()=>{
+   for(const key of ['planId','calendar42'])if(next[key]!==undefined&&meta.get(key)!==next[key])meta.set(key,next[key])
+   for(const [field,map] of [['scenePlans51','plans42'],['defaultMaps51','defaultMaps51']]){
+    for(const [key,value] of Object.entries(next[field]||{})){
+     if(JSON.stringify(doc.getMap(map).get(key))!==JSON.stringify(value))doc.getMap(map).set(key,value)
+    }
+   }
+  })
+ }
 
  const [status,say]=useState(''),[query,search]=useState(''),[workspace,place]=useState(null)
- const [remove,ask]=useState(''),[data,setData]=useState(()=>isolated.get('draft')||q.story()||{shots:[]})
+ const [remove,ask]=useState(''),[data,setData]=useState(()=>isolated.get('draft')||liveBoard())
  const scripts=doc.getMap('planningScripts'),copies=doc.getMap('planningDrafts')
  const scriptId=data.planId||'main',shots=data.shots||[],selected=shots.find(t=>t.id===current)||shots.find(t=>t.sceneId===sceneId)
  const scene=scenes.find(s=>s.id===sceneId)||scenes[0],number=scene?.number||String(scenes.indexOf(scene)+1)
  const origin=useRef(null),paper=useRef(null),local=useRef(data),queue=useRef(Promise.resolve()),pending=useRef(0)
- const locked=readOnly||q.storyReadOnly
+ const locked=readOnly||((linked||!process.env.KHP_AUTH)&&q.storyReadOnly)
  useLayoutEffect(()=>{place(paper.current?.closest('.workspace'))},[])
  useEffect(()=>{
-  function refresh(){if(!linked||pending.current)return;local.current=q.story()||{shots:[]};setData(local.current)}
+  function refresh(){if(!linked||pending.current)return;local.current=liveBoard();setData(local.current)}
   parent.addEventListener('storychange',refresh)
   return()=>parent.removeEventListener('storychange',refresh)
  },[linked])
@@ -105,12 +125,14 @@ export function PlanningScript({doc,language,initialScene,tabs,takeHost,readOnly
    pending.current--
    if(pending.current)return
    pending.current++
-   try{await q.saveStory(next);say('Saved')}catch(e){say(e.message||'Could not save. Try again.')}finally{pending.current--}
+   try{await q.saveStory(next);persistPlanFields(next);say('Saved')}catch(e){say(e.message||'Could not save. Try again.')}finally{pending.current--}
   })
  }
- function changePlan(id){
+ async function changePlan(id){
   if(id===scriptId||locked)return
+  if(process.env.KHP_AUTH)await queue.current
   copies.set(scriptId,data)
+  if(process.env.KHP_AUTH&&!await q.finish()){say("Check your saved plan before switching.");return}
   const next=copies.get(id)||{shots:[]}
   update({...next,planId:id});pick('');mark([]);choose(next.shots[0]?.sceneId||sceneId)
  }
@@ -120,6 +142,12 @@ export function PlanningScript({doc,language,initialScene,tabs,takeHost,readOnly
  function jump(t){write({});pick(t.id);choose(t.sceneId);mark([]);ask('');sketching(false);search('')}
  useEffect(()=>{if(current){const active=workspace?.querySelector('.cvReel [data-current="true"]');active?.scrollIntoView({inline:'nearest',block:'nearest'})}},[current,workspace])
  const rows=(all?scenes:[scene]).filter(Boolean).flatMap(sc=>sc.rows.flatMap(r=>'entry'in r?[r.entry]:r.columns.flat()).map(e=>({sc,id:e.id,type:e.type,text:languagePassage(doc,e.id,language)})))
+ useEffect(()=>{
+  if(!process.env.KHP_AUTH||!q.requestedShot)return
+  const shot=!linked&&shots.find(s=>s.id===q.requestedShot)
+  if(shot)jump(shot)
+  else say('This shot is no longer in the active detached plan.')
+ },[])
  function range38(list){
  const sc=rows.find(r=>r.id===list[0]?.id)?.sc
  if(!sc)return
@@ -288,8 +316,8 @@ export function PlanningScript({doc,language,initialScene,tabs,takeHost,readOnly
  const sheetView=<div className="left45"><div className="cvStrip37 full37"><Strip37 dash={dash} shots={shots} active={selected?.id} fps={data.fps} mode={data.timeMode} save={locked?null:saveList} panel={activePanel} go={locate46} open={(s,p)=>q.openStory(s.id,p.id)} full/></div></div>
  return <section className="shoot-work cvPlanning">
   <header className="shoot-head">{tabs}<PlanMenu name="Planning script" choices={scripts} value={scriptId} select={changePlan} readOnly={locked}/>
-   <button disabled={locked} onClick={async()=>{if(linked){await queue.current;isolated.set('draft',local.current);link(false)}else if(confirm('Return to the live SceneFlow storyboard? This replaces the detached draft.')){isolated.delete('draft');local.current=q.story();setData(local.current);link(true);pick('')}}}>{linked?'Linked · Unlink':'Relink SceneFlow'}</button>
-   <button disabled={locked} onClick={()=>{if(confirm('Clear all shots and panels from this '+(linked?'linked storyboard':'plan')+'?')){update({...data,shots:[]});pick('');mark([])}}}>Clear shots</button>   {selected&&<button onClick={()=>q.share({name:selected.name,shot:selected.id})}>Share</button>}
+   <button disabled={locked} onClick={async()=>{if(linked){await queue.current;isolated.set('draft',structuredClone(local.current));link(false)}else if(process.env.KHP_AUTH&&!q.hasStoryboard()){q.openStory()}else if(confirm('Return to the live SceneFlow storyboard? This replaces the detached draft.')){isolated.delete('draft');local.current=liveBoard();setData(local.current);link(true);pick('')}}}>{linked?'Linked · Unlink':'Relink SceneFlow'}</button>
+   <button disabled={locked} onClick={()=>{if(confirm('Clear all shots and panels from this '+(linked?'linked storyboard':'plan')+'?')){update({...data,shots:[]});pick('');mark([])}}}>Clear shots</button>   {selected&&<button onClick={()=>q.share({name:selected.name,shot:selected.id,detached:!linked})}>Share</button>}
    {!locked&&<select aria-label="Import storyboard" value="" onChange={e=>import46(e.target.value)}><option value="">Import storyboard</option>{q.sources46?.().map(([id,name])=><option value={id} key={id}>{name}</option>)}</select>}<button disabled={!linked} onClick={()=>q.openStory(selected?.id)}><Film size={15}/>Storyboard <ArrowRight size={14}/></button></header>
   <div className="cvTabs">
    <select aria-label="Scene" value={all?'':scene?.id} onChange={e=>{showAll(!e.target.value);choose(e.target.value);pick('');mark([]);ask('')}}><option value="">All scenes</option>{scenes.map((s,i)=><option key={s.id} value={s.id}>{s.number||i+1} · {s.heading}</option>)}</select>
@@ -301,7 +329,7 @@ export function PlanningScript({doc,language,initialScene,tabs,takeHost,readOnly
   </div>
   <div className="cvSplit">{(sheet||schedule)&&(dock?createPortal(sheetView,dock):<div style={{width:'35%',minWidth:0}}>{sheetView}</div>)}
    {playing&&timed&&<div style={{flex:1,display:'grid',placeItems:'center',background:'#243238'}}>{still?.p.image?<img style={{width:'100%',height:'100%',objectFit:'contain'}} src={still.p.image}/>:proxy&&still&&still.p.proxy39!==false?<div style={{width:'100%',aspectRatio:'16/9',background:'white',position:'relative'}}><Proxy39 assets={q.script().items} shot={{...still.t,camera:still.p.camera??still.t.camera}}/></div>:<b style={{color:'white'}}>{selected?.camera||'Undrawn panel'}</b>}</div>}
-   {schedule&&!playing&&<Schedule41 dest={data.calendar42||''} setDest={calendar42=>update({...data,calendar42})} linked={linked} shots={shots} save={saveList} jump={locate46} locked={locked}/>}
+   {schedule&&!playing&&<Schedule41 canSchedule={q.canSchedule} review={q.reviewCalls&&(async()=>{await queue.current;return q.reviewCalls(local.current.calendar42||'')})} dest={data.calendar42||''} setDest={calendar42=>update({...data,calendar42})} linked={linked} shots={shots} save={saveList} jump={locate46} locked={locked}/>}
    <div style={{display:schedule||playing?'none':'flex',flex:1,minWidth:0,position:'relative',overflow:'auto',alignItems:'flex-start'}} className="script41">
    <style>{'.cvScript [data-script-row]{cursor:crosshair}.cvScript .handle45{position:absolute;left:0;bottom:98%;z-index:3;background:#38685b;color:white;font:10px system-ui;padding:1px 4px;border-radius:4px;white-space:nowrap;cursor:grab;user-select:none;touch-action:none}.handle45:before{content:attr(data-label);font-weight:bold;font-size:12px}.handle45:after{content:attr(data-camera);margin-left:4px;opacity:.85}.make45{white-space:nowrap}.cvScript .handle45.end45{left:100%;bottom:0;height:11px;padding:0 2px;cursor:ew-resize}.cvScript .handle45.move45{left:0;bottom:0;cursor:move;opacity:0}.cvScript span:hover>.move45{opacity:1}.cvScript ::selection{background:#ffe27b;color:#242111}'}</style><div ref={paper} className="cvScript sp-paper-host" style={{overflow:"visible",minHeight:"100%"}} data-line={line} onMouseUp={highlight} onTouchEnd={()=>{if(!line)highlight()}}
    >

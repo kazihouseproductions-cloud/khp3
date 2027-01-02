@@ -7,7 +7,7 @@ import {Audio39,Media39} from '../../../Audio39'
 import { useState, useRef } from "react";
 import { backendEnabled } from "@khp/platform/server-api";
 import {
-  saveMediaBatch,
+  saveReviewMediaBatch as saveMediaBatch,
   discardMediaBatch,
   mediaUrl,
 } from "../project/storage";
@@ -555,7 +555,7 @@ export function VersionFiles({
                         setUploading(true);
                         setError("");
                         try {
-                          ids = await saveMediaBatch(files);
+                          ids = process.env.KHP_AUTH ? await parent.qStudio.uploadAttachments(files) : await saveMediaBatch(files);
                           if (
                             !edit(
                               "Project files",
@@ -594,7 +594,7 @@ export function VersionFiles({
                 <small>
                   {uploading
                     ? "Saving…"
-                    : "Stored in this browser. Keep your originals."}
+                    : process.env.KHP_AUTH ? "Saved in project files. Keep your originals." : "Stored in this browser. Keep your originals."}
                 </small>
               </>
             )}
@@ -664,7 +664,7 @@ function Camera59({clip,shot,shotId,edit,canEdit}){
  const q=parent.qStudio, [tab,choose]=useState(''),[,refresh]=useState(0)
  const board=q.storySnapshot59(),script=q.script(),items=script.items||[]
  const row=board.shots.find(s=>s.id===(clip.storyId||shotId)||s.editClip===shotId)
- const src=row||{id:shotId,scene:clip.name.split('_')[0],location:shot.Location||'',tags:shot.tags59||[],characters:shot.people59||[],...shot.map59}
+ const src=row||{id:shotId,scene:clip.name.split('_')[0],location:shot.Location||'',categories41:shot.categories41||{},excluded:shot.excluded||[],tags:shot.tags59||[],characters:shot.people59||[],...shot.map59}
  const camera=shot.CameraCodes?.split('|').join(' | ')??src.camera??'',notes=shot.Camera??src.cameraNotes??''
  const people=src.characters||[],write=canEdit&&!q.view
  function update(fields,values={},data=null){
@@ -675,7 +675,7 @@ function Camera59({clip,shot,shotId,edit,canEdit}){
  }
  edit('Camera','Updated '+clip.name,d=>{d.shotDetails??={};d.shotDetails[shotId]={...(d.shotDetails[shotId]||shot),...fields}},false,clip.id)
  }
- const patch=values=>update({tags59:values.tags,people59:values.characters},values)
+ const patch=values=>update({tags59:values.tags,people59:values.characters,...(process.env.KHP_AUTH && {categories41:values.categories41??shot.categories41,excluded:values.excluded??shot.excluded})},values)
  return <section style={{display:'grid',gap:8,padding:'8px 0'}}>
  <label>Camera notes<textarea style={{width:'100%',font:'inherit'}} key={clip.id+notes} defaultValue={notes} readOnly={!write} onBlur={e=>{const v=e.target.value;if(v!==notes)update({Camera:v},{cameraNotes:v})}}/></label>
  <div className="cameraTabs51" style={{display:'flex',gap:4,flexWrap:'wrap'}}>{['Camera tools','Camera movement','Map'].map(n=><button key={n} type="button" aria-expanded={tab===n} onClick={()=>choose(tab===n?'':n)}>{n}</button>)}</div>
@@ -684,7 +684,7 @@ function Camera59({clip,shot,shotId,edit,canEdit}){
  update({Camera:text,CameraCodes:v.split(' | ').join('|')},{camera:v,cameraNotes:text,panels:row?.panels.map(p=>({...p,camera:v}))})
  }}/></fieldset>}
  {tab==='Camera movement'&&<Motion panel={row?.panels[0]||shot.motion59||{duration:clip.length}} readOnly={!write} patch={v=>update({motion59:{...shot.motion59,...v}},{panels:row?.panels.map((p,i)=>i?p:{...p,...v})})}/>}
- {tab==='Map'&&<Angle42 inline shot={src} data={board} locked={!write||q.storyReadOnly} world={script.global46} items={items.filter(i=>!i.from42)} change={(fields,whole)=>{
+ {tab==='Map'&&<Angle42 inline shot={src} data={board} locked={!write||(q.storyReadOnly&&(!process.env.KHP_AUTH||!!row))} world={script.global46} items={items.filter(i=>!i.from42)} change={(fields,whole)=>{
  const linked=linked51({...src,cameraNotes:notes},fields)
  update({Camera:linked.cameraNotes,map59:{...shot.map59,...fields}},fields,row?apply51(board,row,fields,whole):null)
  }} putPlan={row?(key,v)=>update({}, {},writePlan51(board,key,v)):undefined}/>}

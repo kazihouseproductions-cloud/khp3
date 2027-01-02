@@ -117,8 +117,11 @@ export function matchesSource(target, ref) {
     return false;
   if (target.card) return target.card === ref.card;
   if (target.scene) return target.scene === ref.scene;
+  if (target.image && ref.pin?.source_id && !ref.file)
+    return target.image===ref.pin.source_id;
   if (target.image) return refKey(target) === refKey(ref);
   if (target.clip) {
+    if(ref.pin?.source_id && !ref.file)return target.clip===ref.pin.source_id && Math.round(target.at*24)===ref.pin.frame;
     if (
       target.clip !== ref.clip ||
       target.file !== ref.file ||
@@ -156,7 +159,7 @@ export function deliveryTakes(d, t) {
   for (const b of d.boards.filter(
     (b) => b.project === t.project && b.type === "SceneFlow",
   ))
-    for (const c of b.shots)
+    for (const c of b.shots || [])
       if (refs.some((r) => r.id === b.id && r.clip === c.clip))
         shots.push(moment(b, c));
   return shots;
@@ -180,7 +183,7 @@ export function related(d, r) {
   }
   for (const b of d.boards) {
     if (b.type !== "Cutroom") continue;
-    for (const s of b.scenes) {
+    for (const s of b.scenes || []) {
       const scene = sceneRef(b, s);
       if (matchesSource(r, scene)) result.push(...s.refs);
       if (s.refs.some((x) => matchesSource(r, x))) result.push(scene);
@@ -200,7 +203,7 @@ export function sceneItems(d, r) {
 }
 export function scriptItems(d, script) {
   const items = new Map();
-  for (const s of script.scenes) {
+  for (const s of script.scenes || []) {
     const refs = [
       ...s.refs.map((x) => ({ ...x, category: "Reference" })),
       ...sceneItems(d, sceneRef(script, s)),

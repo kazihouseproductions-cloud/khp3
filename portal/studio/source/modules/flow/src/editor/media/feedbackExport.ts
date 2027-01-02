@@ -64,6 +64,7 @@ export async function exportFeedback(
   dataset: FeedbackDatasetContext,
   progress: (message: string) => void,
   signal: AbortSignal,
+  beforeDownload?: () => Promise<void>,
 ) {
   const entries = feedbackExportPlan(project);
   if (!entries.length)
@@ -129,7 +130,7 @@ export async function exportFeedback(
         signal.throwIfAborted();
         progress(`Exporting feedback ${completed + 1} of ${entries.length}…`);
         const originalSha256 =
-          dataset.storage === "server"
+          !process.env.KHP_AUTH && dataset.storage === "server"
             ? (await getItemMedia(mediaId, signal)).sha256
             : null;
         const playback = await mediaBlob(mediaId, signal);
@@ -263,6 +264,8 @@ export async function exportFeedback(
       .replace(/[\p{Cc}<>:"/\\|?*]/gu, "_")
       .trim()
       .slice(0, 120);
+    if(beforeDownload)await beforeDownload();
+    signal.throwIfAborted();
     downloadMedia(
       new Blob(files, { type: "application/zip" }),
       `${title || "SceneFlow"}-feedback.zip`,

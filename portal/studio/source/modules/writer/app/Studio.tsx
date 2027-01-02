@@ -239,7 +239,7 @@ export default function Studio() {
   const [scriptLanguage,setScriptLanguage]=useState<{language:string;view:'inline'|'side'|'replace'|'dual'}>({language:'',view:'replace'})
   const originalWriting=()=>markScript(false)
   const translatedWriting=!!doc&&!!scriptLanguage.language&&languageOptions(doc).some(l=>l.code===scriptLanguage.language&&l.code!==originalLanguage(doc))
-  const [title, setTitle] = useState("The Last Signal"),
+  const [title, setTitle] = useState(process.env.KHP_AUTH ? parent.qStudio.title : "The Last Signal"),
     [role, setRole] = useState("owner"),
     [id, setId] = useState(""),
     [me, setMe] = useState<Person | null>(null);
@@ -456,6 +456,11 @@ export default function Studio() {
     toastTimer.current = setTimeout(() => setToast(""), 4200);
   }, []);
   const showModal = useCallback((v: Modal) => {
+    if (process.env.KHP_AUTH && (v === "history" || v === "share" || (v === "rename" && parent.qStudio.mode !== "script"))) {
+      setMenu(false);
+      parent.qStudio.revisions();
+      return;
+    }
     setExportedFile(null);
 
     if (v === "new") { setTemplate("Screenplay"); setNewLocation("Cloud"); }
@@ -477,6 +482,11 @@ export default function Studio() {
   const localDraft = id.startsWith("device-");
   const localSave = useRef<Promise<void>>(Promise.resolve());
   const openDevice = useCallback(async (key: string, initial?: Y.Doc) => {
+    if (process.env.KHP_AUTH && initial === window.boardDoc) {
+      setId(key); setTitle(parent.qStudio.title); setRole(parent.qStudio.view ? "viewer" : "owner");
+      replaceDoc(initial); setModal(null); setStatus(parent.qStudio.status);
+      return;
+    }
     if(!initial&&parent.qStudio.openScript){
        if(key==="device-"+parent.qStudio.documentKey){setModal(null);return}
        await parent.qStudio.openScript(key);return
@@ -500,7 +510,7 @@ export default function Studio() {
     
   }, [replaceDoc]);
   useEffect(() => {
-    if (!doc || !localDraft) return;
+    if (process.env.KHP_AUTH || !doc || !localDraft) return;
     let active = true, serial = 0;
     const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("cutroom:" + id) : null;
     if (channel) channel.onmessage = e => {
@@ -603,6 +613,11 @@ export default function Studio() {
   useEffect(()=>{
     setAuthState("guest")
     openDevice("device-"+parent.qStudio.documentKey,window.boardDoc)
+    if (process.env.KHP_AUTH) {
+      const sync = () => { setStatus(parent.qStudio.status); redraw(v => v + 1) };
+      window.addEventListener("khp:document", sync);
+      return () => window.removeEventListener("khp:document", sync);
+    }
   },[])
   const [external,setExternal]=useState(parent.qStudio.dockSide||'')
   useEffect(()=>{
@@ -615,14 +630,14 @@ export default function Studio() {
  const q=parent.qStudio
  if(q.sheet){setProductionTab(q.sheet);setPane('production')}
  if(q.board)setPane('mood')
- const module42=new URLSearchParams(parent.location.search).get('mode')
+ const module42=process.env.KHP_AUTH? (q.requestedPane||q.mode) : new URLSearchParams(parent.location.search).get('mode')
  if(['outline','departments'].includes(module42)&&allowed62(module42))setPane(module42)
  if(module42==='script'){tagTools.master(false);originalWriting();setPane('write');setLeft(false);setRight(false)}
  if(['word','sheets','slides'].includes(module42))setPane('documents')
- if(module42==='shotlist'){setPane('coverage');showWindow('right',{kind:'Takes'})}
+ if(module42==='shotlist'||module42==='coverage'){setPane('coverage');showWindow('right',{kind:'Takes'})}
  if(module42==='picture breakdown'&&allowed62('production'))setPicture59(true)
  if(module42==='organizer'||module42==='studio inventory'){setProductionTab('Props');setPane('production')}
- const item=new URLSearchParams(parent.location.search).get('item')
+ const item=process.env.KHP_AUTH?doc.getMap<{key:string}>("productionSources").get(parent.qStudio.requestedItem)?.key:new URLSearchParams(parent.location.search).get('item')
  if(item&&visualInventory(doc).items.has(item))showAsset('right',item)
  return window.boardOpen(doc)}},[doc,id])
   useEffect(()=>{if(doc&&parent.qStudio.anchor){
@@ -667,7 +682,7 @@ export default function Studio() {
   const isTagging=!!tagger;
   useEffect(()=>{if(isTagging)setDoodle(null)},[isTagging]);
   useEffect(()=>{if(isTagging)setPopup(null)},[isTagging]);
-  useAutomaticCheckpoints({doc,id,email:me?.email,readOnly:viewed});
+  useAutomaticCheckpoints({doc,id,email:me?.email,readOnly:process.env.KHP_AUTH || viewed});
   useEffect(()=>{if(doc&&!viewed)migrateLocationNames(doc)},[doc,viewed]);
   const sceneLabel=(text:string)=>canonicalElementText('Scene Heading',text)||'Untitled scene';
   const fallbackId=rows[0]?.id || '';
@@ -679,7 +694,7 @@ export default function Studio() {
     return ()=>{window.removeEventListener('cutroom-writer',readName);window.removeEventListener('storage',readName)};
   },[]);
   const authorName=parent.qStudio?.actor||me?.name||localName;
-  const writer={id:me?.email?.toLowerCase()||'local:'+authorName.toLowerCase(),name:authorName};
+  const writer={id:(process.env.KHP_AUTH && parent.qStudio.actorId)||me?.email?.toLowerCase()||'local:'+authorName.toLowerCase(),name:authorName};
   useLayoutEffect(()=>{if(doc)return registerThreadActor(doc,writer,viewed,id||'sample')},[doc,writer.id,writer.name,viewed,id]);
   const revisionSettings=doc?writerSetting(doc,writer):null;
   const currentRevision=revisionSettings?.on?revisionSettings:undefined;
@@ -874,7 +889,9 @@ export default function Studio() {
     if(!doc)return
     if(!id){saveAs();return}
     try{
-      if(localDraft){
+      if(process.env.KHP_AUTH){
+        await parent.qStudio.flush();
+      }else if(localDraft){
         await saveDeviceFile(id,Y.encodeStateAsUpdate(doc),String(doc.getMap("meta").get("title")||title))
         notify("Device copy saved")
       }else if(connection.current){
@@ -946,6 +963,7 @@ export default function Studio() {
   }
   const chooser71=useRef<HTMLDialogElement>(null)
   function copy71(t:string,source:Y.Doc){
+    if(process.env.KHP_AUTH && parent.qStudio.importScreenplay)return parent.qStudio.importScreenplay(t,source);
     const d=new Y.Doc()
     Y.applyUpdate(d,Y.encodeStateAsUpdate(source))
     d.getMap('meta').set('title',t)
@@ -1218,6 +1236,19 @@ export default function Studio() {
     setFocus(false)
     showWindow(side,{kind:'Threads',threadId:eventId})
   }
+  if(process.env.KHP_AUTH)parent.qStudio.jumpItem=(key:string,action:string)=>{
+    const item=doc&&visualInventory(doc).items.get(key)
+    if(!item)return
+    if(action==='SceneFlow'){
+      const linked=Array.from(item.scenes).flatMap(scene=>parent.qStudio.shotsFor(scene))[0]
+      if(linked)window.open(linked.href,'_blank','noopener')
+      else parent.qStudio.switchFlow('cut')
+      return
+    }
+    parent.qStudio.itemRequest={key,action,serial:++locationEditRequest.current}
+    showAsset('right',key)
+    window.dispatchEvent(new Event('khp:item'))
+  }
   parent.qStudio.inspectScene=(bid:string)=>{
     const kind=localStorage.scenePreview||'Inspector'
     setCurrent(bid);setPopup(null)
@@ -1266,6 +1297,7 @@ export default function Studio() {
     localStorage.setItem('cutroom.windows.v2',JSON.stringify({...widths,leftKind:windows.left.kind,rightKind:windows.right.kind,leftOpen:left,rightOpen:right}))
   }catch{}},[widths,windows.left.kind,windows.right.kind,left,right]);
   function toggleWindow(side:Side){if(external){showWindow(side,windows[side],false);return}const opened=side==='left'?left:right;if(opened){if(side==='left')setLeft(false);else setRight(false)}else showWindow(side,windows[side],false)}
+  if(process.env.KHP_AUTH)parent.qStudio.inspectScene=inspectScene
   parent.qStudio.team46=()=>showWindow('right',{kind:'Team'})
   parent.qStudio.planDocks=()=>{showWindow('left',{kind:'Tasks'});showWindow('right',{kind:'Team'})}
   function renderWindow(side:Side){
@@ -1862,8 +1894,10 @@ export default function Studio() {
                           await copy71(t,doc)
                         }
                         else {
-                          if (!localDraft) await api("rename", { id, title: t });
-                          doc?.getMap("meta").set("title", t);
+                          if (process.env.KHP_AUTH) await parent.qStudio.renameScript(t);
+                          else if (!localDraft) await api("rename", { id, title: t });
+                          if (!process.env.KHP_AUTH || doc?.getMap("meta").get("title") === title)
+                            doc?.getMap("meta").set("title", t);
                           setTitle(t);
                           setModal(null);
                         }
@@ -1875,7 +1909,7 @@ export default function Studio() {
                     <input
                       autoFocus
                       required
-                      id="script-title" maxLength={180}
+                      id="script-title" maxLength={process.env.KHP_AUTH ? 120 : 180}
                       value={input}
                       placeholder="Untitled screenplay"
                       onChange={(e) => setInput(e.target.value)}

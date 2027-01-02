@@ -201,7 +201,7 @@ export default function PageComments({doc,readOnly,me,single=false,expanded,mode
     const read=()=>{try{setDisplayName(localStorage.getItem('cutroom.feedbackName')||'')}catch{}}
     read();window.addEventListener('cutroom-writer',read);return()=>window.removeEventListener('cutroom-writer',read)
   },[])
-  const author=me?.email?me:{name:displayName.trim()||me?.name||'Writer',email:''}
+  const author=process.env.KHP_AUTH?{name:parent.qStudio.actor,id:parent.qStudio.actorId,email:''}:me?.email?me:{name:displayName.trim()||me?.name||'Writer',email:''}
   const rail=useRef<HTMLElement>(null)
   const visible=threads.filter(t=>(filter==='All'||(filter==='Resolved')===t.resolved)&&(!single||selected===t.id||!!selectedBlock&&t.source.selection?.blockId===selectedBlock))
   const activeId=(selected&&visible.some(t=>t.id===selected)?selected:null) || (selectedBlock?visible.find(t=>t.source.selection?.blockId===selectedBlock)?.id:null) || null
@@ -300,7 +300,7 @@ export default function PageComments({doc,readOnly,me,single=false,expanded,mode
             if(!thread)return false
             onOpen({kind:'thread',id:thread});return true
           }}>
-          {me?.email?<strong className="composer-name">{me.name||me.email}</strong>:<label className="composer-identity"><span>Comment as</span><input aria-label="Feedback display name" placeholder="Writer" value={displayName} maxLength={80} onChange={e=>chooseName(e.target.value)}/></label>}
+          {process.env.KHP_AUTH?<strong className="composer-name">{author.name}</strong>:me?.email?<strong className="composer-name">{me.name||me.email}</strong>:<label className="composer-identity"><span>Comment as</span><input aria-label="Feedback display name" placeholder="Writer" value={displayName} maxLength={80} onChange={e=>chooseName(e.target.value)}/></label>}
         </DraftForm></div>
       </div>
     })}

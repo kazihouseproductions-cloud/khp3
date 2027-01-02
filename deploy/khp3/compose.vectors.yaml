@@ -1,0 +1,62 @@
+# Optional private service. No listeners on the host, Portal, collector or reader network.
+services:
+  vectors:
+    image: qdrant/qdrant:v1.21.0-unprivileged@sha256:fb311b3c104360680119824dd722ba596c89a9bea94abb05bbad6f00aaa261da
+    user: "1000:1000"
+    profiles: [vectors]
+    command: ["./qdrant","--config-path","/run/secrets/vector_config.yaml"]
+    networks: [vectors]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options: {max-size: "2m", max-file: "2"}
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+      QDRANT__SERVICE__ENABLE_TLS: "true"
+      QDRANT__SERVICE__JWT_RBAC: "true"
+      QDRANT__SERVICE__JWT_REQUIRE_ACCESS_CLAIM: "true"
+      QDRANT__SERVICE__ENABLE_CORS: "false"
+      QDRANT__LOG_LEVEL: WARN
+      QDRANT__TLS__CERT: /run/secrets/vector_cert
+      QDRANT__TLS__KEY: /run/secrets/vector_tls
+      QDRANT__STORAGE__OPTIMIZERS__MAX_OPTIMIZATION_THREADS: "1"
+      QDRANT__STORAGE__PERFORMANCE__MAX_SEARCH_THREADS: "1"
+    secrets:
+      - source: vector_config
+        target: vector_config.yaml
+      - vector_cert
+      - vector_tls
+    volumes:
+      - ${KHP_DATA_ROOT:?dedicated absolute path required}/qdrant:/qdrant/storage
+      - ${KHP_DATA_ROOT}/qdrant-snapshots:/qdrant/snapshots
+  worker:
+    networks: [private,vectors]
+    secrets: [vector_ca,project_read,project_write,preference_read,preference_write]
+networks:
+  vectors:
+    internal: true
+secrets:
+  vector_cert:
+    file: ./secrets/vector_cert
+  vector_tls:
+    file: ./secrets/vector_tls
+  vector_config:
+    file: ./secrets/vector_config.yaml
+  vector_ca:
+    file: ./secrets/vector_ca
+  project_read:
+    file: ./secrets/project_read
+  project_write:
+    file: ./secrets/project_write
+  preference_read:
+    file: ./secrets/preference_read
+  preference_write:
+    file: ./secrets/preference_write

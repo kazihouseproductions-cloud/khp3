@@ -10,7 +10,7 @@ import {setPropLocation} from './propLocations'
 import {clamp,centered,leaders,samples} from './pictureGeometry.mjs'
 import './picture61.css'
 export function Picture59({doc,image,owner='',scene='',close,readOnly=false}){
- const q=parent.qStudio,store=doc.getMap('picture59'),crop=doc.getMap('crop62'),[key,setKey]=useState(()=>crop.get(image?.id||'')||image?.id||'standalone'),old=store.get(key)||{}
+ const q=parent.qStudio,store=doc.getMap('picture59'),crop=doc.getMap('crop62'),[key,setKey]=useState(()=>crop.get(image?.id||'')||image?.id||(process.env.KHP_AUTH?crop.get('standalone'):null)||'standalone'),old=store.get(key)||{}
  const [project62,project]=useState(old.project62||''),[projects]=useState(()=>q.projects62?.()||[]),photo=useRef(null)
  const [texts,labels]=useState(old.texts||[]),[title62,title]=useState(old.title62||image?.name||'Picture breakdown')
  const [options]=useState(()=>q.routes61()),[items]=useState(()=>[...visualInventory(doc).items.values()])
@@ -19,6 +19,7 @@ export function Picture59({doc,image,owner='',scene='',close,readOnly=false}){
  const [common,settings]=useState(()=>old.common||{dept:old.dest||'Props',who:old.individual?'':old.rows?.[0]?.who||'',route:options.divisions.includes(options.default)?options.default:'',due:'',hours:old.rows?.[0]?.hours||'',cost:old.rows?.[0]?.cost||''})
  const [parentTask,group]=useState(old.parentTask||{name:image?.name||'Picture breakdown',who:'',route:'',due:''})
  const [ids,select]=useState([]),anchor=useRef(''),[areaMode,area]=useState('Lasso'),[size,scale]=useState('Medium')
+ const savedCrops=useRef(new Map())
  const drag=useRef(null),form=useRef(null),origin=useRef({}),undo=useRef(null),blocked=readOnly||pending
  const point=e=>{const r=e.currentTarget.getBoundingClientRect();return [clamp((e.clientX-r.left)*100/r.width),clamp((e.clientY-r.top)*100/r.height)]}
  const markers=leaders(rows),tasks=job!=='Items only',record=job!=='Tasks only',grouped=job==='Grouped tasks'
@@ -59,10 +60,16 @@ export function Picture59({doc,image,owner='',scene='',close,readOnly=false}){
  set([...rows.filter(r=>r.name.trim()),...list])
  if(list.length===1){pick(list[0].id);requestAnimationFrame(()=>form.current?.querySelector('[data-row="'+list[0].id+'"]')?.focus())}
  }
- async function revert(){
- if(!batch)return
+ async function revert(event){
+ event.preventDefault();event.stopPropagation()
+ if(!batch||pending)return
+ busy(true)
+ try{
  if(batch.tasks&&!await q.undoItems60(batch.tasks))return status('Tasks have changed. Review them in KHP Portal before undoing.')
- undo.current.undo();set(batch.rows);remember([]);undoBatch(null);status('Approval undone. Your boxes are still here.')
+ undo.current.undo();set(batch.rows);remember([]);undoBatch(null)
+ if(process.env.KHP_AUTH&&!await q.finish())return status('Check pending changes before closing.')
+ status('Approval undone. Your boxes are still here.')
+ }finally{busy(false)}
  }
  function card(){
  const id=createBoardTool(doc,'list','',{x:45+placements(doc).length%6*42,y:70},image?.name||'Picture breakdown')
@@ -114,7 +121,12 @@ export function Picture59({doc,image,owner='',scene='',close,readOnly=false}){
  const f=form.current.elements
  return {src,texts,owner:old.owner||owner,project62,title62,rows:list,lines,dest:common.dept,common,individual,job,parentTask,target,scene:f.scene?.value||'',loc:f.loc?.value||'',updated:Date.now()}
  }
- function save(){store.set(key,draft(rows.filter(r=>r.name.trim())));status('Breakdown saved')}
+ async function save(){
+  store.set(key,draft(rows.filter(r=>r.name.trim())))
+  if(process.env.KHP_AUTH&&!image)crop.set('standalone',key)
+  if(process.env.KHP_AUTH&&!await q.finish())return status('Check pending changes before closing.')
+  status('Breakdown saved')
+ }
  async function approve(){
  const f=form.current.elements
  if(!rows.length||rows.some(r=>!r.name.trim()||!r.w||!r.h))return status('Name each box and give it an area.')
@@ -129,13 +141,18 @@ export function Picture59({doc,image,owner='',scene='',close,readOnly=false}){
  const img=photo.current
  await img.decode()
  for(const r of rows){
+ const cropKey=JSON.stringify([src,r.id,r.x,r.y,r.w,r.h])
+ if(process.env.KHP_AUTH&&savedCrops.current.has(cropKey)){crops.set(r.id,savedCrops.current.get(cropKey));continue}
  const w=img.naturalWidth*r.w/100,h=img.naturalHeight*r.h/100,z=Math.min(1,640/Math.max(w,h))
  const el=document.createElement('canvas')
  el.width=Math.max(1,Math.round(w*z));el.height=Math.max(1,Math.round(h*z))
  el.getContext('2d').drawImage(img,img.naturalWidth*r.x/100,img.naturalHeight*r.y/100,w,h,0,0,el.width,el.height)
- const blob=await new Promise(resolve=>el.toBlob(resolve,'image/webp',.85))
+ const blob=await new Promise(resolve=>el.toBlob(resolve,process.env.KHP_AUTH?'image/png':'image/webp',.85))
  if(!blob)throw Error('Unable to crop '+r.name)
- crops.set(r.id,await q.upload(new File([blob],'crop-'+r.id+'.webp',{type:blob.type})))
+ const cropName=process.env.KHP_AUTH?'crop-'+crypto.randomUUID()+'.png':'crop-'+r.id+'.webp'
+ const saved=await q.upload(new File([blob],cropName,{type:blob.type}))
+ crops.set(r.id,saved)
+ if(process.env.KHP_AUTH)savedCrops.current.set(cropKey,saved)
  }
  }
  const depth=undo.current.undoStack.length
@@ -158,9 +175,12 @@ export function Picture59({doc,image,owner='',scene='',close,readOnly=false}){
  else r.crop62=storeImage(doc,r.key,crops.get(r.id),r.name,'Concept')
  crop.set(r.crop62,key)
  }
+ if(process.env.KHP_AUTH&&tasks)for(const row of next)q.pinPictureTask(row)
  store.set(key,draft(next))
+ if(process.env.KHP_AUTH&&!image)crop.set('standalone',key)
  },origin.current)
  const receipt=[]
+ if(process.env.KHP_AUTH&&!tasks&&!await q.finish())throw Error('Check the picture and item fields before approving.')
  if(tasks&&!await q.make59(next,common.who,grouped?parentTask.name.trim():'',common.due,0,receipt,{...parentTask,route:parentTask.route||common.route,due:parentTask.due||common.due}))throw Error('Unable to create tasks. Check access and retry.')
  undoBatch({rows,tasks:receipt.length?receipt:null});set(next);status('Added '+next.length+' '+job.toLowerCase()+' to '+(projects.find(p=>p.id===project62)?.title||q.title)+(grouped?' under '+parentTask.name:''))
  }catch(e){if(undo.current.undoStack.length>depth)undo.current.undo();throw e}
@@ -238,6 +258,6 @@ export function Picture59({doc,image,owner='',scene='',close,readOnly=false}){
  <label><input type="checkbox" name="map" disabled={!target||!src||job==="Tasks only"}/> Add points to map</label><select value={target} onChange={e=>mapping(e.target.value)}><option value="">Choose map</option>{items.map(i=><option value={i.key} key={i.key}>{i.category} · {i.name}</option>)}</select>
  </details>
  <small>{q.title} · {record?'Create items in '+([...new Set(rows.map(r=>effective(r).dept))].join(', ')||common.dept):'No items will be created'}{tasks?(record?' + linked tasks':' · Tasks only')+(grouped?' under '+parentTask.name:''):''}</small>
- {batch?<button type="button" onClick={revert}>Undo approval</button>:<button disabled={pending||!rows.length} className="primary59">Approve {rows.length} · {job}</button>}</>}
+ {batch?<button type="button" disabled={pending} onClick={revert}>Undo approval</button>:<button disabled={pending||!rows.length} className="primary59">Approve {rows.length} · {job}</button>}</>}
  <small role="status">{msg}</small></form></section>,document.body)
 }

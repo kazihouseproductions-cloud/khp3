@@ -9,7 +9,7 @@ import { resolveIdentity } from "../project/sharedReview";
 import {
   discardMediaBatch,
   mediaUrl,
-  saveMediaBatch,
+  saveReviewMediaBatch as saveMediaBatch,
 } from "../project/storage";
 import type {
   Clip,

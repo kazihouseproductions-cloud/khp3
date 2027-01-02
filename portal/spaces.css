@@ -203,6 +203,14 @@
 .spForm textarea {
   min-height: 72px;
 }
+.newProject .taskPicker .pickerList {
+  inset: auto 0 calc(100% + 5px);
+}
+.newProject .spBar .btn {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .spCheck,
 .spRoster label {
   font-size: 13px;

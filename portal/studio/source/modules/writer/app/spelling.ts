@@ -138,6 +138,9 @@ export function decodeSpellBook(data:string):SpellBook{
 }
 let pending:Promise<SpellBook|null>|null=null
 export function loadSpellBook(){
+  // No licensed dictionary is packaged in the protected Portal. Let the
+  // editor retain browser spellcheck without requesting a preview route.
+  if(process.env.KHP_AUTH)return Promise.resolve(null)
   if(!pending)pending=fetch('/spelling/en-us.txt').then(r=>{if(!r.ok)throw Error();return r.text()}).then(decodeSpellBook).catch(()=>{pending=null;return null})
   return pending
 }

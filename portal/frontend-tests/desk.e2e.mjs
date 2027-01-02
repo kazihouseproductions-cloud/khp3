@@ -99,6 +99,142 @@ try {
   };
   await visit("My%20tasks");
   const nav = page.locator("aside .navscroll");
+  const toolNav = nav
+    .locator(".group")
+    .filter({ has: page.getByText("Tools", { exact: true }) });
+  assert.deepEqual(await toolNav.getByRole("button").allTextContents(), [
+    "Cutroom",
+    "SceneFlow",
+    "Canvas",
+  ]);
+  for (const family of ["Cutroom", "SceneFlow", "Canvas"]) {
+    await toolNav.getByRole("button", { name: family }).click();
+    const rail = page.locator(".scopeList");
+    assert.deepEqual(
+      (await rail.getByRole("button").allTextContents()).slice(0, 2),
+      ["General", "Shared with me"],
+    );
+    await click("Shared with me");
+    assert.match(page.url(), new RegExp("#/" + family + "/Shared$"));
+    await page
+      .getByRole("heading", { name: "Shared with me", exact: true })
+      .waitFor();
+    if (family !== "Canvas") {
+      await page
+        .locator(".moduleContents")
+        .getByRole("button", { name: /Alif \/ Prop \/ Head$/ })
+        .click();
+      await page.locator(".moduleGroups .toolGroupHeading").first().waitFor();
+    }
+    await rail.getByRole("button", { name: "General", exact: true }).click();
+    if (family !== "Canvas") {
+      const starter = button("Start a new " + family);
+      assert.equal(await starter.locator("a,button").count(), 0);
+      for (const width of [375, 1800, 1320]) {
+        await page.setViewportSize({ width, height: 820 });
+        const preview = await starter.evaluate((card) => {
+          const title = card.querySelector(".startLabel").getBoundingClientRect();
+          const labels = [...card.querySelectorAll(".innerModules > span > span")];
+          return {
+            count: labels.length,
+            covered: labels.filter((label) => {
+              const box = label.getBoundingClientRect();
+              return box.right > title.left && box.left < title.right &&
+                box.top < title.bottom && box.bottom > title.top;
+            }).map((label) => label.textContent),
+          };
+        });
+        assert.equal(preview.count, family === "Cutroom" ? 9 : 4);
+        assert.deepEqual(preview.covered, [], family + " previews at " + width);
+      }
+      await starter.press("Enter");
+      await dialog.getByRole("button", { name: "Create group" }).waitFor();
+      await close();
+    }
+  }
+  await visit("My%20tasks");
+  const aiCalls = [];
+  page.on("request", (r) => {
+    if (new URL(r.url()).pathname.startsWith("/ai/")) aiCalls.push(r.url());
+  });
+  const chat = button("KHP Chatbot");
+  await chat.click();
+  assert.equal(await dialog.getByLabel("Assistant project").count(), 0);
+  const question = field("Ask a question");
+  assert.ok(await question.isEnabled());
+  await question.fill("Show active tasks in Head");
+  await question.press("Enter");
+  await dialog.locator(".aiSource").first().waitFor();
+  assert.ok(
+    (await dialog.locator(".aiSource").allTextContents()).every((s) =>
+      s.includes("Alif / Prop / Head"),
+    ),
+  );
+  await question.fill("Show the Dream Stage project brief");
+  await question.press("Enter");
+  await dialog
+    .locator(".aiSource")
+    .filter({ hasText: "Dream Stage" })
+    .waitFor();
+  assert.equal(
+    await dialog
+      .locator(".aiSource")
+      .filter({ hasText: "Alif / Prop / Head" })
+      .count(),
+    0,
+  );
+  await click("Create task");
+  await dialog.getByLabel("Title", { exact: true }).fill("Unsent task");
+  await click("Review");
+  await click("Cancel");
+  assert.ok(!(await state()).tasks.some((t) => t.title === "Unsent task"));
+  await click("Assistant options");
+  await click("AI memory");
+  await click("Add preference");
+  await dialog.getByLabel("Wording").fill("Show overdue work first");
+  await click("Review");
+  await click("Save");
+  await dialog.getByText("Show overdue work first", { exact: true }).waitFor();
+  await close();
+  await page.goto(base + "/?as=th#/Cutroom/head/head-script/~Ym9hcmQ9bWFpbg");
+  const studio = page.frameLocator(".khEditor");
+  await studio
+    .getByRole("button", { name: "KHP Chatbot" })
+    .waitFor({ timeout: 15000 });
+  const writer = studio.frameLocator('iframe[src*="writer"]');
+  await writer
+    .getByRole("button", { name: "Generate image", exact: true })
+    .waitFor({ timeout: 15000 });
+  await writer.getByRole("button", { name: "Note", exact: true }).click();
+  await writer.getByLabel("Note text", { exact: true }).fill("A pale blue sky");
+  await writer.getByLabel("Note text", { exact: true }).press("Enter");
+  await writer
+    .getByRole("button", { name: "Generate image", exact: true })
+    .click();
+  await writer
+    .getByRole("button", { name: "Choose notes", exact: true })
+    .click();
+  await writer.getByLabel("A pale blue sky", { exact: true }).check();
+  assert.equal(
+    await writer.locator(".pm-generate output").textContent(),
+    "A pale blue sky",
+  );
+  assert.ok(
+    await writer
+      .getByRole("button", { name: "Generate", exact: true })
+      .isDisabled(),
+  );
+  await studio.getByRole("button", { name: "KHP Chatbot" }).click();
+  await dialog
+    .locator(".aiSelection")
+    .filter({ hasText: "The first blink" })
+    .waitFor();
+  await close();
+  assert.deepEqual(aiCalls, []);
+  console.log(
+    "Standard Portal chatbot, project inference, memory, Tools and Shared with me passed",
+  );
+  await visit("My%20tasks");
   assert.equal(await nav.getByText("Dashboard", { exact: true }).count(), 0);
   const items = await nav.locator(".navitem > span").allTextContents();
   assert.deepEqual(items.slice(0, 3), ["My tasks", "Projects", "Taskboard"]);
@@ -459,7 +595,7 @@ try {
   await click("QA scene A");
   await click("Production plan");
   await field("Hand off to").selectOption("nt");
-  await field("Delegate QBoard final approval").selectOption("nt");
+  await field("Delegate final approval").selectOption("nt");
   await click("Save plan");
   await dialog.waitFor({ state: "hidden" });
   await other.goto(base + "/?as=nt#/My%20tasks/Week");
@@ -908,14 +1044,14 @@ try {
     ];
     const sceneFlow = ["Storyboard", "Edit", "Feedback", "View"];
     assert.deepEqual(
-      await page.locator(".writerGroup .innerModules button").allTextContents(),
+      await page.locator(".writerGroup .innerModules > span").allTextContents(),
       cutroom,
     );
     assert.equal(await page.locator(".flowGroup").count(), 0);
     await sidebar("SceneFlow").click();
     await button("Add new SceneFlow").waitFor();
     assert.deepEqual(
-      await page.locator(".flowGroup .innerModules button").allTextContents(),
+      await page.locator(".flowGroup .innerModules > span").allTextContents(),
       sceneFlow,
     );
     assert.equal(await page.locator(".writerGroup").count(), 0);
@@ -1811,6 +1947,36 @@ try {
       "Canvas creation, board-only comments, Messages, cross-account replies, task pins and Writer separation passed",
     );
   }
+  await visit("My%20tasks");
+  await chat.click();
+  await question.fill("Create a task called Prepare lighting in Head");
+  await question.press("Enter");
+  assert.equal(
+    await dialog.getByLabel("Title", { exact: true }).inputValue(),
+    "Prepare lighting",
+  );
+  await click("Review");
+  await click("Create task");
+  await dialog
+    .locator(".aiSource")
+    .filter({ hasText: "Prepare lighting" })
+    .waitFor();
+  const created = (await state()).tasks.filter(
+    (t) => t.title === "Prepare lighting",
+  );
+  assert.equal(created.length, 1);
+  assert.equal(created[0].project, "head");
+  await question.fill("Reassign Prepare lighting to Nadia");
+  await question.press("Enter");
+  await click("Review");
+  await click("Confirm assignment");
+  await dialog.getByText("Assignment updated", { exact: true }).waitFor();
+  assert.equal(
+    (await state()).tasks.find((t) => t.id === created[0].id).owner,
+    "nt",
+  );
+  assert.deepEqual(aiCalls, []);
+  await close();
   await page.route("**/api?**", (route) =>
     route.fulfill({ status: 503, body: "Offline" }),
   );

@@ -16,13 +16,15 @@ type Permit = {
   project: string;
   board: string;
   demo: boolean;
-  audience: string;
-  estimate: string;
+  local?: boolean;
+  draftOnly?: boolean;
+  audience?: string;
+  estimate?: string;
 };
 type Bridge = {
   policy: () => Permit | null;
   save: () => Promise<void>;
-  generate: (node: string, id: string, preview: string) => Promise<Job>;
+  generate: (node: string, id: string, preview: string, input?: ReturnType<typeof imageInputs>) => Promise<Job>;
   status: (id: string) => Promise<Job>;
   image: (ref: Result) => Promise<string>;
 };
@@ -176,7 +178,15 @@ export function ImageGenerator({
     }
   }
   useEffect(() => {
-    if (!editable || !api || !key || pending || job?.phase === "Ready") return;
+    if (
+      policy?.draftOnly ||
+      !editable ||
+      !api ||
+      !key ||
+      pending ||
+      job?.phase === "Ready"
+    )
+      return;
     let stopped = false,
       timer = 0;
     async function poll() {
@@ -217,7 +227,7 @@ export function ImageGenerator({
       stopped = true;
       clearTimeout(timer);
     };
-  }, [key, editable, pending, retry]);
+  }, [key, editable, pending, retry, policy?.draftOnly]);
   async function generate() {
     if (
       !editable ||
@@ -226,6 +236,7 @@ export function ImageGenerator({
       input.error ||
       !api ||
       !policy ||
+      policy.draftOnly ||
       !allowed()
     )
       return;
@@ -239,7 +250,7 @@ export function ImageGenerator({
       row.delete("imageFailure");
     });
     try {
-      const response = await api.generate(id, requestId, input.stamp!);
+      const response = await api.generate(id, requestId, input.stamp!, input);
       if (allowed() && response.id === requestId)
         show(response.phase === "Ready" ? null : response);
     } catch (error: any) {
@@ -436,15 +447,27 @@ export function ImageGenerator({
                 </select>
               </label>
             </div>
-            <span>
-              Estimate · {policy.estimate}
-              <br />
-              File access · {policy.audience}
-            </span>
-            {!policy.demo && (
+            {policy.draftOnly ? (
+              <span>
+                Prepare your prompt here. Image generation requires a connected
+                AI service.
+              </span>
+            ) : (
+              <span>
+                Estimate · {policy.estimate}
+                <br />
+                File access · {policy.audience}
+              </span>
+            )}
+            {policy.local && !policy.draftOnly && <span>Generate locally from the connected notes.</span>}
+            {!policy.local && !policy.demo && !policy.draftOnly && (
               <span>Generation sends this prompt and style to OpenAI.</span>
             )}
-            {key && job?.phase === "Ready" ? (
+            {policy.draftOnly ? (
+              <button type="button" className="genAction" disabled>
+                Generate
+              </button>
+            ) : key && job?.phase === "Ready" ? (
               <>
                 <button
                   type="button"

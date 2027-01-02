@@ -1,5 +1,5 @@
 // @ts-check
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -26,7 +26,7 @@ import {
 } from "./shared";
 import { ProjectLocation } from "./project-navigation";
 import { TaskSymbol } from "./task-symbol";
-import { day } from "./seed.mjs";
+import { day } from "./business-date.mjs";
 import { addDays, weeksFor, intersects } from "./calendar.mjs";
 import { deliveries, pendingExtension, taskRoute } from "./task-work.mjs";
 import { nextActor, requestTitle } from "./requests.mjs";
@@ -44,8 +44,10 @@ import {
   averageScore,
   responsible,
 } from "./qboard-model.mjs";
+import { deliveryRow } from "./connected/performance.mjs";
 import { deliveryCredit } from "./frontend-rules.mjs";
 export function scoreRow(t, options = {}) {
+  if(process.env.KHP_AUTH && options.record)return deliveryRow(t,options);
   const attempts = deliveries(t)
     .filter((r) => r.at && (r.due || t.due))
     .map((r) => ({ id: r.id, date: day(r.at), due: r.due || t.due }));
@@ -62,6 +64,7 @@ function teamIds(d) {
 }
 
 function adjustedAverage(d, local, person) {
+  if(process.env.KHP_AUTH && d.summaries[person])return d.summaries[person].adjusted;
   return averageScore(
     d.tasks
       .filter((t) => t.owner === person && isDone(d, t))
@@ -70,7 +73,7 @@ function adjustedAverage(d, local, person) {
 }
 function Agenda({ person, team = false }) {
   const {
-    d,
+    d, remote,
     go,
     open,
     desk: { local },
@@ -93,7 +96,23 @@ function Agenda({ person, team = false }) {
     const key = r[by.toLowerCase()];
     output.set(key, (output.get(key) || 0) + r.seconds);
   }
-  const shifts = Object.entries(d.spaces).flatMap(([key, s]) => {
+  const [hours,setHours]=useState(null);
+  useEffect(()=>{
+    if(!process.env.KHP_AUTH)return;
+    const scope=person===d.user ? undefined : {person,teams:d.teams
+      .filter(t=>d.spaces["d:"+t.id]?.canPlan && t.members.includes(person)).map(t=>t.id)};
+    const request=new AbortController();
+    remote.hoursFor(date,request.signal,scope).then(rows=>{
+      if(!request.signal.aborted)setHours({person,date,rows});
+    }).catch(error=>{
+      if(!request.signal.aborted)setHours({person,date,error:remote.problem(error)});
+    });
+    return ()=>request.abort();
+  },[person,d.user,date,d.rev,remote]);
+  const shifts = process.env.KHP_AUTH ? hours?.person===person && hours.date===date ?
+    hours.error ? [hours.error] : hours.rows.map(r=>
+      (pick(d.teams,r.division)?.name || "Work")+" · "+(r.absent?"Absent":r.start+" – "+r.end)) : [] :
+    Object.entries(d.spaces).flatMap(([key, s]) => {
     const entry = s.shifts?.[person + "/" + date];
     if (!entry) return [];
     return [
@@ -317,7 +336,9 @@ function Queues({ filter, choose, person, people }) {
   };
   const queue = d.tasks.filter(
     (t) =>
-      (!person || responsible(t, local.plans?.[t.id], person)) &&
+      (!person || responsible(t, local.plans?.[t.id], person) ||
+        (filter==="Handoffs" && local.plans?.[t.id]?.handoff===person)) &&
+      (!d.queueIds || filter==="Workload" || d.queueIds.has(t.id) || (filter==="To plan" && !t.start)) &&
       (filter === "Review"
         ? manager && (t.review === "Submitted" || extension(t))
         : filter === "Handoffs"
@@ -329,7 +350,7 @@ function Queues({ filter, choose, person, people }) {
   const extensions = filter === "Review" ? queue.filter(extension) : [];
   const deliveriesToReview =
     filter === "Review" ? queue.filter((t) => !extension(t)) : [];
-  const reports = d.reports.filter((r) => nextActor(r) === id);
+  const reports = d.reports.filter((r) => nextActor(r) === id && (!person || person===r.user));
   return (
     <div className={people.length ? "deskSplit" : "deskSection"}>
       <section>
@@ -343,7 +364,7 @@ function Queues({ filter, choose, person, people }) {
             />
           )}
         </div>
-        {filter === "Review" && <ReviewQueue />}
+        {filter === "Review" && <ReviewQueue person={person} />}
         {extensions.length > 0 && (
           <>
             <h3>Extension requests</h3>
@@ -356,7 +377,9 @@ function Queues({ filter, choose, person, people }) {
             <WorkLinks tasks={deliveriesToReview} />
           </>
         )}
-        {(filter !== "Review" || !queue.length) && (
+        {(filter !== "Review" || (!queue.length && !reports.length &&
+          !d.planReviews?.some(r=>!person || r.people.includes(person)) &&
+          !Object.values(local.tickets || {}).some(r=>r.status==="Pending" && (!person || r.by===person || r.to===person)))) && (
           <WorkLinks tasks={queue} empty="No assignments in this queue" />
         )}
         {filter === "Review" && !!reports.length && (
@@ -386,7 +409,7 @@ function Queues({ filter, choose, person, people }) {
               </span>
               <button aria-label={"Filter by " + name(k)} aria-pressed={person === k}
                 onClick={() => choose("Workload", person === k ? "" : k)}>
-                <strong>{assignments(d, k, local).length}</strong>
+                <strong>{d.workload ? (d.workload[k] || 0) : assignments(d, k, local).length}</strong>
               </button>
             </div>
           ))}
@@ -405,12 +428,16 @@ function Delivery({ person, personal = false }) {
   const [preview, setPreview] = useState(true);
   const members = local.visibility?.people === false ? [id] : teamIds(d);
   const scoped = d.tasks.filter((t) => t.owner === person && isDone(d, t));
-  const rows = scoped
-    .map((t) => scoreRow(t, preview ? local.scores?.[t.id] : {}))
+  const report=process.env.KHP_AUTH && d.performance?.[person];
+  const rows = (report ? report.tasks.flatMap(record=>{
+    const t=pick(d.tasks,record.task_id);
+    const saved=local.scores?.[record.task_id];
+    return t && saved ? [deliveryRow(t,saved,!preview)] : [];
+  }) : scoped.map((t) => scoreRow(t, preview ? local.scores?.[t.id] : {})))
     .filter((r) => r.values.length)
     .sort((a, b) => a.values.at(-1).date.localeCompare(b.values.at(-1).date));
   const ratings = local.ratings?.[person] || [];
-  const canReview =
+  const canReview = process.env.KHP_AUTH ? report?.can_rate :
     person !== id &&
     members.includes(person) &&
     (manager || d.directReports?.includes(person));
@@ -521,8 +548,8 @@ function Delivery({ person, personal = false }) {
                   />
                   <b>{final == null ? "—" : final + "%"}</b>
                 </button>
-                {!personal && (manager || canReview) && (
-                  <Btn onClick={() => open("Adjust score", { task: t.id })}>
+                {!personal && (process.env.KHP_AUTH ? report?.can_adjust : manager || canReview) && (
+                  <Btn onClick={() => open("Adjust score", { task: t.id, person })}>
                     Adjust
                   </Btn>
                 )}
@@ -562,7 +589,7 @@ function Delivery({ person, personal = false }) {
                 Add rating
               </Btn>
             )}
-            <p>Adjustments apply to QBoard reports in this browser.</p>
+            <p>{process.env.KHP_AUTH ? "Saved adjustments apply to authorized performance reports." : "Adjustments apply to reports in this browser."}</p>
             <label className="row">
               <input
                 type="checkbox"
@@ -616,31 +643,67 @@ function PersonalPerformance({ rows, completed }) {
   );
 }
 
+function AttemptAdjustments({record,save,disabled}){
+  const [round,select]=useState(""),[kind,choose]=useState(""),[value,set]=useState("");
+  const current=record.attempts.find(a=>a.round_id===round);
+  const valid=value!=="" && Number.isInteger(Number(value)) && Number(value)>=0 && Number(value)<=110;
+  return <details>
+    <summary>Individual submission adjustments</summary>
+    <div className="stack">
+      <Field label="Submission">
+        <select value={round} onChange={e=>{select(e.target.value);choose("");set("");}}>
+          <option value="">Select a submission</option>
+          {record.attempts.map(a=><option value={a.round_id} key={a.round_id}>
+            v{a.number} · {a.submitted} · {a.score??"Excluded"}</option>)}
+        </select>
+      </Field>
+      {current && <>
+        {current.adjustments.map(a=><small key={a.version}><MemberLink u={a.actor}/> · {a.kind} · {a.reason}</small>)}
+        <Field label="Submission action"><select value={kind} onChange={e=>choose(e.target.value)}>
+          <option value="">Choose an action</option>
+          {current.score!=null && current.score<100 && <option value="forgive">Remove late penalty</option>}
+          {current.score!=null && <option value="exclude">Exclude submission</option>}
+          <option value="override">Set submission score</option>
+          {current.adjustments.length>0 && current.adjustments.at(-1).kind!=="reverse" && <option value="reverse">Reverse last change</option>}
+        </select></Field>
+        {kind==="override" && <Field label="Submission score"><input type="number" min={0} max={110} value={value} onChange={e=>set(e.target.value)}/></Field>}
+        <small>Use the reason below. This saves only the selected submission.</small>
+        <Btn disabled={disabled || !kind || (kind==="override" && !valid)} onClick={()=>save({...current,kind,value})}>Save submission change</Btn>
+      </>}
+    </div>
+  </details>;
+}
+
 export function ScoreForm() {
   const {
-    d,
+    d, send, busy,
     modal,
     desk: { local, put },
     show,
   } = use();
   const t = pick(d.tasks, modal.task),
-    person = t?.owner || modal.person,
+    person = modal.person || t?.owner,
     ratings = local.ratings?.[person] || [];
   const [draft, set] = useState((t && local.scores?.[t.id]) || {});
   const [note, write] = useState("");
-  if (
+  const report=d.performance?.[person];
+  if (process.env.KHP_AUTH ? !(t ? report?.can_adjust && draft.record : report?.can_rate) :
     !teamIds(d).includes(person) ||
     (!manager && !d.directReports?.includes(person)) ||
     (person === id && (!t || !manager))
   )
     return <Empty>Review unavailable</Empty>;
   const row = t && scoreRow(t, draft);
+  const commit=async(value,reason,attempt)=>{
+    if(await send({op:"performance",task:t?.id,person,value,reason,attempt},t?"Score saved":"Rating saved")) show(null);
+  };
   return (
     <form
       className="stack"
       onSubmit={(e) => {
         e.preventDefault();
         if (!note.trim()) return;
+        if(process.env.KHP_AUTH)return commit(draft,note);
         if (t)
           put(
             "scores",
@@ -670,7 +733,7 @@ export function ScoreForm() {
         show(null);
       }}
     >
-      <p><MemberLink u={person} /> · QBoard performance record</p>
+      <p><MemberLink u={person} /> · Performance record</p>
       {t ? (
         <>
           <h3>{t.title}</h3>
@@ -709,6 +772,8 @@ export function ScoreForm() {
             />
           </Field>
           <p>Preview score · {row.final ?? "No counted attempts"}</p>
+          {process.env.KHP_AUTH && <AttemptAdjustments record={draft.record} disabled={busy||!note.trim()}
+            save={attempt=>commit({record:draft.record},note,attempt)}/>}
           {draft.log?.length > 0 && (
             <details>
               <summary>Adjustment history</summary>
@@ -740,12 +805,14 @@ export function ScoreForm() {
           onChange={(e) => write(e.target.value)}
         />
       </Field>
-      <button className="btn primary" disabled={!note.trim()}>
+      <button className="btn primary" disabled={!note.trim() || busy}>
         {t ? "Save adjustment" : "Save rating"}
       </button>
       {t && (
         <Btn
+          disabled={busy}
           onClick={() => {
+            if(process.env.KHP_AUTH)return commit({record:draft.record},"Restored automatic scoring");
             put(
               "scores",
               t.id,

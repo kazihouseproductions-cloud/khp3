@@ -66,7 +66,7 @@ const sections = {
 const rightsText = (r) =>
   !r
     ? "Choose a role"
-    : r.id === "admin"
+    : r.id === "admin" || r.key === "admin"
       ? "Full administration"
       : r.permissions.length
         ? r.permissions.map((k) => capabilities[k]?.[0]).join(" · ")
@@ -115,15 +115,17 @@ function Person({ u, small = "" }) {
 export function useChanges() {
   const { d, open, send } = use();
   const [error, setError] = useState("");
-  async function review(kind, key, value, returnDialog = null) {
+  async function review(kind, key, value, returnDialog = null, created = null) {
+    // A newly created project belongs to the save response, not the old dialog.
+    const current = created || d;
     const action = {
       op: "organization",
       kind,
       id: key || "",
-      value: kind === "projectAccess"
-        ? { ...value, rules: projectRules(d, key, value.rules) }
+      value: !process.env.KHP_AUTH && kind === "projectAccess"
+        ? { ...value, rules: projectRules(current, key, value.rules) }
         : value,
-      version: d.admin.version,
+      version: current.admin.version,
     };
     setError("");
     const plan = await send(
@@ -132,6 +134,7 @@ export function useChanges() {
       null,
       undefined,
       setError,
+      created?.contentRev,
     );
     if (plan)
       open("Review changes", {
@@ -140,6 +143,7 @@ export function useChanges() {
         revision: plan.revision,
         returnDialog,
       });
+    return !!plan;
   }
   const warning = error && (
     <p className="orgWarning" role="alert">
@@ -187,7 +191,8 @@ function Impact({ plan }) {
   );
 }
 export function ConfirmAdmin() {
-  const { d, modal, send, show, say, go, busy } = use();
+  const { d, modal, send, show, say, go, busy, remote } = use();
+  if (process.env.KHP_AUTH) return <remote.AccessReview />;
   const { action } = modal;
   const [plan, setPlan] = useState(modal.plan),
     [transfer, change] = useState(id),
@@ -234,13 +239,18 @@ export function ConfirmAdmin() {
           "Users",
           Object.keys(saved.admin.people).find((k) => !d.admin.people[k]),
         );
-      } else if (section) go("Admin", section);
+      } else if (modal.returnDialog?.created)
+        go("Projects", modal.returnDialog.project);
+      else if (section) go("Admin", section);
       say(latest.title + " · Saved");
     }
   }
   return (
     <div className="stack">
       <h3>{plan.impact.title}</h3>
+      {modal.returnDialog?.created && (
+        <p>Project created. Confirm to give the selected people or departments access.</p>
+      )}
       <Impact plan={plan.impact} />
       {!!plan.impact.handoffs.length && (
         <Field label="Hand off open tasks to">
@@ -582,6 +592,8 @@ function Invite({ uid, person }) {
   );
 }
 function UserEdit({ org, uid }) {
+  const { remote } = use();
+  if (process.env.KHP_AUTH && uid === "new") return <remote.NewAccount />;
   const { go, d, busy } = use(),
     editing = uid !== "new",
     original = Object.hasOwn(org.people, uid) ? org.people[uid] : undefined;
@@ -601,10 +613,12 @@ function UserEdit({ org, uid }) {
   );
   const { review, warning } = useChanges();
   if (editing && !original) return <Empty>Account unavailable.</Empty>;
+  const [reason, explain] = useState("");
   const put = (k, v) => set({ ...p, [k]: v });
   const field = (k, caption, placeholder) => (
     <Field label={caption}>
       <input
+        readOnly={process.env.KHP_AUTH && (k === "email" || k === "name")}
         required={k === "name"}
         type={k === "email" ? "email" : "text"}
         maxLength={k === "email" ? 180 : 80}
@@ -636,7 +650,8 @@ function UserEdit({ org, uid }) {
             <h3>{role?.name || "Role"}</h3>
             <p>{rightsText(role)}</p>
             <small>
-              Leave and equipment requests go to <MemberLink u={route.owner} />.
+              {route.owner ? <>Leave and equipment requests go to <MemberLink u={route.owner} />.</>
+                : "No independent reviewer is available for leave or equipment requests."}
             </small>
             {editing && original.active && (
               <Btn
@@ -654,7 +669,7 @@ function UserEdit({ org, uid }) {
             )}
           </section>
           {editing && d.deployed && original.active && (
-            <Invite uid={uid} person={original} />
+            process.env.KHP_AUTH ? <remote.Recovery id={uid} /> : <Invite uid={uid} person={original} />
           )}
           {reports.length > 0 && (
             <section className="panel box">
@@ -675,11 +690,14 @@ function UserEdit({ org, uid }) {
                   ? "End access and hand off open work. Past activity keeps its author."
                   : "Restore the saved role and current grants. Handed-off tasks stay with their new owner."}
               </p>
+              {process.env.KHP_AUTH && <Field label="Reason for access change">
+                <input value={reason} onChange={e => explain(e.target.value)} maxLength={120} />
+              </Field>}
               <Btn
-                disabled={busy}
+                disabled={busy || (process.env.KHP_AUTH && !reason.trim())}
                 icon={original.active ? UserMinus : RotateCcw}
                 onClick={() =>
-                  review("status", uid, { active: !original.active })
+                  review("status", uid, { active: !original.active, ...(process.env.KHP_AUTH ? { reason } : {}) })
                 }
               >
                 {original.active ? "Suspend user" : "Reactivate user"}
@@ -959,7 +977,7 @@ function Roles({ org }) {
                 "user",
               )}
             </small>
-            {r.id === "admin" ? (
+            {r.id === "admin" || r.key === "admin" ? (
               <LockKeyhole size={15} />
             ) : (
               <ChevronRight size={15} />
@@ -973,7 +991,7 @@ function Roles({ org }) {
 function RoleEdit({ uid, org }) {
   const { go } = use(),
     old = pick(org.roles, uid),
-    locked = uid === "admin";
+    locked = process.env.KHP_AUTH ? old?.key === "admin" : uid === "admin";
   const [r, set] = useState(
     old || { name: "", permissions: [], restricted: false },
   );
@@ -1052,15 +1070,16 @@ function RoleEdit({ uid, org }) {
       <label className="item">
         <input
           type="checkbox"
-          disabled={locked}
+          disabled={process.env.KHP_AUTH || locked}
           checked={!!r.restricted}
           onChange={() => set({ ...r, restricted: !r.restricted })}
         />
         <span>
           <strong>Limit contacts to collaborators</strong>
           <small>
-            Only people with a shared project, team or reporting relationship
-            appear in direct messages.
+            {process.env.KHP_AUTH
+              ? "All active colleagues can message each other. Project and library permissions still apply."
+              : "Only people with a shared project, team or reporting relationship appear in direct messages."}
           </small>
         </span>
       </label>
@@ -1118,6 +1137,7 @@ function Reporting({ org }) {
         </Field>
         <Field label="Independent reviewer">
           <Select
+            first={process.env.KHP_AUTH ? "No independent reviewer" : undefined}
             value={routes.delegate}
             options={reviewers}
             onChange={(v) => set({ ...routes, delegate: v })}
@@ -1360,6 +1380,13 @@ function RuleEditor({ org, kind, target }) {
                         " with access"
                       : ""}
                   </small>
+                  {process.env.KHP_AUTH && projectMode && !team && !locked && d.effective?.[who.slice(5)] &&
+                    <label className="row">
+                      <input type="checkbox" disabled={busy || !!changed}
+                        checked={d.effective[who.slice(5)].upload}
+                        onChange={e => review("upload", target, { person:who.slice(5), upload:e.target.checked })} />
+                      Upload files
+                    </label>}
                 </div>
                 {locked ? (
                   <small className="row">
@@ -1401,6 +1428,7 @@ function RuleEditor({ org, kind, target }) {
   );
 }
 function Activity({ org }) {
+  const {remote}=use();
   const [q, find] = useState("");
   const rows = org.history.filter((x) =>
     matches(
@@ -1419,6 +1447,7 @@ function Activity({ org }) {
       <div className="orgFilter">
         <Find value={q} set={find} placeholder="Find a change or admin" />
       </div>
+      {process.env.KHP_AUTH && <remote.ServiceDetails />}
       <section className="panel box orgLog">
         {rows.map((x) => (
           <details key={x.version}>

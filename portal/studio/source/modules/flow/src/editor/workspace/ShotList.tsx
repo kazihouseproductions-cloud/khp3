@@ -12,7 +12,7 @@ import {
   Settings2,
   X,
 } from "lucide-react";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { Edit, Feedback, Project, ReviewStatus } from "../project/types";
 import { currentVersion, timecode } from "../project/types";
 import {
@@ -83,6 +83,13 @@ export default function ShotList({
   notify?: (message: string) => void;
 }) {
   const [filter, setFilter] = useState(actor?.role==="Member"?"mine":"all");
+  const [, refreshWork]=useState(0)
+  useEffect(()=>{
+    if(!process.env.KHP_AUTH)return
+    const update=()=>refreshWork(n=>n+1)
+    parent.addEventListener("khp:work",update)
+    return ()=>parent.removeEventListener("khp:work",update)
+  },[])
   const [sheetMode,mode]=useState("Shots")
   const lastPick=useRef("")
   const [height,setHeight]=useState(42)
@@ -630,7 +637,7 @@ export default function ShotList({
                     )}
                   </td>
                   <td>
-                    <button type="button" className="desk-shot" onClick={()=>parent.qStudio.shot(row.clip.id)}>{parent.qStudio.hasTask(row.clip.id)?"Open task":"Make task"}</button>
+                    <button type="button" className="desk-shot" disabled={process.env.KHP_AUTH && (!parent.qStudio.workReady() || (parent.qStudio.view && !parent.qStudio.hasTask(row.clip.id)))} onClick={()=>parent.qStudio.shot(row.clip.id)}>{parent.qStudio.hasTask(row.clip.id)?"Open task":"Make task"}</button>
                     {canManage ? (
                       <select
                         aria-label={`Status of shot ${row.code}`}

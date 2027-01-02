@@ -1,4 +1,6 @@
 import { retainHistory } from "./history.mjs";
+import { setupGate, setupPage, setupScript } from "./setup.mjs";
+import { byteRange, publicOrigin } from "./http-media.mjs";
 import { storeRevision } from "./revisions.mjs";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -42,7 +44,7 @@ const port = Number(process.env.PORTAL_PORT || 4317);
 const bind =
   secure && process.env.PORTAL_CONTAINER === "1" ? "0.0.0.0" : "127.0.0.1";
 const origin = secure
-  ? "https://portal.synology.me"
+  ? publicOrigin(process.env.PORTAL_ORIGIN)
   : "http://127.0.0.1:" + port;
 const dir = process.env.PORTAL_STORE || (deployed ? "" : "data");
 if (!dir) throw Error("Set PORTAL_STORE.");
@@ -50,7 +52,7 @@ if (!deployed && existsSync(dir + "/portal.sqlite"))
   throw Error("Protected store. Preview requires a separate folder.");
 mkdirSync(dir, { recursive: true });
 const dist = process.env.PORTAL_BUILD || (deployed ? "prebuilt" : "dist");
-let state, accounts, store;
+let state, accounts, store, setup;
 function commit(next) {
   if (deployed) {
     if (next.rev === state.rev) next.rev++;
@@ -68,24 +70,29 @@ if (deployed) {
     "./service.mjs"
   );
   const { readerSetup } = await import("./attendance.mjs");
-  store = database(dir);
+  setup = secure ? setupGate(process.env) : null;
+  store = database(dir, !!setup);
   state = store.load();
-  if (!state?.deployed || !existsSync(dist + "/main.js"))
+  if ((!state?.deployed && !(setup && !state)) || !existsSync(dist + "/main.js"))
     throw Error(
       "Initialize the protected store and build the UI before serving.",
     );
-  const configured = structuredClone(state);
+  if (state) setup = null;
   const verified = (process.env.PORTAL_VERIFIED_READERS || "")
     .split(",")
     .filter(Boolean);
   if (verified.some((id) => !["ogopogo", "mayapur"].includes(id)))
     throw Error("Unknown reader.");
-  readerSetup(configured, verified, !!process.env.PORTAL_COLLECTOR_TOKEN_FILE);
-  if (
-    JSON.stringify(configured.readers.stations) !==
-    JSON.stringify(state.readers.stations)
-  )
-    commit(configured);
+  if (state) {
+    const configured = structuredClone(state);
+    readerSetup(configured, verified, !!process.env.PORTAL_COLLECTOR_TOKEN_FILE);
+    if (
+      JSON.stringify(configured.readers.stations) !==
+      JSON.stringify(state.readers.stations)
+    )
+      commit(configured);
+  } else if (verified.length || process.env.PORTAL_COLLECTOR_TOKEN_FILE)
+    throw Error("Set up the workspace before configuring a reader.");
   accounts = serviceAccounts(store, () => state, secure);
   collectorApi(() => state, commit, process.env, bind);
 } else {
@@ -185,7 +192,8 @@ createServer(async (req, res) => {
   try {
     if (deployed) {
       if (
-        req.headers.host !== new URL(origin).host ||
+        (req.headers.host !== new URL(origin).host &&
+          !(secure && req.headers.host === new URL(origin).host + ":443")) ||
         (req.headers.origin && req.headers.origin !== origin) ||
         (req.method !== "GET" &&
           req.method !== "HEAD" &&
@@ -211,6 +219,26 @@ createServer(async (req, res) => {
     }
     const url = new URL(req.url, "http://localhost");
     let route = url.pathname;
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    if (setup) {
+      res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+      if (route === "/health") return res.end("setup");
+      if (route === "/" || route === "/setup.js") {
+        res.setHeader("Content-Type", (route === "/" ? "text/html" : "text/javascript") + "; charset=utf-8");
+        return res.end(route === "/" ? setupPage : setupScript);
+      }
+      if (route !== "/setup") return fail("Setup required.", 401);
+      res.setHeader("Content-Type", "application/json");
+      const invitations = await setup(req, (people) => {
+        const invites = store.init(people);
+        state = store.load();
+        setup = null;
+        return invites;
+      });
+      return res.end(JSON.stringify(invitations));
+    }
+    let mediaView;
     if (route === "/open-studio") {
       res.writeHead(302, {
         Location: "/#/" + studioRoute(url.searchParams).join("/"),
@@ -235,8 +263,9 @@ createServer(async (req, res) => {
         !accounts.signedIn(req, actor)
       )
         return fail("Sign in again.", 401);
+      mediaView = view(state, actor);
       const file = mediaTable(
-        view(state, actor).files.filter((f) => f.project === project),
+        mediaView.files.filter((f) => f.project === project),
       ).get(route);
       if (!file) return fail("File unavailable", 404);
       url.search = new URLSearchParams({
@@ -248,8 +277,6 @@ createServer(async (req, res) => {
     }
     const expected = url.searchParams.get("as");
     const u = deployed ? accounts.session(req) : expected || "th";
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader(
       "Content-Security-Policy",
       "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
@@ -356,6 +383,16 @@ createServer(async (req, res) => {
         if (typeof action.request !== "string" || !action.request)
           return fail("Missing request identifier");
         const key = u + ":" + action.request;
+        const hash = createHash("sha256");
+        if (action.op === "upload") {
+          const { rev, request, ...meta } = action;
+          hash.update(JSON.stringify(meta)).update("\n");
+        }
+        for (const chunk of parts) hash.update(chunk);
+        const digest = hash.digest("hex");
+        const prior = state.changes[key];
+        if (prior?.digest && prior.digest !== digest)
+          return fail("This request was already used for a different change.", 409);
         if (!Object.hasOwn(state.changes, key)) {
           if (
             action.rev !== (state.contentRev || 1) &&
@@ -394,7 +431,7 @@ createServer(async (req, res) => {
                 409,
               );
           }
-          next.changes[key] = next.rev;
+          next.changes[key] = { rev: next.rev, digest };
           if (a.op === "upload")
             storeRevision(dir, next, a.blob, Buffer.concat(parts));
           const previous = state;
@@ -451,7 +488,7 @@ createServer(async (req, res) => {
       path = "creative" + route;
     let ext = path?.split(".").pop();
     if (route === "/media") {
-      const v = view(state, u),
+      const v = mediaView || view(state, u),
         file = v.files.find((f) => f.id === url.searchParams.get("id")),
         a = v.library.find((f) => f.id === url.searchParams.get("id"));
       const src =
@@ -479,18 +516,26 @@ createServer(async (req, res) => {
     const size = statSync(path).size;
     res.setHeader("Content-Type", types[ext] || "application/octet-stream");
     res.setHeader("Accept-Ranges", "bytes");
-    const m = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
-    const start = m ? +m[1] : 0,
-      end = m && m[2] ? Math.min(+m[2], size - 1) : size - 1;
-    if (start > end) return fail("Range unavailable", 416);
-    if (m) {
-      res.statusCode = 206;
-      res.setHeader("Content-Range", "bytes " + start + "-" + end + "/" + size);
+    if (route !== "/media" && req.method !== "POST") {
+      const tag = 'W/"' + size + "-" + statSync(path).mtimeMs + '"';
+      res.setHeader("Cache-Control", "private, no-cache");
+      res.setHeader("ETag", tag);
+      if (req.headers["if-none-match"] === tag) {
+        res.statusCode = 304;
+        return res.end();
+      }
     }
+    const { status, range, start, end } = byteRange(
+      req.method === "GET" && !req.headers["if-range"] ? req.headers.range : undefined, size,
+    );
+    res.statusCode = status;
+    if (range) res.setHeader("Content-Range", range);
+    if (status === 416) return res.end();
     res.setHeader("Content-Length", end - start + 1);
-    createReadStream(path, { start, end })
-      .on("error", () => res.destroy())
-      .pipe(res);
+    if (req.method === "HEAD" || !size) return res.end();
+    const stream = createReadStream(path, { start, end });
+    res.once("close", () => stream.destroy());
+    stream.on("error", () => res.destroy()).pipe(res);
   } catch (e) {
     if (
       deployed &&

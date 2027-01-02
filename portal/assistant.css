@@ -48,11 +48,18 @@
   border-bottom: 1px solid var(--line);
 }
 .aiHead h2,
-.aiRow select,
+.aiScope,
 .aiRow textarea,
 .aiSelection span {
   flex: 1;
   min-width: 0;
+}
+.aiHead > svg {
+  color: var(--action);
+}
+.aiScope {
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .aiHint,
 .aiPanel small {

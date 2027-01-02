@@ -37,10 +37,26 @@ export function useFeedbackUpload(writable:boolean, accept:(image:DraftImage)=>b
       for(const file of files){
         if(!mounted.current || !current.current.writable)return
         try {
-          const image={id:crypto.randomUUID(),name:file.name || 'Image',src:await referenceThumbnail(file)}
+          let ready=file
+          if(process.env.KHP_AUTH && !['image/jpeg','image/png'].includes(file.type)){
+            if(file.type!=='image/webp')throw Error('Choose a JPEG, PNG or WebP image.')
+            const bitmap=await createImageBitmap(file)
+            try{
+              const canvas=document.createElement('canvas')
+              canvas.width=bitmap.width;canvas.height=bitmap.height
+              canvas.getContext('2d')!.drawImage(bitmap,0,0)
+              const png=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error("Image could not be read")),'image/png'))
+              ready=new File([png],file.name+'.png',{type:'image/png'})
+            }finally{bitmap.close()}
+          }
+          const src=process.env.KHP_AUTH ? await parent.qStudio.uploadComment(ready) : await referenceThumbnail(file)
+          const image={id:crypto.randomUUID(),name:file.name || 'Image',src}
           if(!mounted.current || !current.current.writable)return
           if(current.current.accept(image)===false){setError('This comment changed before the image could be attached.');return}
-        } catch {failed.push(file.name)}
+        } catch(error) {
+          if(process.env.KHP_AUTH && mounted.current){setError(error instanceof Error?error.message:'Could not attach image. Check your upload access.');return}
+          failed.push(file.name)
+        }
       }
       if(mounted.current && failed.length)setError('Could not read '+failed.join(', ')+'. Choose a JPEG, PNG or WebP image.')
     } finally {if(mounted.current)setPending(n=>n-1)}

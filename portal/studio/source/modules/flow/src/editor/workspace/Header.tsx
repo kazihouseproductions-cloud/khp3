@@ -114,12 +114,12 @@ export default function Header(p: Props) {
           if(e.target.value==='feedback')p.exportFeedback()
           else if(e.target.value==='range')p.exportRange?.()
           else p.render(e.target.value==='selected')
-        }} disabled={p.busy} aria-label="Export video">
+        }} disabled={p.busy || (process.env.KHP_AUTH && !parent.qStudio.canExport)} aria-label="Export video">
           <option disabled value="">Export</option>
           <option value="full" disabled={!p.project.clips.length}>Full timeline</option>
           <option value="range" disabled={!p.exportRange}>Selected range</option>
           <option value="selected" disabled={!p.selected}>Selected clips</option>
-          <option value="feedback" disabled={!p.project.feedback.length}>Feedback</option>
+          <option value="feedback" disabled={!p.project.feedback.length || (process.env.KHP_AUTH && !parent.qStudio.canExportFeedback)}>Feedback</option>
         </select></label>
         <button
           type="button"

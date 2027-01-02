@@ -29,7 +29,7 @@ import { studioAssignments } from "./task-views.mjs";
 import { immediate, isDone, unplanned } from "./space-shared";
 import { taskRoute, deliveries } from "./task-work.mjs";
 import { scoreRow } from "./dashboard";
-import { day } from "./seed.mjs";
+import { day } from "./business-date.mjs";
 import {
   csv,
   download,
@@ -90,6 +90,7 @@ export function UnassignedDrafts() {
   const {
     d,
     desk: { local, put, undo, batch },
+    remote,
     open,
     busy,
   } = use();
@@ -130,7 +131,9 @@ export function UnassignedDrafts() {
             </small>
           </span>
           <MessageSource requestKey={draft.id} project={draft.project} />
-          <Btn
+          {process.env.KHP_AUTH && draft.author===d.user && !draft.shared && <EditPrivateDraft draft={draft}/>}
+          {process.env.KHP_AUTH && draft.project && <remote.ShareDraft draft={draft}/>}
+          {(!process.env.KHP_AUTH || draft.author===d.user) && <Btn
             label={"Discard " + draft.title}
             disabled={busy}
             onClick={() => local.messageSources?.[draft.id]
@@ -141,13 +144,13 @@ export function UnassignedDrafts() {
               : put("drafts", draft.id, null, "discard draft")}
           >
             Discard
-          </Btn>
+          </Btn>}
         </div>
       ))}
       {drafts.length > 0 && (
         <small>
           {d.projects.length
-            ? "Select a title to assign it. Project drafts are visible to leads in this browser."
+            ? process.env.KHP_AUTH ? "Select a title to assign it. Only you can see your private drafts." : "Select a title to assign it. Project drafts are visible to leads in this browser."
             : "You need access to a project to assign work."}
         </small>
       )}
@@ -155,8 +158,26 @@ export function UnassignedDrafts() {
   );
 }
 
+function EditPrivateDraft({draft}){
+  const {send,busy}=use();
+  const [version,set]=useState("");
+  if(!version)return <Btn label={"Edit "+draft.title} onClick={()=>set(draft.version)}>Edit</Btn>;
+  return <form className="stack" onSubmit={async e=>{
+    e.preventDefault();
+    const fields=new FormData(e.currentTarget);
+    const title=String(fields.get("title")).trim();
+    if(title && await send({op:"editDraft",id:draft.id,version,title,description:String(fields.get("brief"))},"Draft saved"))set("");
+  }}>
+    <input required aria-label="Draft title" name="title" maxLength={240} defaultValue={draft.title}/>
+    <textarea aria-label="Draft description" name="brief" maxLength={8000} defaultValue={draft.description || ""}/>
+    <div className="row"><Btn onClick={()=>set("")}>Cancel</Btn><Btn type="submit" disabled={busy}>Save draft</Btn></div>
+  </form>;
+}
+
 export function Capture() {
-  const { d, open, send, busy, show, say, desk } = use();
+  const { d, open, send, busy, show, say, desk, refresh, remote } = use();
+  const recovery = useRef(null);
+  const [issue,setIssue]=useState(null);
   const [project, choose] = useState(
       d.projects.find((p) => p.phases.length)?.id || "",
     ),
@@ -180,7 +201,30 @@ export function Capture() {
     !invalid &&
     p?.phases.length &&
     p.participants.includes(owner);
+  const pending = useRef(null);
   async function saveDrafts() {
+    if (process.env.KHP_AUTH) {
+      if (rows.length>100) return say("Save up to 100 drafts at once.");
+      setSaving(true);
+      try {
+        for (let i = 0; i < rows.length; i++) {
+          const title = rows[i];
+          const signature = JSON.stringify([title,description,project,start,due]);
+          if (pending.current?.signature !== signature)
+            pending.current = {signature,request:crypto.randomUUID()};
+          await recovery.current?.saving("draft",pending.current.request,rows.slice(i).join("\n"));
+          if (!await send({op:"draft",project,title,description,start,due},null,null,pending.current.request)) return;
+          pending.current = null;
+          write(rows.slice(i + 1).join("\n"));
+        }
+        await recovery.current?.clear();
+        show(null);
+        say("Saved to unassigned work");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     const drafts = {};
     for (const title of rows) {
       const draftId = crypto.randomUUID();
@@ -201,6 +245,39 @@ export function Capture() {
     e.preventDefault();
     if (!ready || saving) return;
     setSaving(true);
+    if (process.env.KHP_AUTH) {
+      try {
+        if (rows.length > 100) return say("Create up to 100 tasks at once.");
+        const signature = JSON.stringify([rows,project,owner,start,due,description,grouped]);
+        if (pending.current?.signature !== signature) {
+          const ids = rows.map(() => crypto.randomUUID());
+          pending.current = {
+            signature, request:crypto.randomUUID(),
+            command:{op:"capture",project,commit:crypto.randomUUID(),
+              correction:issue?.project===project?{id:issue.id,version:issue.version}:undefined,
+              rows:rows.map((title,i) => ({row_id:ids[i], title, owner_id:owner, brief:description,
+                start_date:start || null, due_date:due || null, parent_row_id:grouped && i ? ids[0] : null}))},
+          };
+        }
+        const {command,request} = pending.current;
+        await recovery.current?.saving("batch",command.commit,lines,pending.current);
+        const result=await send(command,null,null,request);
+        if(result?.captureIssue){
+          pending.current=null;
+          setIssue(result.captureIssue);
+          return;
+        }
+        if (result) {
+          say(rows.length===1?"Task created":rows.length+" tasks created");
+          await recovery.current?.clear();
+          show(null);
+          refresh();
+        }
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     let revision = d.contentRev;
     let groupParent = parent;
     try {
@@ -259,6 +336,24 @@ export function Capture() {
   }
   return (
     <form className="stack" onSubmit={submit}>
+      {process.env.KHP_AUTH && <remote.CaptureRecovery
+        controls={recovery} pending={pending} disabled={saving||busy}
+        value={{project,lines,owner,grouped,start,due,description}}
+        restore={v=>{
+          choose(v.project);write(v.lines);assign(v.owner);group(v.grouped);
+          begin(v.start);date(v.due);describe(v.description);
+        }}
+      />}
+      {process.env.KHP_AUTH && issue && <div className="stack">
+        <p role="alert">{issue.message}</p>
+        <Btn disabled={saving||busy} onClick={async()=>{
+          if(await send({op:"discardCapture",id:issue.id,version:issue.version},"Batch discarded. Your text is still here.")){
+            setIssue(null);
+            pending.current=null;
+            await recovery.current?.clear();
+          }
+        }}>Discard batch</Btn>
+      </div>}
       <fieldset disabled={saving || busy} className="stack">
         {parent ? (
           <p>
@@ -342,8 +437,7 @@ export function Capture() {
         )}
         {!p?.phases.length && (
           <p>
-            Choose a project with a workflow to create shared tasks, or keep
-            unassigned drafts in this browser.
+            {process.env.KHP_AUTH ? "Choose a project to create tasks, or save private drafts without a project." : "Choose a project with a workflow to create shared tasks, or keep unassigned drafts in this browser."}
           </p>
         )}
         <div className="row wrap">
@@ -393,7 +487,7 @@ export function PlanTask() {
   const {
     d,
     modal,
-    desk: { local, batch, pending },
+    desk: { local, batch, pending, savePlan },
     show,
     open,
   } = use();
@@ -401,14 +495,23 @@ export function PlanTask() {
     p = pick(d.projects, t.project);
   const plans = local.plans || {},
     old = plans[t.id] || {};
-  const [draft, set] = useState(old),
+  const [draft, set] = useState(() => savePlan && old.nextStage ? {...old,stage:old.nextStage} : old),
     [error, fail] = useState("");
   const patch = (fields) => set({ ...draft, ...fields });
-  const allowed = planningLead(d, t) || t.owner === id || old.stageOwner === id;
+  const canPlan = planningLead(d, t) || t.owner === id || old.stageOwner === id;
+  const allowed = canPlan && (!savePlan || (!t.record.completed_at &&
+    !["approved","pending"].includes(t.record.delivery) &&
+    (!t.record.ticket || t.record.can_manage || t.record.ticket.sender===id)));
+  const [handoffNote,note] = useState(old.handoffNote || "");
+  const [password,confirm] = useState("");
+  const [ends,until] = useState(t.record?.plan_delegate_end || d.day);
   const delegate = local.delegations?.[t.id]?.to || "";
   const [reviewer, selectReviewer] = useState(delegate);
-  const [initial] = useState(() => JSON.stringify([old, delegate]));
-  const stale = initial !== JSON.stringify([old, delegate]);
+  const grantChanged = savePlan && (reviewer !== delegate ||
+    (reviewer && ends!==t.record.plan_delegate_end));
+  const snapshot = JSON.stringify([old, delegate, t.record?.version]);
+  const [initial] = useState(snapshot);
+  const stale = initial !== snapshot;
   const tree = taskTree(d.tasks, plans, d.projects);
   const children = tree.children.get(t.id) || [];
   const fields = {
@@ -433,6 +536,11 @@ export function PlanTask() {
           (k) => p.participants.includes(k) && k !== t.owner,
         ),
       };
+      if (savePlan) {
+        if (await savePlan(t.id,{draft:record,reviewer,ends,password,handoffNote})) show(null);
+        else confirm("");
+        return;
+      }
       const updated = planUpdate(d, t, old, record);
       const changes = [["plans", t.id, updated]];
       if (delegate !== reviewer && planningLead(d, t))
@@ -469,6 +577,7 @@ export function PlanTask() {
               )
               .map((x) => [x.id, x.title])}
             value={draft.parent}
+            disabled={!!savePlan && !t.record.can_edit}
             onChange={(parent) => patch({ parent })}
           />
         </Field>
@@ -483,6 +592,7 @@ export function PlanTask() {
                 <input
                   type="checkbox"
                   checked={!!draft.helpers?.includes(k)}
+                  disabled={!!savePlan && t.record.helper_ids.includes(k)}
                   onChange={(e) =>
                     patch({
                       helpers: e.target.checked
@@ -538,14 +648,16 @@ export function PlanTask() {
               onChange={(level) => patch({ level })}
             />
           </Field>
-          {Object.entries(fields).map(([key, label]) => (
+          {Object.entries(fields).filter(([key]) => key!=="cost" || !savePlan ||
+            t.record.estimate_version || t.record.estimate!=null).map(([key, label]) => (
             <label key={key} className="field">
               <span>{label}</span>
               <input
                 type={key === "seconds" ? "text" : "number"}
                 min="0"
                 max={key === "progress" ? 100 : undefined}
-                step="any"
+                step={savePlan && key==="progress" ? 1 : savePlan && key==="cost" ? "0.01" : "any"}
+                readOnly={!!savePlan && key==="cost" && !t.record.estimate_version}
                 placeholder="Automatic"
                 value={draft[key] ?? ""}
                 onChange={(e) => patch({ [key]: e.target.value })}
@@ -578,6 +690,22 @@ export function PlanTask() {
             />
           </Field>
         </div>
+        {savePlan && draft.handoff && <Field label="Handoff note">
+          <textarea maxLength={1500} value={handoffNote} onChange={e=>note(e.target.value)}
+            placeholder="The recipient will review the proposed stage."/>
+        </Field>}
+        {savePlan && reviewer && <Field label="Delegate through">
+          <input type="date" required min={d.day} value={ends} onChange={e=>until(e.target.value)}/>
+        </Field>}
+        {grantChanged && <>
+          <small>{reviewer ? name(reviewer)+" may decide final planning requests for this task through "+ends+"." :
+            "Remove this task’s delegated planning approval."} Delivery approval stays separate.</small>
+          <Field label="Current Portal password">
+            <input type="password" required autoComplete="current-password" value={password}
+              onChange={e=>confirm(e.target.value)}/>
+          </Field>
+        </>}
+        {savePlan && t.record.ticket && <small>Saving changes replaces the pending request.</small>}
         {old.decision && !old.handoff && (
           <small>Last handoff · {old.decision}</small>
         )}
@@ -595,7 +723,7 @@ export function PlanTask() {
           ))}
           {(old.handoffs || []).map((r, i) => (
             <p key={i}>
-              {dates(r.at)} · <MemberLink u={r.by} /> · {r.decision}
+              {dates(r.at)} · <MemberLink u={r.by} /> · {r.decision}{r.note && " · "+r.note}
             </p>
           ))}
           {(old.credits || []).map((c) => (
@@ -673,7 +801,20 @@ export function ChangeRequest() {
       : kind === "Edit description"
         ? (plan.description ?? t.description ?? "")
         : "";
-  const members = p.participants.filter(
+  const [eligible, setEligible] = useState(null);
+  const [loadFailed,failed] = useState(false);
+  const loadReviewers=useRef(desk.reviewers);
+  useEffect(()=>{
+    if (!loadReviewers.current) return;
+    const controller=new AbortController();
+    loadReviewers.current(t,controller.signal).then(options=>{
+      if (!controller.signal.aborted) setEligible(options);
+    }).catch(()=>{if(!controller.signal.aborted)failed(true);});
+    return ()=>controller.abort();
+  },[t]);
+  const members = desk.reviewers ?
+    p.participants.filter(k=>k!==id && eligible?.[kind]?.includes(k)) :
+    p.participants.filter(
     (k) =>
       k !== id &&
       (!structured || p.managers?.includes(k)) &&
@@ -704,13 +845,14 @@ export function ChangeRequest() {
       ...(structured ? { value, previous } : {}),
     };
     if (
-      await desk.put("tickets", request.id, request, "review request", true)
+      desk.askReview ? await desk.askReview(request) :
+        await desk.put("tickets", request.id, request, "review request", true)
     ) {
       show(null);
       say(
-        d.deployed
+        !desk.askReview && d.deployed
           ? "Saved locally. Contact the reviewer through the task discussion."
-          : "Request added to " + name(review) + "’s QBoard queue",
+          : "Request added to " + name(review) + "’s review queue",
       );
     }
   }
@@ -746,8 +888,9 @@ export function ChangeRequest() {
       </Field>
       {!review && (
         <p role="alert">
-          {structured
-            ? "No other project lead is available."
+          {loadFailed ? "Could not load reviewers. Reopen the request." :
+            desk.reviewers && !eligible ? "Checking available reviewers…" :
+            structured ? "No other project lead is available."
             : "Choose an eligible reviewer or delegate."}
         </p>
       )}
@@ -778,14 +921,17 @@ export function ChangeRequest() {
         >
           <textarea
             required
-            maxLength={2000}
+            maxLength={desk.askReview ? kind==="Edit description" ? 8000 : 1500 : 2000}
             value={reason}
             onChange={(e) => write(e.target.value)}
           />
         </Field>
       )}
       <small>
-        {d.deployed
+        {desk.askReview
+          ? t.record.ticket ? "Sending this request replaces the pending request." :
+            "The reviewer receives a notification. Project members can see the request in task history."
+          : d.deployed
           ? "This account stores requests locally. Use the task discussion to notify the reviewer."
           : "Visible to project members in this browser. Use the task discussion for a Portal message."}
       </small>
@@ -846,7 +992,7 @@ export function TaskSheet() {
       project: savedProject,
       person:
         tab === "Overview"
-          ? saved.person === ""
+          ? saved.person === "" || saved.person === null
             ? ""
             : d.projects.some((p) => p.participants.includes(saved.person))
               ? saved.person

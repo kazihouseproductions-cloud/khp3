@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import * as Y from 'yjs'
+import {ProjectPDF} from './ProjectPDF'
 import { editorOrigin } from './model'
 import { addReference, referencesOf, type TreatmentRow } from './treatments'
 import { pdfChunksOf } from './projectData'
@@ -19,11 +20,13 @@ export async function importPDFReference(doc: Y.Doc, file: File, canWrite: () =>
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
   const hash = Array.from(digest, value => value.toString(16).padStart(2, '0')).join('')
   if (!canWrite() || doc.isDestroyed) throw Error('The document changed before the PDF finished importing.')
+  const pin=process.env.KHP_AUTH?await parent.qStudio.uploadPDF(file):null
+  if (!canWrite() || doc.isDestroyed) throw Error('The document changed before the PDF finished importing.')
   const chunks = pdfChunksOf(doc)
   const count = Math.ceil(bytes.length / chunkBytes)
   // Publish the manifest after its immutable pieces. Each piece fits in a cloud
   // update and repeated imports reuse identical bytes, including after undo.
-  for (let first = 0; first < count; first += 5) {
+  for (let first = 0; !pin && first < count; first += 5) {
     doc.transact(() => {
       for (let index = first; index < Math.min(first + 5, count); index++) {
         const key = hash + '.' + index
@@ -36,6 +39,7 @@ export async function importPDFReference(doc: Y.Doc, file: File, canWrite: () =>
     id = addReference(doc, file.name.replace(/\.pdf$/i, '') || 'PDF')
     const row = referencesOf(doc).get(id)!
     row.set('kind', 'pdf')
+    if(pin)row.set('pdfFile',{file_id:pin.file_id,version_id:pin.version_id})
     row.set('pdfHash', hash)
     row.set('pdfBytes', bytes.length)
     row.set('pdfChunks', count)
@@ -70,6 +74,7 @@ function usePDFURL(doc:Y.Doc,row:TreatmentRow) {
   return asset?.key===hash?asset.url:''
 }
 export function DocumentPDF({doc,row,title,sourceId,onSelection,initialPage=1,initialRegion,compact=false}:{doc:Y.Doc;row:TreatmentRow;title:string;sourceId?:string;onSelection?:(value:ClipSelection)=>void;initialPage?:number;initialRegion?:PDFRegion;compact?:boolean}){
+  if(process.env.KHP_AUTH)return <ProjectPDF {...{row,title,sourceId,onSelection,initialPage,initialRegion,compact}}/>
   const url=usePDFURL(doc,row),iframe=useRef<HTMLIFrameElement>(null)
   const [page,setPage]=useState(initialPage),[mode,setMode]=useState('text'),[notice,report]=useState('')
   useEffect(()=>{

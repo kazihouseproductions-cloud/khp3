@@ -1,3 +1,4 @@
+import {studioImage} from "./studioMedia.ts"
 import * as Y from 'yjs'
 import {legacyListItem} from './boardListCatalog'
 import {stampUpload,recordArtworkChange,writableDiscussion} from './threadActors'
@@ -66,7 +67,7 @@ function nextArtworkTime(doc:Y.Doc){
 function readImages(doc:Y.Doc) {
   const byOwner=new Map<string,ImageRef[]>(), ranked=stagesFor(doc)
   function add(row:ImageRef){
-    if(row.src!=='/signal-still.webp' && !/^\/media\/[a-f0-9-]{36}$/i.test(row.src) && !/^data:image\/(?:jpeg|png|webp);base64,/i.test(row.src))return
+    if(!studioImage(row.src))return
     const owner=canonicalOwnerKey(row.owner)
     const label=choiceName(doc,'Stage',row.stage)||ranked[0]||'Concept'
     const stage=ranked.find(stage=>stageKey(stage)===stageKey(label))||label
@@ -273,7 +274,7 @@ export function setImageAssignmentField(doc:Y.Doc,image:ImageRef,field:'assigned
   },imageOrigin)
 }
 export function replaceImage(doc:Y.Doc,ref:ImageRef,src:string){
-  if(!writableDiscussion(doc)||!/^data:image\/(?:jpeg|png|webp);base64,/i.test(src))return false
+  if(!writableDiscussion(doc)||!studioImage(src))return false
   let saved=false
   doc.transact(()=>{
     const row=writableImage(doc,ref)

@@ -8,7 +8,8 @@ import {
   setTaskRefs,
   resolveReference,
 } from "./creative-links.mjs";
-import { people as original, library, day } from "./seed.mjs";
+import { day } from "./business-date.mjs";
+import { people as original, library } from "./seed.mjs";
 import {
   canLinkAsset,
   changeProduction,
@@ -58,7 +59,7 @@ export const can = (p, u) =>
   p &&
   (p.participants
     ? p.participants.includes(u)
-    : allowed(getOrg(), u, "all") || p.members.includes(u));
+    : !process.env.KHP_AUTH && (allowed(getOrg(), u, "all") || p.members.includes(u)));
 export const current = (d, u) =>
   d.events
     .filter((e) => e.user === u && !e.issue)
@@ -74,7 +75,7 @@ export function audience(projects, target, teams = []) {
   if (target.startsWith("team:"))
     return teams.find((t) => "team:" + t.id === target)?.participants || [];
   const p = projects.find((p) => p.id === target);
-  return p?.participants || Object.keys(original).filter((k) => can(p, k));
+  return p?.participants || (process.env.KHP_AUTH ? [] : Object.keys(original).filter((k) => can(p, k)));
 }
 export function destinations(projects, target, teams = []) {
   if (!target.includes(":")) return projects.filter((p) => p.id === target);

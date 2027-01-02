@@ -8,27 +8,36 @@ import {allProjectFeedback,allProjectClips} from './src/editor/project/workflow'
 import {writeShotWorkflow,shotReviewStatus,setShotReviewStatus} from './src/editor/project/shotWorkflow'
 import {follow} from './src/editor/timeline/connections'
 const q=parent.qStudio
-const directory=q.people.map(name=>({id:name,name,email:'',role:name===q.admin?'Admin':name===q.actor&&q.lead?'Executive':name===q.actor&&!q.view?'Executive':'Member',departments:q.teams}))
-const session={actor:directory.find(p=>p.name===q.actor),directory,connections:[],threads:[],notifications:[],detachedFeedbackThreads:[],detachedProjects:[]}
+if(process.env.KHP_AUTH && (!q || q.frame!==window || q.family!=="flow")) throw Error("Open a Portal document.")
+const directory=process.env.KHP_AUTH && q.reviewers
+ ? q.reviewers.map(({id,name})=>({id,name,email:'',role:id===q.actorId&&!q.view?(q.canComplete?'Admin':'Executive'):'Member',departments:q.teams}))
+ : q.people.map(name=>({id:name,name,email:'',role:name===q.admin?'Admin':name===q.actor&&q.lead?'Executive':name===q.actor&&!q.view?'Executive':'Member',departments:q.teams}))
+const session={actor:directory.find(p=>process.env.KHP_AUTH && q.reviewers ? p.id===q.actorId : p.name===q.actor),directory,connections:[],threads:[],notifications:[],detachedFeedbackThreads:[],detachedProjects:[]}
 platform.getSnapshot=()=>session
 window.flowLoad=()=>{
- const saved=structuredClone(q.data?.saved)
+ const saved=structuredClone(q.currentTimeline?.()||q.data?.saved)
  if(saved){
  const p=saved.project
+ if(process.env.KHP_AUTH && q.openSource)focusFlowSource(p,q.openSource)
  if(p.clips.some(c=>c.layerId==='parent')&&!p.layers.some(l=>l.locked))follow(structuredClone(p),p)
  const timeline={...p,clips:allProjectClips(p),workspaceSettings:p.workspaceSettings??={}}
  for(const c of timeline.clips){
  const t=q.boardStatus(c.id)
- if(t){writeShotWorkflow(timeline,c.id,{assigneeId:t.assigneeId});if(shotReviewStatus(timeline,c)!==t.status)setShotReviewStatus(timeline,c.id,t.status)}
+ if(process.env.KHP_AUTH && t){
+   const {status,...assignment}=t
+   if(status && shotReviewStatus(timeline,c)==='pending')Object.assign(assignment,{status,statusVersionId:c.active})
+   writeShotWorkflow(timeline,c.id,assignment)
+ }else if(t){writeShotWorkflow(timeline,c.id,{assigneeId:t.assigneeId});if(shotReviewStatus(timeline,c)!==t.status)setShotReviewStatus(timeline,c.id,t.status)}
  }
  }
- if(saved)for(const f of allProjectFeedback(saved.project)){if(f.status==='draft')continue;const patch=q.boardStatus(f.id);if(patch)Object.assign(f,patch)}
+ if(!process.env.KHP_AUTH && saved)for(const f of allProjectFeedback(saved.project)){if(f.status==='draft')continue;const patch=q.boardStatus(f.id);if(patch)Object.assign(f,patch)}
  return saved||{revision:1,checkpoints:[],aliasSeed:crypto.randomUUID(),project:{...emptyProject(),title:q.title}}}
 window.flowSave=async saved=>q.save({saved,...flowSummary(saved.project)})
 
 // Older Portal records have compact summaries. Refresh from the editor document
 // before mapping reviews, without publishing an edit or replaying old replies.
 async function startFlow(){
+ if(process.env.KHP_AUTH && q.review)await Promise.all([q.initialWork(),q.review.load()])
  const data=q.data
  if(data?.saved?.project){
   focusFlowSource(data.saved.project,q.source)
@@ -42,10 +51,10 @@ async function startFlow(){
 
 import {prepareSourceFile} from './src/editor/media/prepareSource'
 async function reel59(){
- const roll=q.roll59?.()
+ const roll=await q.roll59?.()
  if(!roll||q.view)return
  const saved=structuredClone(window.flowLoad()),p=saved.project
- const fresh=roll.files.filter(f=>!p.imported59?.includes(f.id)).sort((a,b)=>a.at-b.at)
+ const fresh=roll.files.filter(f=>!p.imported59?.includes(f.id)&&(!process.env.KHP_AUTH||!p.clips.some(c=>c.id===f.id&&c.versions.length))).sort((a,b)=>a.at-b.at)
  if(!fresh.length)return
  let time=Math.max(0,...p.clips.map(c=>c.start+c.length))
  for(const f of fresh){
@@ -63,13 +72,24 @@ async function reel59(){
  const video=document.createElement('video')
  duration=await new Promise((ok,fail)=>{video.onloadedmetadata=()=>Number.isFinite(video.duration)&&video.duration>0?ok(video.duration):fail(Error('Unknown duration'));video.onerror=()=>fail(Error('Unsupported video'));video.src=f.url})
  }
- const id=crypto.randomUUID(),active=crypto.randomUUID()
+ const id=process.env.KHP_AUTH?f.id:crypto.randomUUID(),active=crypto.randomUUID()
+ if(process.env.KHP_AUTH){
+   const unfinished=p.clips.find(c=>c.id===id)
+   if(unfinished){
+     time=unfinished.start
+     p.clips=p.clips.filter(c=>c.id!==id)
+   }
+   duration=Math.round(duration*24)/24
+ }
  let n=p.clips.length+1;while(p.shots['1_'+n])n++
  const name='1_'+n
- p.clips.push({id,name,layerId:'parent',parentId:null,start:time,offset:0,length:duration,active,edited:f.at,editor:f.by,versions:[{id:active,filename:f.name,mediaId,duration,stage:'Not Set',author:f.by,created:f.at,thumbnail}]})
+ const filename=process.env.KHP_AUTH&&f.type.startsWith('image')?f.name+'.still.webm':f.name
+ p.clips.push({id,name,layerId:process.env.KHP_AUTH?p.layers[0].id:'parent',parentId:null,start:time,offset:0,length:duration,active,edited:f.at,editor:f.by,versions:[{id:active,filename,mediaId,duration,stage:'Not Set',author:f.by,created:f.at,thumbnail}]})
  p.shots[name]={};time+=duration;(p.imported59??=[]).push(f.id)
  }
  await window.flowSave(saved)
 }
 
-startFlow().then(()=>{createRoot(document.getElementById('editor')).render(<Workspace projectId={q.documentKey} session={session} feedbackId={q.source} onFiles={q.home}/>)}).catch(e=>{document.getElementById('editor').textContent='SceneFlow could not open. '+e.message+' · Reopen to retry.'})
+const root=createRoot(document.getElementById('editor'))
+if(process.env.KHP_AUTH)q.dispose=()=>root.unmount()
+startFlow().then(()=>{if(q.frame===null)return;root.render(<Workspace projectId={q.documentKey} session={session} feedbackId={q.source} onFiles={q.home}/>)}).catch(e=>{document.getElementById('editor').textContent='SceneFlow could not open. '+e.message+' · Reopen to retry.'})

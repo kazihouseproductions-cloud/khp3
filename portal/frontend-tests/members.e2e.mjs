@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import { demoPage } from "./demo-page.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const output = process.env.PORTAL_BUILD;
 assert.ok(output, "Set PORTAL_BUILD to the --web-demo build directory.");
@@ -14,23 +15,7 @@ try {
   const page = await browser.newPage();
   page.on("pageerror", (e) => errors.push(String(e)));
   page.setDefaultTimeout(4500);
-  const origin = "https://portal.test/";
-  await page.route("**/*", (route) => {
-    const url = new URL(route.request().url());
-    const file = url.pathname.slice(1);
-    if (url.origin + "/" !== origin) return route.abort();
-    if (!file) return route.fulfill({ path: resolve("portal/index.html") });
-    if (file === "inter.woff2")
-      return route.fulfill({
-        path: resolve("portal/media/files/inter-latin-wght-normal.woff2"),
-      });
-    if (file === "demo-assets.json") return route.fulfill({ json: {} });
-    if (["main.css", "main.js"].includes(file))
-      return route.fulfill({ path: resolve(output, file) });
-    return route.fulfill({ status: 204 });
-  });
-  const visit = async (user, route = "") =>
-    page.goto(origin + "?as=" + user + "#/" + route);
+  const visit = await demoPage(page, output);
   const profile = page.getByRole("heading", {
     name: "Nadia Tariq",
     exact: true,
@@ -180,6 +165,84 @@ try {
   await visit("si", "Members/lk");
   await page.getByRole("heading", { name: "Lina Karim", level: 1 }).waitFor();
   assert.equal(await page.locator(".memberWorkRow").count(), 0);
+  // SPACE-01. Create only after the directory checks so new work cannot alter their counts.
+  const dialog = page.locator("dialog[open]");
+  const click = async (name) => {
+    const scope = await dialog.count() ? dialog : page;
+    await scope.getByRole("button", { name, exact: true }).first().click();
+  };
+  const input = (name) => dialog.getByLabel(name, { exact: true });
+  const pick = async (text) => {
+    const box = dialog.getByRole("combobox", { name: "Assign people or departments" });
+    await box.fill(text);
+    await box.press("Enter");
+    await input("Remove " + text).waitFor();
+  };
+  await page.setViewportSize({ width: 375, height: 740 });
+  await visit("th", "Projects");
+  await click("New project");
+  assert.equal(await dialog.locator("input,textarea,select").count(), 4);
+  assert.equal(await input("Inside").inputValue(), "");
+  await input("Name").fill("   ");
+  assert.ok(await dialog.getByRole("button", { name: "Create" }).isDisabled());
+  await input("Name").fill("Studio sample");
+  await input("Description").fill("First round");
+  await pick("Nadia Tariq");
+  await pick("Paint");
+  await click("Remove Paint");
+  await pick("Paint");
+  assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  if (process.env.PORTAL_QA_SHOTS)
+    await page.screenshot({ path: resolve(output, "create-phone.png") });
+  await click("Create");
+  await dialog.getByText("Project created.", { exact: false }).waitFor();
+  await click("Back to editing");
+  assert.equal(await input("Rule for Paint").inputValue(), "allow");
+  await click("Review changes");
+  await click("Confirm changes");
+  await page.waitForURL("**#/Projects/*");
+  const created = new URL(page.url()).hash.slice(2);
+  await page.setViewportSize({ width: 1280, height: 840 });
+  await click("Project options");
+  await click("Project settings");
+  await dialog.getByRole("heading", { name: "Project settings" }).waitFor();
+  assert.equal(await dialog.getByRole("textbox", { name: "Description" }).inputValue(), "First round");
+  await input("Project type").selectOption("Film");
+  await input("Structure").selectOption("Series");
+  await click("Save settings");
+  await dialog.waitFor({ state: "hidden" });
+  for (const user of ["lk", "nt"]) {
+    await visit(user, created);
+    await page.locator('.projectTabs .active[data-page="Overview"]').waitFor();
+    assert.equal(await page.getByRole("button", { name: "New subproject" }).count(), 0);
+  }
+  await visit("th", "Projects");
+  await click("New project");
+  await input("Name").fill("Studio sample");
+  await click("Create");
+  await dialog.getByText(/already exists here/).waitFor();
+  assert.equal(await input("Name").inputValue(), "Studio sample");
+  await input("Inside").selectOption(created.split("/")[1]);
+  await click("Create");
+  await page.waitForURL("**#/Projects/*");
+  await click("Project options");
+  await click("Project settings");
+  assert.equal(await input("Structure").inputValue(), "Season");
+  assert.equal(await input("Project type").inputValue(), "Film");
+  await visit("aa", created);
+  await click("Project options");
+  await click("New subproject");
+  assert.equal(await input("Inside").inputValue(), created.split("/")[1]);
+  assert.equal(await input("Inside").locator('option[value=""]').count(), 0);
+  await input("Name").fill("Shared child");
+  const people = dialog.getByRole("combobox", { name: "Assign people" });
+  await people.fill("Rafi Mahmud");
+  await people.press("Enter");
+  await click("Create");
+  await page.waitForURL((url) => url.hash.startsWith("#/Projects/") && url.hash !== "#/" + created);
+  await visit("rm", new URL(page.url()).hash.slice(2));
+  await page.locator('.projectTabs .active[data-page="Overview"]').waitFor();
+  console.log("Project form, department and direct access, child defaults and settings passed.");
   assert.deepEqual(errors, []);
   console.log(
     "Members, department filters, private and visible tasks, profiles, direct messages, project links, supervisor grants, revocation and narrow screens passed.",

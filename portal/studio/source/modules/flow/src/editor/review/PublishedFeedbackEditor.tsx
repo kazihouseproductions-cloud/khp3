@@ -5,7 +5,7 @@ import {
   editPublishedFeedback,
   type FeedbackContent,
 } from "../project/sharedReview";
-import { discardMediaBatch, saveMediaBatch } from "../project/storage";
+import { discardMediaBatch, saveReviewMediaBatch as saveMediaBatch } from "../project/storage";
 import type { Edit, Feedback, FrameStroke } from "../project/types";
 import { paintStrokes } from "./frameAnnotations";
 import { paintFrameTag } from "./paintFrameTag";

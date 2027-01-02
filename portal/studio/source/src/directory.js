@@ -106,7 +106,7 @@ function assetBrowser(items){return '<section class="assetBrowser"><input type="
 document.addEventListener('input',e=>{if(e.target.matches('.assetBrowser input')){assetQuery=e.target.value;e.target.closest('section').querySelector('.assetResults').outerHTML=channelAssets(db.messages.filter(m=>!m.direct&&messageInChannel(m,feedTeam)))}});
 function threadDestinations(t){const p=root(t);return t.postChannels??[...new Set([...(p.inboxFor?[]:[boardChannelName(p)]),...taskDepts(t)])]}
 function paintUnreadBadge(n){
- document.title=(n?'('+n+') ':'')+'QBoard · Kazi House';
+ document.title=(n?'('+n+') ':'')+'KHP Portal';
  let icon=document.querySelector('link[data-desk-badge]');if(!icon){icon=document.createElement('link');icon.rel='icon';icon.dataset.deskBadge='';document.head.append(icon)}
  if(icon.dataset.count===String(n))return;icon.dataset.count=n;
  icon.href='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#466144"/><path d="m6 15 4 4 8-10m-2 14 9-12" fill="none" stroke="white" stroke-width="3"/>'+(n?'<circle cx="26" cy="6" r="5" fill="#d04d55" stroke="white"/>':'')+'</svg>');

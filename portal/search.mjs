@@ -88,7 +88,7 @@ export function searchPortal(d, value) {
       ]);
   }
   for (const t of d.tasks)
-    add("Task", t.title, paths.get(t.project) + " · " + people[t.owner].name, [
+    add("Task", t.title, [paths.get(t.project), people[t.owner]?.name].filter(Boolean).join(" · "), [
       "Projects",
       t.project,
       "Task",
@@ -128,7 +128,7 @@ export function searchPortal(d, value) {
         add(
           "Comment",
           messageTitle(m),
-          people[m.author].name +
+          (people[m.author]?.name || "") +
             " · " +
             t.title +
             " · " +
@@ -147,7 +147,7 @@ export function searchPortal(d, value) {
     add(
       m.parent ? "Reply" : "Message",
       messageTitle(m),
-      people[m.author].name + " · " + label,
+      [people[m.author]?.name,label].filter(Boolean).join(" · "),
       ["Messages", m.project, "Discussion", m.parent || m.id],
     );
   }

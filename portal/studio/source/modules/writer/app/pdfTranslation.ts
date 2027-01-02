@@ -40,10 +40,11 @@ export function pageText(items:TextItem[],script=false){
 }
 export async function pdfTranslationText(file:File,script=false){
   if(!file.size||file.size>20*1024*1024)throw Error('Choose a PDF up to 20 MB.')
-  const base='/',moduleURL=base+'pdf.min.mjs'
-  const pdfjs=await import(/* @vite-ignore */ moduleURL)
-  pdfjs.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.mjs'
-  const task=pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/',wasmUrl:base+'wasm/',isEvalSupported:false})
+  const base='/'
+  const moduleURL=base+'pdf.min.mjs'
+  const pdfjs=process.env.KHP_AUTH?await loadProjectPDF():await import(/* @vite-ignore */ moduleURL)
+  if(!process.env.KHP_AUTH)pdfjs.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.mjs'
+  const task=pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer()),...(process.env.KHP_AUTH?{}:{cMapUrl:base+'cmaps/',cMapPacked:true,standardFontDataUrl:base+'standard_fonts/',wasmUrl:base+'wasm/'}),isEvalSupported:false})
   try{
     const pdf=await task.promise,parts:string[]=[]
     if(pdf.numPages>500)throw Error('Import up to 500 pages at a time.')
@@ -82,3 +83,5 @@ export async function suggestPdfLanguage(text:string,original:string){
   if(counts.some(s=>s.code==='ja'))return 'ja'
   return counts.sort((a,b)=>b.n-a.n)[0]?.code||''
 }
+
+import {loadProjectPDF} from './projectPDFLibrary'

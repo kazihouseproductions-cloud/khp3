@@ -76,7 +76,11 @@ try {
   await click("Who owns this task?");
   await dialog.locator(".aiSource button").waitFor();
   assert.match(await dialog.innerText(), /Nadia Tariq/);
-  assert.equal(await field("Assistant project").inputValue(), "head");
+  assert.equal(await field("Assistant project").count(), 0);
+  assert.equal(
+    await dialog.locator(".aiScope").innerText(),
+    "Alif / Prop / Head",
+  );
   await click("Reassign task");
   await dialog.getByRole("combobox", { name: "Assignee" }).fill("Samiul");
   await dialog.getByRole("combobox", { name: "Assignee" }).press("Enter");
@@ -118,7 +122,9 @@ try {
     .waitFor();
   await page.goBack();
   await dialog.waitFor();
-  await field("Assistant project").selectOption("stage");
+  await write("Show the Dream Stage project brief");
+  await dialog.locator(".aiScope").filter({ hasText: "Dream Stage" }).waitFor();
+  await dialog.locator(".aiSource button").first().waitFor();
   assert.doesNotMatch(
     await dialog.innerText(),
     /Nadia Tariq|Prepare updated sample/,
@@ -138,7 +144,7 @@ try {
   await dialog.locator(".aiMemory").waitFor();
   await wait("Prefer a short summary");
   await page.reload();
-  await button("Ask QBoard").click();
+  await button("KHP Chatbot").click();
   await click("Assistant options");
   await click("AI memory");
   await wait("Prefer a short summary");
@@ -165,7 +171,7 @@ try {
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
   assert.equal(
-    await button("Ask QBoard").evaluate((el) => el === document.activeElement),
+    await button("KHP Chatbot").evaluate((el) => el === document.activeElement),
     true,
   );
   console.log(
@@ -174,10 +180,9 @@ try {
   await page.setViewportSize({ width: 390, height: 790 });
   await visit("My%20tasks");
   await page.locator("nav button").filter({ hasText: "More" }).click();
-  await button("Ask QBoard").click();
-  assert.ok(await field("Ask a question").isDisabled());
+  await button("KHP Chatbot").click();
+  assert.ok(await field("Ask a question").isEnabled());
   // Release a stale question only after the user has changed projects.
-  await field("Assistant project").selectOption("stage");
   await page.evaluate(() => {
     const read = Response.prototype.json;
     Response.prototype.json = async function () {
@@ -191,12 +196,12 @@ try {
       return data;
     };
   });
-  await click("Show the project brief");
+  await write("Show the Dream Stage project brief");
   await page.waitForFunction(() => !!window.releaseQuestion);
-  await field("Assistant project").selectOption("head");
+  await click("Clear project context");
   await page.evaluate(() => window.releaseQuestion());
   assert.equal(await dialog.locator(".aiEntry").count(), 0);
-  await click("Show my active tasks");
+  await write("Show my active tasks in Head");
   await dialog.locator(".aiSource button").first().waitFor();
   await field("Ask a question").fill("A follow up");
   assert.ok(await dialog.evaluate((el) => el.scrollWidth === el.clientWidth));
@@ -207,7 +212,7 @@ try {
   assert.equal(await field("Ask a question").inputValue(), "A follow up");
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
-  console.log("PASS Phone project picker and task citation return with draft");
+  console.log("PASS Phone prompt context and task citation return with draft");
   await page.setViewportSize({ width: 1360, height: 860 });
   const host = page.frameLocator("iframe.khEditor");
   const w = host.frameLocator('iframe[src*="writer"]');
@@ -246,7 +251,7 @@ try {
   await visit("Moodboard/head/b1");
   await button("Generate image", w).waitFor();
   assert.equal(await gen.count(), 0);
-  await button("Ask QBoard", host).click();
+  await button("KHP Chatbot", host).click();
   assert.match(
     await dialog.locator(".aiSelection").innerText(),
     /Head studies/,

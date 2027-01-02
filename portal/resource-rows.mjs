@@ -14,14 +14,14 @@ export function resourceRows(d, project = "", type = "", query = "") {
     ...d.projects.map((p) => ["p:" + p.id, p.path]),
     ...d.teams.map((t) => ["d:" + t.id, t.name]),
   ]);
-  const library = new Map(d.deployed ? [] : d.library.map((a) => [a.id, a]));
+  const library = new Map(!process.env.KHP_AUTH && d.deployed ? [] : d.library.map((a) => [a.id, a]));
   for (const t of d.tasks)
     if (t.file) titles.set(t.file, [...(titles.get(t.file) || []), t.title]);
   if (!type || type === "File")
     for (const f of d.files) {
       if (project && project !== f.project) continue;
-      const key = "p:" + f.project,
-        location = locations.get(key),
+      const key = process.env.KHP_AUTH && !f.project ? "General" : "p:" + f.project,
+        location = key === "General" ? "General" : locations.get(key),
         asset = library.get(f.asset);
       if (asset) linked.add(asset.id);
       if (

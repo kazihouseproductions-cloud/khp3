@@ -1,0 +1,54 @@
+# Optional, isolated listener and transport. No office route, published ports or default startup.
+x-reader: &reader
+  profiles: [readers]
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:size=16m,mode=1777,noexec,nosuid,nodev"]
+  pids_limit: 32
+  cpus: 0.35
+  logging:
+    driver: json-file
+    options: {max-size: "2m", max-file: "2"}
+services:
+  ingest:
+    <<: *reader
+    image: khp3-api:local
+    networks: [private, receipts]
+    mem_limit: 192m
+    depends_on:
+      db:
+        condition: service_healthy
+    secrets: [ingest,reader_keys,reader_cert,reader_tls]
+    environment:
+      KHP_INGEST_PASSWORD_FILE: /run/secrets/ingest
+    command: ["python","-m","uvicorn","khp.ingest:create_inbox","--factory","--host","0.0.0.0","--port","8443","--no-proxy-headers","--no-access-log","--no-server-header","--limit-concurrency","12","--ssl-keyfile","/run/secrets/reader_tls","--ssl-certfile","/run/secrets/reader_cert"]
+  collector:
+    <<: *reader
+    image: khp3-collector:local
+    build:
+      context: ../..
+      dockerfile: deploy/khp3/Dockerfile
+      target: collector
+    mem_limit: 384m
+    networks: [receipts]
+    secrets: [devices,reader_ca]
+    volumes:
+      - ${KHP_DATA_ROOT:?dedicated absolute path required}/reader-spool:/spool
+networks:
+  receipts:
+    internal: true
+secrets:
+  ingest:
+    file: ./secrets/ingest
+  reader_keys:
+    file: ./secrets/reader_keys
+  reader_tls:
+    file: ./secrets/reader_tls
+  reader_cert:
+    file: ./secrets/reader_cert
+  reader_ca:
+    file: ./secrets/reader_ca
+  devices:
+    file: ./secrets/devices

@@ -1,4 +1,5 @@
-import { day, people as initialPeople } from "./seed.mjs";
+import { day } from "./business-date.mjs";
+import { people as initialPeople } from "./seed.mjs";
 
 function check(
   value,
@@ -217,7 +218,7 @@ export function reviewTask(t, files, action, user, isLead, isAdmin, now) {
 }
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-export function mentionTokens(text, members, people = initialPeople) {
+export function mentionTokens(text, members, people = process.env.KHP_AUTH ? {} : initialPeople) {
   const names = members
     .filter((u) => people[u])
     .sort((a, b) => people[b].name.length - people[a].name.length);
@@ -241,7 +242,7 @@ export function mentionTokens(text, members, people = initialPeople) {
   parts.push(text.slice(i));
   return parts;
 }
-export const mentionedUsers = (text, members, people = initialPeople) => [
+export const mentionedUsers = (text, members, people = process.env.KHP_AUTH ? {} : initialPeople) => [
   ...new Set(
     mentionTokens(text, members, people).flatMap((x) => (x?.id ? [x.id] : [])),
   ),

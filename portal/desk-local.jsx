@@ -75,7 +75,7 @@ export function useDesk(say, d) {
       .catch(() => {
         if (live) {
           warn(
-            "Browser storage unavailable. QBoard edits will only last until reload.",
+            "Browser storage unavailable. Workspace edits will only last until reload.",
           );
           publish({});
         }
@@ -120,7 +120,7 @@ export function useDesk(say, d) {
         }
         return true;
       } catch (err) {
-        warn("QBoard change was not saved. " + err.message);
+        warn("Workspace change was not saved. " + err.message);
         say(err.message);
         try {
           const fresh = await storage.transact();
@@ -405,8 +405,17 @@ export function phaseChange({ d, send, desk, say }, t, phase) {
     "Phase updated",
   ).then((result) => {
     if (!result) return;
-    if (phase === p.done) {
+    if (phase === p.done || (process.env.KHP_AUTH && t.phase===p.done)) {
       desk.remember(null);
+      return;
+    }
+    if (process.env.KHP_AUTH) {
+      const saved=pick(result.tasks,t.id);
+      if (saved?.phase===phase) desk.remember({
+        label:"phase change", version:saved.record.version,
+        before:{op:"move",task:t.id,phase:t.phase},
+        after:{op:"move",task:t.id,phase},
+      });
       return;
     }
     desk.remember({

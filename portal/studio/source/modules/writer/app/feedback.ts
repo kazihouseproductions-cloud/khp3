@@ -1,3 +1,4 @@
+import {studioImage} from "./studioMedia.ts"
 import * as Y from 'yjs'
 import {artworkUploads,contentWriter,writableDiscussion} from './threadActors'
 import {imageOrigin,artworkById} from './visualAssets'
@@ -101,6 +102,7 @@ export function openThreadRanges(doc: Y.Doc,textOf=(b:ScriptBlock):Y.Text=>b.get
 }
 
 function newMessage(doc:Y.Doc,body: string, me: FeedbackAuthor) {
+  if(process.env.KHP_AUTH)me={name:parent.qStudio.actor,id:parent.qStudio.actorId}
   const entry = new Y.Map<unknown>()
   const email = me?.email?.trim() || ''
   entry.set('id', crypto.randomUUID())
@@ -114,7 +116,7 @@ function newMessage(doc:Y.Doc,body: string, me: FeedbackAuthor) {
 }
 
 const attachmentsOf = (doc:Y.Doc) => doc.getMap<FeedbackImage>('feedbackAttachments')
-export const isFeedbackImage = (image:DraftImage) => !!image.id && (image.src==='/signal-still.webp'||/^\/media\/[a-f0-9-]{36}$/i.test(image.src)||/^data:image\/(?:jpeg|png|webp);base64,/i.test(image.src))
+export const isFeedbackImage = (image:DraftImage) => !!image.id && studioImage(image.src)
 const findNote = (doc: Y.Doc, id: string) => notesOf(doc).toArray().find(note => note.get('id') === id)
 
 function saveImage(doc:Y.Doc, messageId:string, image:DraftImage, me:FeedbackAuthor) {
@@ -180,6 +182,7 @@ export function setThreadResolved(doc: Y.Doc, id: string, resolved: boolean) {
 }
 
 export function ownFeedback(message: FeedbackMessage, me: FeedbackAuthor) {
+  if(process.env.KHP_AUTH)return !!message.authorId && message.authorId===parent.qStudio.actorId
   const normalized = (value?: string) => value?.trim().toLowerCase() || ''
   if (message.authorEmail) return normalized(message.authorEmail) === normalized(me?.email)
   return [me?.name, me?.email].some(value => value && normalized(value) === normalized(message.author))

@@ -255,9 +255,14 @@ export async function exportVideos(
   signal: AbortSignal,
   fields: string[] = [],
   range?: TimelineRange,
+  beforeDownload?: () => Promise<void>,
 ): Promise<void> {
   signal.throwIfAborted();
   if (!project.clips.length) throw new Error("Add a video before exporting.");
+  if(process.env.KHP_AUTH){
+    const muted=new Set(project.layers.filter(l=>l.muted).map(l=>l.id));
+    if(muted.size)project={...project,clips:project.clips.map(c=>muted.has(c.layerId)?{...c,silent39:true}:c)};
+  }
   const clips =
     selected === null
       ? [undefined]
@@ -350,6 +355,8 @@ export async function exportVideos(
         : clip
           ? `${name}-${index + 1}`
           : range ? name+"-range" : name;
+      if(beforeDownload)await beforeDownload();
+      signal.throwIfAborted();
       downloadMedia(
         blob,
         `${label}.${blob.type.includes("mp4") ? "mp4" : "webm"}`,

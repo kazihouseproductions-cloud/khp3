@@ -34,7 +34,10 @@ export function Audio39({shots,rows=[],write,time,playing,clip=null,video=null,a
  const audio=new Audio(),src=URL.createObjectURL(file)
  try{await new Promise((ok,bad)=>{audio.onloadedmetadata=ok;audio.onerror=()=>bad(Error('Cannot read audio'));audio.src=src})
  if(!Number.isFinite(audio.duration))throw Error('Unknown duration')
- added.push({id:crypto.randomUUID(),name:file.name,duration:audio.duration,url:await parent.qStudio.upload(file),...point})}finally{URL.revokeObjectURL(src)}
+ const media=process.env.KHP_AUTH && parent.qStudio.uploadSound
+  ? await parent.qStudio.uploadSound(file)
+  : {duration:audio.duration,url:await parent.qStudio.upload(file)}
+ added.push({id:crypto.randomUUID(),name:file.name,...media,...point})}finally{URL.revokeObjectURL(src)}
  }
  write(a=>[...a,...added]);toggle(true);status('')
  }catch(e){status(e.message)}
@@ -46,7 +49,7 @@ export function Audio39({shots,rows=[],write,time,playing,clip=null,video=null,a
  {alt&&!clip.silent39&&<Sound key={alt.id} r={{url:alt.mediaId,start:clip.start,duration:clip.length,in:clip.offset,gain:clip.gain39,speed:clip.speed}} time={time} playing={playing}/>}
  <button type="button" onClick={()=>toggle(!open)} aria-pressed={open}>♫ Audio {rows.length||''}</button>
  {open&&rack(<div className="mix39">
- <div><b>Audio tracks</b>　{allow&&<label>＋ Add audio <input type="file" multiple hidden disabled={!here} accept="audio/*" onChange={e=>{add([...e.target.files]);e.target.value=''}}/></label>} {msg||(!here?'Add a shot first':here.name)}<button style={{marginLeft:'auto'}} onClick={()=>toggle(false)}>×</button></div>
+ <div><b>Audio tracks</b>　{allow&&(!process.env.KHP_AUTH||parent.qStudio.canUpload)&&<label>＋ Add audio <input type="file" multiple hidden disabled={!here} accept="audio/*" onChange={e=>{add([...e.target.files]);e.target.value=''}}/></label>} {msg||(!here?'Add a shot first':here.name)}<button style={{marginLeft:'auto'}} onClick={()=>toggle(false)}>×</button></div>
  {all.map(r=><div key={r.id}>
  <span title={r.name}>{r.name}</span>
  <div className="wave39" style={{position:'relative',height:26,flex:1,background:'#e3eceb'}}>

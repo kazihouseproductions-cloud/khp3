@@ -8,3 +8,28 @@ portal/dist-qa-*/
 *.log
 Thumbs.db
 .DS_Store
+
+# Private Workspace member and attendance exports
+/items/KHP-Workspace-to-Portal-*.zip
+/items/KHP3-Reader-Handoff-*.zip
+/items/
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+/backend/static/
+/backend/private/
+/deploy/khp3/secrets/
+*.dump
+
+# Local credentials, reader configuration and private key material
+/deploy/roster.json
+/deploy/readers.json
+/deploy/secrets/
+*.dpapi
+*.key
+*.pem
+*.p12
+*.pfx
+*.kdbx

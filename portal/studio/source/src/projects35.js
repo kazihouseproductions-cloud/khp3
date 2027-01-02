@@ -635,7 +635,7 @@ function find43(){
  if(!anchor)return
  const rect=anchor.getBoundingClientRect(),menu=document.createElement('section')
  menu.id='find50';menu.style.top=rect.bottom+5+'px';menu.style.right=Math.max(6,Math.min(innerWidth-410,innerWidth-rect.right))+'px'
- menu.innerHTML='<input id="query43" type="search" placeholder="Search Qboard" aria-label="Search Qboard"><div id="matches43"></div>'
+ menu.innerHTML='<input id="query43" type="search" placeholder="Search Portal" aria-label="Search Portal"><div id="matches43"></div>'
  document.body.append(menu)
  const q=$('#query43'),box=$('#matches43')
  const icons=t=>/task/i.test(t)?I('tasks'):/person|cast|character/i.test(t)?I('team'):/project/i.test(t)?I('projects'):/location|set$/i.test(t)?'⌖':/puppet/i.test(t)?'♟':/folder/i.test(t)?'▰':/resource/i.test(t)?'▧':tools42[t]?icon43(t):'◇'
@@ -783,24 +783,7 @@ async function asset50(s,id){
  }catch{note('Could not load artwork destinations')}
 }
 
-function org60(s,{name,boss,parts}){
- const nodes=[],edges=[],v=db.org60?.[s]||{},write=qLead(s)
- function add(id,name,x,y,parent='',color='#e3f0ec'){
-  nodes.push({id,name:v.names?.[id]||name,x,y,color,...v.positions?.[id]})
-  if(parent)edges.push([parent,id])
- }
- add('root',[name,boss].filter(Boolean).join(' · '),Math.max(15,(parts.length-1)*88+15),15)
- parts.forEach((t,i)=>{
-  const id='team:'+JSON.stringify([t.dept,t.name||t.title,t.id]),x=15+i*176
-  const parent=parts.find(a=>a!==t&&!a.dept&&a.name===t.dept)
-  add(id,t.name||t.title||'Team',x,98,parent?'team:'+JSON.stringify([parent.dept,parent.name,parent.id]):'root','hsl('+((161+i*47)%360)+' 50% 88%)')
-  ;[...new Set([t.lead,...(t.members||[])].filter(Boolean))].forEach((n,j)=>add(id+'/'+n,n,x,183+j*75,id,'white'))
- })
- for(const n of v.custom||[])add(n.id,n.name,n.x,n.y)
- const all=[...new Map([...edges,...v.edges||[]].map(pair=>[JSON.stringify(pair),pair])).values()].filter(e=>!v.removed?.includes(JSON.stringify(e)))
- const actions=write?'<button type="button" data-add60 title="Add a card below the selected card">＋ Add card</button><button type="button" data-link60 aria-pressed="false" title="Choose two cards to connect or disconnect">Connect</button><button type="button" data-group62 aria-pressed="false" title="Select cards together">Group</button>':''
- return '<div class="org60" data-chart="'+E(s)+'"><div class="bar63">'+actions+'<div class="zoom63"><button type="button" data-z="-1" aria-label="Zoom out">−</button><button type="button" data-z="0" title="Reset zoom">100%</button><button type="button" data-z="1" aria-label="Zoom in">+</button><button type="button" data-fit63 title="Fit all cards">Fit</button></div></div><div class="view60"><div class="world60" data-edges="'+E(JSON.stringify(all))+'" data-write="'+Number(write)+'" style="width:'+Math.max(900,...nodes.map(n=>n.x+200))+'px;height:'+Math.max(550,...nodes.map(n=>n.y+120))+'px"><svg></svg>'+nodes.map(n=>'<button type="button" data-node="'+E(n.id)+'" style="left:'+n.x+'px;top:'+n.y+'px;background:'+n.color+'">'+E(n.name)+'</button>').join('')+'</div></div></div>'
-}
+function org60(s,chart){return drawOrgChart(s,chart,db.org60?.[s]||{},qLead(s))}
 function spot63(x,y,boxes){
  x=Math.max(12,Math.round(x));y=Math.max(12,Math.round(y))
  for(let i=0;;i++){

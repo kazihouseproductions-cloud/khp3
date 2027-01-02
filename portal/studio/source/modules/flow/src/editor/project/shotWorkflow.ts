@@ -118,6 +118,10 @@ export function setShotReviewStatus(
   if (!clip) throw new Error("This shot is no longer on the timeline.");
   const primary =
     project.clips.find((item) => item.id === shotKey(clip)) ?? clip;
+  if(process.env.KHP_AUTH){
+    const active=currentVersion(primary);
+    if(active)active.reviewStatus=status??"pending";
+  }
   writeShotWorkflow(project, primary.id, {
     status,
     statusVersionId: status === undefined ? undefined : primary.active,
@@ -142,6 +146,7 @@ export function canUploadToShot(
   actor: ShotActor,
 ): boolean {
   if (!actor.id) return false;
+  if (process.env.KHP_AUTH && !parent.qStudio.canUpload) return false;
   if (canManageShots(actor)) return true;
   if (actor.role !== "Member" || !clipId) return false;
   const clip = project.clips.find((item) => item.id === clipId);

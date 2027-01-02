@@ -233,7 +233,7 @@ export function Resources() {
                       src={
                         fileUrl(
                           pick(r.kind === "File" ? d.files : d.library, r.id),
-                        ) + "&width=360"
+                        ) + (process.env.KHP_AUTH ? "" : "&width=360")
                       }
                     />
                   ) : (
@@ -594,7 +594,7 @@ function PersonalBoards() {
           </>
         )}
       </div>
-      <p>Personal boards are private to your account in this browser.</p>
+      <p>Personal boards are private to your account{process.env.KHP_AUTH ? "." : " in this browser."}</p>
       {board && (
         <>
           <div className="deskBar">
@@ -775,16 +775,17 @@ export function BoardEdit() {
   return (
     <form
       className="stack"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         const key = board?.id || crypto.randomUUID();
-        put(
+        const saved = await put(
           "boards",
           key,
           { cards: [], edges: [], ...board, id: key, title: title.trim() },
           "board edit",
         );
-        modal.created?.(key);
+        if (process.env.KHP_AUTH && !saved) return;
+        modal.created?.(process.env.KHP_AUTH ? saved.boardId : key);
         show(null);
       }}
     >
@@ -801,8 +802,9 @@ export function BoardEdit() {
       </button>
       {board && (
         <Btn
-          onClick={() => {
-            put("boards", board.id, null, "board removal");
+          onClick={async () => {
+            const saved = await put("boards", board.id, null, "board removal");
+            if (process.env.KHP_AUTH && !saved) return;
             show(null);
           }}
         >
@@ -842,7 +844,7 @@ export function CardEdit() {
       if (x.id === draft.id) return false;
     return c.kind === "Folder";
   };
-  function save(remove = false) {
+  async function save(remove = false) {
     const next = remove
       ? cards
           .filter((c) => c !== card)
@@ -855,7 +857,8 @@ export function CardEdit() {
     const edges = remove
       ? board.edges.filter((pair) => !pair.includes(card.id))
       : board.edges;
-    put("boards", board.id, { ...board, cards: next, edges }, "card edit");
+    const saved = await put("boards", board.id, { ...board, cards: next, edges }, "card edit");
+    if (process.env.KHP_AUTH && !saved) return;
     show(null);
   }
   if (!board) return <Empty>Board unavailable</Empty>;

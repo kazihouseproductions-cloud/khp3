@@ -1,8 +1,20 @@
 # Frontend architecture
 
+## Current integration decision · FE-003
+
+The owner selected [portal/main.jsx](../../portal/main.jsx) and the Windows preview as the visual and interaction reference. Preserve their layout, navigation, components, shortcuts and original creative tools. [The authenticated entry](../../portal/connected/entry.jsx) mounts that App with the real session gate and a route-specific adapter. Preview and authenticated assets use separate builds, with compile-time exclusion of legacy transports and sample identities. The other workspace in connected/main.jsx is a source of previously implemented capabilities only. The [screen tracker](../ORIGINAL-PORTAL-TRACKER.md) records evidence and remaining differences. No NAS release has been authorized.
+
+
+## KHP3 entry and access forms
+
+[PortalEntry in khp3.jsx](../../portal/khp3.jsx) mounts the connected workspace only after [the session gate](../../portal/session-ui.jsx) and a matching bootstrap. The backend chat supplies the client through the [screen integration contract](../backend/API-FRONTEND.md#khp3-screen-integration). The existing `main.jsx` mount and `account.jsx` keep their reference data behavior. No production adapter is selected from a query parameter.
+
+* Profile → Security uses `AccountSecurity`. [Admin forms](../../portal/access-review.jsx) handle creation, one-use display, verified recovery and password-bound confirmation. Sensitive values stay inside the active form. A lost session exchange checks session state. A lost review confirmation checks its receipt.
+* Both builds use [the same project form](../../portal/project-create-form.jsx), [field controls](../../portal/form-controls.jsx) and [searchable picker](../../portal/choice-picker.jsx). `TaskPicker` supplies avatars for task fields. The KHP3 `CreateProject` uses scoped options and one reviewed write. `GenerateSeries` is a separate control for an existing Series. [Readiness and verification](../qa/frontend-readiness.md).
+
 > **30 December 2026** · See [QBoard frontend changes](QBOARD-PRD-PARITY.md) for the browser demo, the standard browser’s storage boundary and how the two editor views exchange tasks and messages.
 
-> **AI pilot** · [Ask QBoard, task reviews, memory and Moodboard image cards](#ai-frontend) run with synthetic data in the browser demo. Protected use requires Portal services.
+> **31 December 2026** · [KHP Chatbot and Mood board image cards](#ai-frontend) are available in the standard local application. [Tools](#module-navigation-and-editors) groups Cutroom, SceneFlow and Canvas.
 
 ## Runtime and source comparison
 
@@ -15,8 +27,8 @@ portal/index.html
   main.jsx → PortalEntry (account.jsx)
     ServiceSignIn or SignIn
     App → shared.jsx context
-      aside → text-only home link, Workspace, ModuleNav, Studio, account links
-      header, search, Ask QBoard, notifications and mobile navigation
+      aside → text-only home link, Workspace, Tools (StudioNav), Studio, account links
+      header, search, KHP Chatbot, notifications and mobile navigation
       Assistant → Conversation → SourceLink, TaskReview and memory controls
       main → selected screen
         Directory / Project → ProjectPanels, SpacePage, ProjectPages
@@ -27,7 +39,8 @@ portal/index.html
         Messages → Thread → MessageBody, MessageTools, Composer, CaptureMedia
         Calendar → useCalendarTools, schedule
         Canvas → CanvasList, NewCanvas, CanvasFrame → original BoardWorkspace
-        Cutroom, SceneFlow → StudioCollection → locations, named groups, tools, individual files
+        Cutroom, SceneFlow → StudioCollection → LocationRail, named groups, tools, individual files
+        Cutroom, SceneFlow, Canvas → SharedWithMe → permitted projects and shared files
         Resources → resourceRows, LibraryView, tool shortcuts, PersonalBoards, CompareImages
         DivisionsPage, project and department directories
         Members → Directory or Profile → MemberContext, StaffMetrics, ProjectLocation
@@ -45,7 +58,7 @@ Hashes have a page, optional ID and tab, then optional subitem and anchor. Space
 
 | Route | Owner and behavior |
 | --- | --- |
-| #/Projects and #/Projects/{id} | main.jsx directory, favorites, recent items, project options, subprojects, linked panels and overview |
+| #/Projects and #/Projects/{id} | main.jsx directory, favorites, recent items, project options, [NewProject](../../portal/project-create.jsx), subprojects, linked panels and overview |
 | #/Projects/{id}/{tab} | Files, Tasks, Thread, Cutroom, SceneFlow, Directory, People and Production. Cutroom and SceneFlow open the selected project in their own list. Production includes Progress, Breakdown, Shot list, Episodes, Org chart, Gallery, Player and Calendar |
 | #/Projects/{id}/Task/{task}/{anchor} | tasks.jsx detail with optional comment, delivery or deadline focus |
 | #/Projects/{id}/File/{file}/{version} and Discussion/{post} | RecordPage and version preview. Picture links can include a marked area |
@@ -57,8 +70,8 @@ Hashes have a page, optional ID and tab, then optional subitem and anchor. Space
 | #/Taskboard/{project} | Board lanes, search, mine and phase actions |
 | #/Messages/{channel}, #/Notifications | Project, team or direct conversation and inbox. conversation-list.mjs orders visible channels newest first unless the account chose Group by type. OpenBoard uses its icon-only form here. The same React Messages and Thread components render inside the editor inbox dialog. Team IDs use team:ID. A direct message uses dm:ID:ID in sorted order |
 | #/Calendar/{YYYY-MM-DD} | Optional selected date. Day, Week, Month and Year views, project and team filters, shoots and local markers |
-| #/Canvas, #/Canvas/p:{project}, #/Canvas/{project}/{board}/{card?} | All projects, a filtered project list or a specific canvas and optional selected card. Old Moodboard routes resolve from the saved document before choosing an editor. |
-| #/Cutroom and #/SceneFlow | `StudioNav` shows Cutroom, SceneFlow and Canvas. `StudioCollection` in modules.jsx selects General, p:{project} or d:{team}. Switching between pages retains the selected location. Each page queries only its own group type. The rail becomes a selector on mobile. |
+| #/Canvas, #/Canvas/General, #/Canvas/Shared, #/Canvas/p:{project}, #/Canvas/{project}/{board}/{card?} | General lists accessible canvases. Shared with me lists projects. A project filters the list and sets the creation destination. A board link can select a card. Old Moodboard routes resolve the saved document before choosing an editor. |
+| #/Cutroom and #/SceneFlow | `StudioNav` groups Cutroom, SceneFlow and Canvas under Tools. `StudioCollection` in modules.jsx selects General, Shared, p:{project} or d:{team}. The location rail becomes a selector on mobile. Canvas falls back to General for departments. |
 | #/Cutroom/{location}/Files and #/SceneFlow/{location}/Files | Individual files appear in a separate view. A file type can replace Files to filter the list. Standalone Storyboard and Edit belong to SceneFlow. A storyboard inside Cutroom belongs to that Cutroom. |
 | #/Module/{id}/{optional view} | module-store.jsx. Each inner view uses the same parent ID. Recheck the local file and account before mounting Studio. Closing returns to its location. A pasted URL does not grant access |
 | #/Resources/{view} | resource-desk.jsx. All resources, Library, Creative files, Personal boards and Compare. resource-rows.mjs merges projected files, links, notes and assets. LibraryView retains folder, type and destination filters. The project picker still supports inline linking |
@@ -85,6 +98,8 @@ The project list and overview use ProjectOptions in project-access.jsx. Its acti
 
 project-access.mjs computes the same draft rules for this dialog and the full Admin editor. Administrators use useChanges and ConfirmAdmin. Back to editing restores the original query, type filter and draft. Other roles see only the projected directory. Subproject sharing uses the existing membership action.
 
+`ProjectCreateForm` separates Name, Inside, Description and authorized assignment choices from `ProjectSetup` in `space-shared.jsx`, which edits settings. The creation picker shares `ChoicePicker` with `TaskPicker` and keeps distinct person and department IDs. Recompute child defaults from the selected parent. The reference wrapper hands the saved revision to access review. [KHP3 creates both in one transaction](../backend/API-ACCESS.md#initial-project-access).
+
 ## Canvas
 
 `canvas-pages.jsx` shares LocationRail with the two studio lists. `useCanvasCatalog` resolves the existing storage format of saved project boards. It keeps only the editor choice in React state and limits concurrent reads to three. A failed lookup offers Retry. `CanvasFrame` opens the original editor in a same-origin iframe. `creative/mood.jsx` mounts BoardWorkspace and batches local edits before saving a revision. Project navigation and sharing flush outstanding edits. `studio/mood-file.mjs` continues to handle Writer project files independently.
@@ -93,11 +108,15 @@ Only messages from the expected window and origin are accepted. Canvas receives 
 
 ## Module navigation and editors
 
-Cutroom and SceneFlow use separate sidebar, project tab and project menu actions. The location rail, permission checks and group renderer are shared. An index uses an empty scope, General or a p: or d: prefix. An editor uses the project ID and board ID. Each page has one primary creation action locked to that page’s group type. A dotted, muted starter separates empty locations from solid saved groups. Its tools remain keyboard accessible. A selected starting tool creates the parent and opens the requested view. Individual files uses a separate list and a matching file picker. Search, list layout and responsive controls work in each collection.
+The **Tools** sidebar group, project tabs and project menus open the same collections. `LocationRail` puts **General** and **Shared with me** before projects and departments on desktop and mobile. The `Shared` route is a view. Opening a listed project switches to its normal `p:` location. Editor links keep the project ID and board ID.
+
+`sharedProjects` in `module-groups.mjs` checks active spaces, participation and tool access. Portal exposes membership but has no project owner field. Members with workspace-wide access see direct memberships and projects with visible work owned by others in that tool. Other users see the projects they participate in. Cutroom and SceneFlow also list accessible local files shared by another owner. The view grants no additional access.
+
+An empty, editable, unfiltered collection shows a single keyboard-accessible **Start a new Cutroom** or **Start a new SceneFlow** button. Muted module previews behind the centered label are decorative. The entire button opens the same creation dialog as **Add new**. Saved groups keep separate links for each permitted tool. Individual files have their own list and file picker.
 
 `module-groups.mjs` maps tools by parent type and tab rights. Cutroom’s Storyboard and Mood board open separate canvases inside one Writer document. Word, Sheets and Slides have separate starting references in that same document. Script, Studio inventory, Picture breakdown and Organizer use its shared production data. SceneFlow’s Storyboard opens the shot editor. Edit, Feedback and View select modes on one timeline. The Studio switcher flushes outstanding edits before selecting another tool in the same group. A group’s identity comes from its file or board ID, even when names match.
 
-Local links use `#/Module/{fileId}/{view}`. A project link uses the existing Studio route and the exact board ID. `studio/pages.jsx` and `module-store.jsx` pass the group type to the host. The host skips implicit partner lookups for new project groups. The project API has a single storyboard slot, so `studio/group-story.mjs` keeps additional panels in IndexedDB. See [storage limits](BACKEND_ARCHITECTURE.md#module-storage-boundary). Legacy linked boards retain their original project binding. A Cutroom Mood board is part of its Writer document. The existing AI image action still requires a saved project Moodboard file.
+Local links use `#/Module/{fileId}/{view}`. A project link uses the existing Studio route and the exact board ID. `studio/pages.jsx` and `module-store.jsx` pass the group type to the host. The host skips implicit partner lookups for new project groups. The project API has a single storyboard slot, so `studio/group-story.mjs` keeps additional panels in IndexedDB. See [storage limits](BACKEND_ARCHITECTURE.md#module-storage-boundary). Legacy linked boards retain their original project binding. A Cutroom Mood board is part of its Writer document.
 
 module-model.mjs resolves scope, folder and project choices, maps names to editor modes and filters records. For Create & open, NewModule opens a tab during the click, closes it on failure and offers a direct link if creation succeeds with pop-ups blocked. Project files use boardRoute and the current Portal editors. Both types of Mood board open the Writer Freeform view. studio/mood-file.mjs maps existing project image versions, annotations and pins into the document in memory. The first real edit saves the writer data on the same board. General uses the local file store. A department uses an eligible project when available. Its local fallback is identified before creation.
 
@@ -138,6 +157,7 @@ The UI review used [Unslop by Damir Sokolovsky](https://github.com/heydamir/unsl
 - Use native buttons, labels, inputs, tables and dialogs. Selected buttons expose pressed state. Active navigation exposes the current page. The mobile menu wraps Tab, dialogs restore focus and a route change focuses the main region as the view mounts. Preserve focus already inside the new view. Keep focus visible and respect reduced motion.
 - In the sheet, column headers sort, Columns toggles or moves fields and can save an explicit default filter and sort. Reset clears the current filters. Drag a scheduled task to a date or focus it and press R. Use arrow keys on a personal card grip. Control or Command plus Z invokes one available workspace undo outside text fields, dialogs and editors.
 - An undo is deliberately bounded. Workspace data lists the current actor’s reversible changes within the last 80 retained edits. Undo checks the affected rows again. Shift plus Control or Command plus Z redoes a local edit. Confirmed decisions, consumed drafts and posted tasks stay outside this history. Supported phase or date reversals send a revision-checked action. Completing a task or reversing a deadline reduction can require another workflow. The ledger uses a separate token and revision.
+- **Send feedback** opens `Feedback` in `main.jsx`. Choose a project, team or person to load the existing `Composer` in `conversation.jsx`. Sending opens that conversation in Messages. Opening the dialog alone captures and submits nothing. This is an internal message shortcut with no automatic support recipient.
 - Browser capture needs user permission. Crop controls require whole pixel bounds. Undo restores the previous image after a stroke, crop or clear. Drafts can be closed before upload. A direct or team thread must choose a project shared by all participants for media. The project membership determines who can access stored bytes.
 
 - My tasks keeps New task beside the three-dot menu. MoreTaskActions restores focus after Escape or dialog closure. The mobile bar starts with My tasks, Projects, Taskboard and Messages. More exposes Calendar and the remaining destinations.
@@ -164,30 +184,34 @@ The My week, My performance and Admin → Supervision views use one-pixel sectio
 
 ## AI frontend
 
-The four flows from the [QBoard AI plan](QBOARD-AI-PLAN.md#what-you-can-try-today) are available in the static browser demo. Build with `node portal/build.mjs --web-demo`. The demo uses deterministic matching and bundled sample images. It sends nothing to OpenAI. The standard and protected builds hide the controls unless the Portal projection supplies the required capabilities. Live chat history, server authorization, durable receipts, retrieval, budget enforcement and provider integration remain service work.
+For the connected build, [assistant.jsx](../../portal/connected/assistant.jsx) uses the [generated API client](../backend/API-FRONTEND.md). Keep the model form separate from project facts. Model changes clear the prompt and reply. The browser sends no provider credentials. The following legacy frontend inventory describes the other implementation.
 
-The assistant sits beside the active screen under the shared context. It uses a modal dialog with a desktop side panel and a full-screen mobile layout. The account, permissions and project membership determine the assistant’s lifetime. Changing project resets the conversation and isolates outstanding requests. Following a citation uses the existing navigation helpers or file dialog. Returning restores the in-memory conversation, draft and scroll position while the same scope remains available. The project picker and AI memory controls create no new hash routes.
+The [AI plan](QBOARD-AI-PLAN.md#what-you-can-try-today) tracks the standard app and remaining service work. When `deployed === false`, `browserDemo` is off and `d.ai` is absent, `capabilities(d).local` enables workspace lookup, reviewed task changes, temporary memory and image prompt preparation. This path uses the signed-in Portal view and makes no AI requests. An explicit capability envelope or protected deployment requires service grants. The separate static test adapter uses synthetic data and bundled images.
+
+The assistant is a modal side panel on desktop and a full-screen dialog on mobile. Changing accounts or permissions resets its state. Changing project starts a new conversation and isolates outstanding requests. Citations use existing navigation helpers or the file dialog. Returning to the same scope restores the in-memory conversation, draft and scroll position. Chat and memory add no hash routes.
 
 `ai-client.mjs` sends same-origin requests and keeps its progress independent of workspace writes. Only the static build injects the synthetic adapter through `demo-client.mjs`. The adapter reads a fresh authorized projection, allows specific actions and passes confirmed work through the existing task or file operations. The project and its source must still be visible at confirmation. The browser cannot authorize a protected write. See [service requirements](BACKEND_ARCHITECTURE.md#assistant-service-proposals) and [browser data](SCHEMA.md#assistant-and-image-data).
 
 ### What users see
 
-| Location | Browser demo | Existing behavior to preserve |
+| Location | Standard local app | Existing behavior to preserve |
 | --- | --- | --- |
-| Workspace header | Add **Ask QBoard** beside search. Open a private panel on the right. On a phone, open a full-screen dialog from **More**. | Typing in search still returns ordinary results. Keep the five mobile navigation entries, notifications and unread counts unchanged. |
+| Workspace header | The robot icon and **KHP Chatbot** beside search open a private panel. On phones use **More**. | Typing in search still returns ordinary results. Keep the five mobile navigation entries, notifications and unread counts unchanged. |
 | Project, Taskboard and task detail | Show the project path and selected task above the chat. Offer **Ask about this task** on task detail. | Keep the current board filters, scroll position and unsaved form data when the panel closes. |
-| Linked creative editors | Add **Ask QBoard** to the Studio toolbar for eligible projects. Show the selected board, shot or card when that source is supported. | Keep the editor mounted. Private chat stays separate from the editor inbox, card discussions and project Messages. |
-| Settings → Preferences | Add **AI memory** for personal preferences. Open **Project memory** from the assistant's project menu. | Personal entries stay private. Existing profile, supervision and project access settings retain their meaning. |
-| Cutroom → project → Mood board → Freeform | Use **Generate image** beside **Image** on a project Cutroom or an individual Mood board file. The card accepts connected notes and displays the result. | Keep manual uploads, board sharing and the separate Canvas editor. Each Writer document owns its notes and result links. |
+| Linked creative editors | **KHP Chatbot** opens from the Studio toolbar with the selected board, shot or card when supported. | Keep the editor mounted. Private chat stays separate from the editor inbox, card discussions and project Messages. |
+| Settings → Preferences | **AI memory** opens personal preferences. Project memory is under the chatbot options for a specific project. | Local entries are private to this page. Existing profile, supervision and project access settings retain their meaning. |
+| Cutroom → project → Mood board → Freeform | Use **Generate image** beside **Image** in a Cutroom or individual project Mood board. Connect notes and prepare the prompt. **Generate** stays disabled until processing is available. | Keep manual uploads, board sharing and the separate Canvas editor. Each Writer document owns its notes and result links. |
 
-### Ask QBoard
+### KHP Chatbot
 
-- **Choose context.** Default to the open project. From My tasks or another screen without a project, show **Choose project** before sending. Make **All accessible projects** an explicit choice limited to projects enabled for AI. Narrow the search with a removable task, shot or board selection. Switching projects starts a fresh conversation. Discard late replies from the previous scope.
-- **Explain coverage.** Show which sources are available and a short notice about sending selected content to OpenAI. For the pilot, show **Searching tasks and project briefs**. Never attach the entire screen, local drafts, direct messages, personnel or finance records. Identify browser-only data as unavailable. A missing local assignment must never appear as a verified vacancy.
+- **Resolve context from the question.** Start with the open project or search the accessible workspace immediately. `promptProjects` matches whole project names and full paths within the permitted set. A unique match overrides the open project. When several match, ask which one the user meant. The project and selection can be cleared. Changing project discards late replies. A task change needs one identified project before review.
+- **Explain coverage.** The standard build searches tasks and project briefs locally and labels the limits of this search. The service path discloses external processing. Exclude local drafts, direct messages, personnel and finance records. A missing local assignment must never appear as a verified vacancy.
 - **Answer with sources.** Show progress, the answer, a **Checked at** time for live facts and a **Sources** list. Each source shows its type, project and title, plus file version or shot time when relevant. Use Portal's verified destinations to open the exact record. Preview a message citation without sending a read receipt. Keep **Open conversation** separate. Returning from a citation restores the question and position if access still permits it.
 - **Handle uncertainty.** Show a choice of matching tasks or people when a name is ambiguous. Distinguish **No supporting source found**, **Search is catching up** and **Assistant unavailable**. Offer ordinary search or the task form when applicable. Show partial coverage on restricted totals. Remove affected answers, sources, proposals and memory when the account changes or access is withdrawn.
 
 ### Task creation and assignment
+
+In standard Portal, `ai-workspace.mjs` validates the proposed change against the current projection. Confirmation uses the existing Portal task operation with a revision and request key. Only an accepted write displays success. Cancel leaves the task unchanged. The service proposal and receipt flow below applies to the synthetic adapter and future backend.
 
 Show one editable review card before any change. For creation, show the project, title, owner, phase, priority, dates and any linked source. For reassignment, show the exact task and only the changes and their consequences. Use the eligible assignee picker, show full project paths and display dates in the Portal calendar convention.
 
@@ -208,13 +232,17 @@ Only a Portal receipt can produce **Task created** or **Assignment updated** wit
 
 ### Memory controls
 
-Offer **Save** and **Dismiss** when the user asks the assistant to remember something. Show the exact wording and audience before saving. Default to **Only me**. For a project decision, require an authorized lead, name the project and show its source. A correction shows the old and proposed values side by side, stacked on narrow screens.
+Standard Portal holds personal preferences and project-specific notes in memory for the current user until reload or an access change. Even project notes stay private. Sharing decisions with a project requires a service that enforces audience and access.
+
+Offer **Save** and **Dismiss** when the user asks the assistant to remember something. Show the wording and audience before saving. Default to **Only me**. For a project decision, require an authorized lead, name the project and show its source. A correction shows the old and proposed values side by side, stacked on narrow screens.
 
 List accessible entries with their scope, source, last change and expiry when present. Provide **Edit**, **Forget** and a personal memory switch. Explain that **Delete chat** removes conversation history and **Forget** removes a saved preference. A normal conversation does not automatically create shared memory. Current Portal task details take precedence over saved text.
 
 ### Generate an image on a Moodboard
 
-The Studio host matches the grant to the current project and board ID. A project Cutroom stores its Freeform cards in the selected script. The browser demo reads that saved Writer revision through the existing module loader. An individual Mood board uses its own board document. Both paths flush pending edits and validate the saved inputs again before generation. The host never falls back to a different script. A missing Mood board tab grant, view-only access, a local module or the separate Canvas editor leaves the generation tool unavailable.
+The standard local app uses `imagePolicy(...).draftOnly` for an editable project Cutroom or individual Mood board with Writer Mood board access. The editor allows notes, ordering and prompt settings. The button and Studio bridge block job submission. General, Canvas and read-only boards cannot create these cards.
+
+With generation enabled, the Studio host matches the grant to the project and board ID. A project Cutroom stores Freeform cards in its selected script. An individual Mood board uses its own board document. The browser demo reads the saved revision. Both paths flush pending edits and validate the saved inputs again before generation. The host never falls back to a different script. The following workflow describes the enabled adapter.
 
 1. **Connect notes.** On a saved project board, add a **Generate image** card. Drag from one or more notes using **Connection nodes**, or use **Choose notes** for keyboard and touch access. Accept only incoming note links on that board. Let users reorder or remove inputs without moving the source cards.
 2. **Review the prompt.** Display the combined text in order, optional style instructions, aspect ratio, quality, estimated cost and who can open the resulting file. Exclude nearby cards, discussions and assistant memory. Require an explicit text selection for imported notes that contain merged comments. Disable Generate for missing or invalid inputs and explain how to fix them.
@@ -229,9 +257,9 @@ Paths are relative to `portal/`. All entries below describe frontend code. The A
 | Files | Responsibility |
 | --- | --- |
 | `main.jsx`, `assistant.jsx`, `assistant.css`, `account.jsx`, `tasks.jsx` | One assistant under the shared Portal context. The header, More, task detail and Preferences call it without unmounting the current screen. Review forms reuse TaskPicker, Portal date formatting and task symbols. |
-| `ai-model.mjs`, `ai-client.mjs`, `ai-demo.mjs`, `demo-client.mjs` | Gate each feature, resolve source IDs through Portal data and separate same-origin requests from the synthetic implementation. The demo keeps pending reviews in memory. It records task and file results only through confirmed operations. |
+| `ai-model.mjs`, `ai-workspace.mjs`, `ai-client.mjs`, `ai-demo.mjs`, `demo-client.mjs` | Gate each feature and resolve permitted project names and source IDs. `ai-workspace.mjs` contains local record matching, task review and memory helpers. The protected service client and synthetic adapter stay separate. |
 | `task-work.mjs`, `creative-links.mjs`, `space-directory.jsx` | Existing taskRoute, sourceRoute and boardRoute build destinations from authorized records. File versions open through File details. Message citations preview existing project text in the panel. Only Open conversation navigates to Messages. |
-| `studio/pages.jsx`, `studio/host.js`, `studio/ai-image.mjs`, `studio/mood-file.mjs` | Validate sender, origin, project and board. Pass only selected identifiers to Ask QBoard. Flush the selected Cutroom script or individual Mood board, compare saved inputs and keep stable version links. Mark imported notes with merged discussions for text selection. |
+| `studio/pages.jsx`, `studio/host.js`, `studio/ai-image.mjs`, `studio/mood-file.mjs` | Validate sender, origin, project and board. Pass only selected identifiers to KHP Chatbot. Flush the selected Cutroom script or individual Mood board, compare saved inputs and keep stable version links. Mark imported notes with merged discussions for text selection. |
 | `studio/source/modules/writer/main.tsx` and `app/{BoardCreator,ProjectMoodBoard,BoardLinks,ImageGenerator}.tsx`, `app/projectBoard.ts`, `app/imageGenerator.css` | Freeform creation, incoming connections, explicit order and excerpts, review, polling and file attachment. The generator is hidden on local boards. Existing results remain available through authorized file access. |
 
 Use a same-origin Portal client for `POST /ai/turns`, `POST /ai/proposals/{id}/decision`, `GET /ai/memories`, `POST /ai/image-jobs` and `GET /ai/image-jobs/{id}`. Keep provider keys, vector queries and tool execution on the server. Before enabling the controls, agree on how Portal reports capabilities, retrieves receipts after a timeout, restores chat history and handles deletion. Align server Moodboard permissions with the Writer editor before enabling paid generation.
@@ -240,6 +268,8 @@ Keep assistant progress independent of Portal's workspace saving indicator. Anno
 
 ### Frontend acceptance checks
 
+- In the standard local app, ask from My tasks before opening any project. Name a project in a follow-up, then clear it. Check that a task write requires confirmation and that the image card accepts notes but cannot submit jobs. No `/ai/` requests should leave this client.
+- For the enabled adapter, check the following behavior against a test fixture before connecting a protected service.
 - On desktop and phone, open a task question, follow its source and return. Verify filters, focus, draft text and unread counts. Repeat with two projects that share a shot number and revoke access during a request.
 - Create and reassign a task. Exercise cancellation, ambiguous names, a stale preview, a dropped reply and double-clicking. Check one saved change per confirmation and no changes after cancellation.
 - Switch accounts and projects after saving a preference. Verify that personal memory stays private, project decisions respect source access and forgetting survives reload.

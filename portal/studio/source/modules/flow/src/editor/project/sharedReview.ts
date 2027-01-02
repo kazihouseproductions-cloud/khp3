@@ -335,7 +335,7 @@ export function canManageFeedback(
   directory: Actor[],
 ) {
   return (
-    canEditTimeline(actor) ||
+    (!process.env.KHP_AUTH && canEditTimeline(actor)) ||
     (item.authorId ?? resolveIdentity(item, directory)?.id) === actor.id
   );
 }

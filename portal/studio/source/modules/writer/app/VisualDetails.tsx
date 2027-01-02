@@ -1,3 +1,4 @@
+import {studioMedia} from "./studioMedia.ts"
 import {Picture59} from './Picture59'
 import Plans42 from './Plans42'
 import {StoryView36} from './StoryView36'
@@ -45,7 +46,7 @@ import {createProductionLocation,propLocationIndex,propLocationOverride,setPropL
 import type {ImageRef,VisualAsset} from './visualAssets'
 import {sceneNumbers} from './writing'
 import {artworkById,assetCover,assetKey,coverOrder,setCoverOrder,changeStage,imageOrigin,imagesFor,moveStage,namedKey,primaryId,sceneKey,removeImage,replaceImage,readImageCaption,setPrimary,stagesFor,storeImage,visualInventory} from './visualAssets'
-import {referenceThumbnail} from './referenceImage'
+import {projectReference} from './referenceImage'
 import './visuals.css'
 import './locationBoard.css'
 
@@ -57,7 +58,7 @@ export async function attachFiles(doc:Y.Doc,target:string|(()=>string),files:Fil
   const failed:string[]=[]
   for(const file of files){
     let src:string
-    try{src=await referenceThumbnail(file)}catch{failed.push(file.name);continue}
+    try{src=await projectReference(file)}catch{failed.push(file.name);continue}
     let added=''
     try{
       doc.transact(()=>{
@@ -177,7 +178,7 @@ export function ArtworkGallery({doc,owner,scene,readOnly,placement,parentImageId
     }
     try{
       if(replace){
-        const src=await referenceThumbnail(files[0])
+        const src=await projectReference(files[0])
         checkOwner()
         if(!replaceImage(doc,replace,src))throw Error('This image is no longer available.')
         if(live.current)setStatus('Image replaced.')
@@ -386,7 +387,7 @@ export function SceneMini({doc,scene,asset,openCenter,initial="Script"}){
  const match=planned.find(s=>s.tags?.some(t=>[asset.key,asset.name].includes(typeof t==='string'?t:t.name)))
  const options=['Script',...(planned.length?['Storyboard','Animatic']:[]),...(cover?['Picture']:[]),...(!planned.length&&art.length?['Artwork']:[]),...(shots.length?['SceneFlow']:[])]
  return <div className="dsMini"><nav>{options.map(m=><button key={m} aria-pressed={mode===m} onClick={()=>choose(m)}>{m}</button>)}</nav>
- {mode==='Storyboard'||mode==='Animatic'?<StoryView36 scene={scene} shot={match?.id} mode={mode}/>:mode==='Script'?<><ScenePassagePreview doc={doc} sceneId={scene} assetKey={asset.key}/><button onClick={()=>openCenter(scene,asset.key)}>Open in script ↗</button></>:mode==='Picture'?<img src={cover?.src}/>:mode==='Artwork'&&!art.length?<p>No storyboard for this scene</p>:mode==='Artwork'?art.map(a=><img key={a.id} src={a.src} alt={a.name}/>):<>{!shots.length&&<p>No linked shots</p>}{shots.length>1&&<select aria-label="Shot" value={index} onChange={e=>setIndex(+e.target.value)}>{shots.map((c,i)=><option key={c.id} value={i}>{c.name}</option>)}</select>}{shots.slice(index,index+1).map(c=><div key={c.id}>{c.url&&(/^\/media\/[a-f0-9-]{36}$/i.test(c.url))&&(/\.(png|jpg|jpeg|webp)$/i.test(c.filename)?<img src={c.url}/>:<video controls preload="metadata" src={c.url+'#t='+c.offset+','+(c.offset+c.length*(c.speed||1))}/>)}<a target="_blank" rel="noopener" href={c.href}>{c.name} ↗</a></div>)}</>}</div>
+ {mode==='Storyboard'||mode==='Animatic'?<StoryView36 scene={scene} shot={match?.id} mode={mode}/>:mode==='Script'?<><ScenePassagePreview doc={doc} sceneId={scene} assetKey={asset.key}/><button onClick={()=>openCenter(scene,asset.key)}>Open in script ↗</button></>:mode==='Picture'?<img src={cover?.src}/>:mode==='Artwork'&&!art.length?<p>No storyboard for this scene</p>:mode==='Artwork'?art.map(a=><img key={a.id} src={a.src} alt={a.name}/>):<>{!shots.length&&<p>No linked shots</p>}{shots.length>1&&<select aria-label="Shot" value={index} onChange={e=>setIndex(+e.target.value)}>{shots.map((c,i)=><option key={c.id} value={i}>{c.name}</option>)}</select>}{shots.slice(index,index+1).map(c=><div key={c.id}>{c.url&&studioMedia(c.url)&&(/\.(png|jpg|jpeg|webp)$/i.test(c.filename)?<img src={c.url}/>:<video controls preload="metadata" src={c.url+'#t='+c.offset+','+(c.offset+c.length*(c.speed||1))}/>)}<a target="_blank" rel="noopener" href={c.href}>{c.name} ↗</a></div>)}</>}</div>
 }
 import {ItemJobs} from './ItemJobs'
 type DetailProps={side?:'left'|'right';doc:Y.Doc;target:{key:string;scene?:string;locationEdit?:number};readOnly:boolean;close:()=>void;back?:()=>void;jump:AppearanceOpen;openScene:AppearanceOpen;onRetarget?:(key:string,mode?:'replace')=>void}
@@ -416,7 +417,21 @@ export function VisualDetails({doc,target,readOnly,close,back,jump,openScene,onR
   const [picked,pick]=useState(target.scene||'')
   const [entry,setEntry]=useState({category:'',serial:0})
   const [job60,setJob60]=useState(null),[peek60,scene60]=useState(null)
-  useEffect(()=>{setJob60(null);scene60(null)},[target.key])
+  const [itemRequest,requestItem]=useState<{id:string;serial:number}>()
+  useEffect(()=>{
+    setJob60(null);scene60(null);requestItem(undefined)
+    if(!process.env.KHP_AUTH)return
+    function refresh(){
+      const request=parent.qStudio.itemRequest
+      if(!request||request.key!==target.key)return
+      delete parent.qStudio.itemRequest
+      requestItem({id:request.action==='Messages'?'discussion':'tasks',serial:request.serial})
+      if(request.action==='Make')setJob60({mode:'make'})
+    }
+    refresh()
+    window.addEventListener('khp:item',refresh)
+    return()=>window.removeEventListener('khp:item',refresh)
+  },[target.key])
   useEffect(()=>pick(target.scene||''),[target.key,target.scene])
   const isScene=asset?.category==='Scene',isProp=asset?.category==='Props'
   const place=isScene?asset.id:scenes.some(b=>b.get('id')===picked)?picked:String(scenes[0]?.get('id')||'')
@@ -477,7 +492,7 @@ export function VisualDetails({doc,target,readOnly,close,back,jump,openScene,onR
     {asset&&!isScene&&<div className="description71"><ItemDescription key={'description:'+asset.key} doc={doc} owner={asset.key} value={description} readOnly={readOnly}/><details><summary style={{cursor:'pointer',color:'#54736a',fontSize:12}}>{asset.category}</summary><ItemDepartment doc={doc} asset={asset} readOnly={readOnly}/></details></div>}
     {asset&&<div className="ref-dialog-body">
       <InspectorLists key={'lists:'+asset.key} scope={'asset.'+asset.category} lists={lists} rememberExpanded layout={layout}
-        request={target.locationEdit?{id:'locations',serial:target.locationEdit}:undefined}
+        request={itemRequest||(target.locationEdit?{id:'locations',serial:target.locationEdit}:undefined)}
         actions={<><BreakdownLayoutControl label="Inspector layout" value={layout} onChange={setLayout}/><InspectorListViewControl mode={mode} onChange={setMode}/><ItemMetadataToggle value={visibility} onChange={setVisibility}/></>}/>
     </div>}
   </section>
@@ -485,7 +500,10 @@ export function VisualDetails({doc,target,readOnly,close,back,jump,openScene,onR
 
 function Behind59({asset,write}){
  const host=useRef(null)
- useEffect(()=>{if(host.current)parent.qStudio.bts59(asset.key,asset.name,host.current,write)},[asset.key,write])
+ useEffect(()=>{if(host.current){
+   const release=parent.qStudio.bts59(asset.key,asset.name,host.current,write)
+   if(process.env.KHP_AUTH)return release
+ }},[asset.key,write])
  return <div ref={host}/>
 }
 
@@ -501,7 +519,7 @@ function Sections59({doc,owner,readOnly,scene}){
   try{
    for(const file of files){
     warn('Uploading '+file.name)
-    const entry={src:await parent.qStudio.upload(file),id:crypto.randomUUID(),video:file.type.startsWith('video'),name:file.name,at:Date.now()}
+    const entry={src:process.env.KHP_AUTH?await parent.qStudio.uploadSection(file):await parent.qStudio.upload(file),id:crypto.randomUUID(),video:file.type.startsWith('video'),name:file.name,at:Date.now()}
     map.set(owner,(map.get(owner)||groups).map(g=>g.name===group.name?{...g,files:[...g.files,entry]}:g))
    }
    warn('')

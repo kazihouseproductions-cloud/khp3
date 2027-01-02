@@ -28,7 +28,7 @@ export default function FileExport({ file, scriptId }: { file: ExportFile; scrip
     }
   }
   const draft = new URLSearchParams(window.location.search).get('draft')
-  const path = scriptId ? '/?script=' + encodeURIComponent(scriptId) : draft ? '/?draft=' + encodeURIComponent(draft) : '/'
+  const path = process.env.KHP_AUTH ? parent.qStudio.link() : scriptId ? '/?script=' + encodeURIComponent(scriptId) : draft ? '/?draft=' + encodeURIComponent(draft) : '/'
   function downloadLocal() {
     const url = URL.createObjectURL(new Blob([file.content], {type:'application/octet-stream'}))
     const link = document.createElement('a')
@@ -37,12 +37,12 @@ export default function FileExport({ file, scriptId }: { file: ExportFile; scrip
   }
   return <div className="export-ready">
     <strong className="export-name">{file.name}</strong>
-    {draft || file.name.endsWith('.cutroom') ? <button type="button" className="primary" onClick={downloadLocal}><Download size={16}/>Download {file.name.split('.').at(-1)?.toUpperCase()}</button> : <form action="/api/download" method="post">
+    {process.env.KHP_AUTH || draft || file.name.endsWith('.cutroom') ? <button type="button" className="primary" onClick={downloadLocal}><Download size={16}/>Download {file.name.split('.').at(-1)?.toUpperCase()}</button> : <form action="/api/download" method="post">
       <input type="hidden" name="filename" value={file.name}/>
       <input type="hidden" name="content" value={file.content}/>
       <button type="submit" className="primary"><Download size={16}/>Download {file.name.split('.').at(-1)?.toUpperCase()}</button>
     </form>}
-    {scriptId && /\.(fdx|fountain)$/.test(file.name) && <a className="line-btn" href={'/api/download?script='+encodeURIComponent(scriptId)+'&format='+file.name.split('.').at(-1)} target="_blank" rel="noopener noreferrer"><Download size={15}/>Download last synced copy</a>}
+    {!process.env.KHP_AUTH && scriptId && /\.(fdx|fountain)$/.test(file.name) && <a className="line-btn" href={'/api/download?script='+encodeURIComponent(scriptId)+'&format='+file.name.split('.').at(-1)} target="_blank" rel="noopener noreferrer"><Download size={15}/>Download last synced copy</a>}
     {picker && <button type="button" className="line-btn" onClick={saveOnDevice}><Save size={15}/>Save file on this device…</button>}
     <button type="button" className="line-btn" onClick={copy}><Copy size={15}/>Copy file contents</button>
     <a className="line-btn" href={path} target="_blank" rel="noopener noreferrer"><ExternalLink size={15}/>Open Cutroom in a browser tab</a>

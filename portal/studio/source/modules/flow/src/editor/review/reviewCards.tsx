@@ -25,7 +25,7 @@ import {
   platform,
 } from "../../lib/platform";
 import { canReview, discussionReadAtOpen } from "../project/sharedReview";
-import { saveMedia } from "../project/storage";
+import { saveReviewMedia as saveMedia } from "../project/storage";
 import {
   type Clip,
   type Edit,
@@ -154,6 +154,7 @@ export function FeedbackCard({
   useEffect(() => {
     if (editRequest && canManage && item.status !== "draft") setEditing(true);
   }, [editRequest, canManage, item.status]);
+  const canReply = !process.env.KHP_AUTH || (window.parent as any).qStudio.canComment;
   const [replies, setReplies] = useState(openDiscussion);
   const [replyComposer, setReplyComposer] = useState(openDiscussion);
   const replyInput = useRef<HTMLInputElement>(null);
@@ -425,7 +426,7 @@ export function FeedbackCard({
   }
   async function sendReply() {
     const text = reply.trim();
-    if (!text || sending || draft) return;
+    if (!canReply || !text || sending || draft) return;
     if (backendEnabled) {
       if (request.current?.text !== text)
         request.current = { id: crypto.randomUUID(), text };
@@ -768,11 +769,13 @@ export function FeedbackCard({
             <button
               type="button"
               className="rv-reply-toggle"
-              title="Reply"
-              aria-label="Reply to feedback"
-              aria-expanded={replies && replyComposer}
+              title={canReply ? "Reply" : "View replies"}
+              aria-label={canReply ? "Reply to feedback" : "View replies"}
+              aria-expanded={replies && (!canReply || replyComposer)}
               onClick={() => {
-                if (replies && replyComposer && !reply.trim()) {
+                if (!canReply) {
+                  setReplies(value => !value);
+                } else if (replies && replyComposer && !reply.trim()) {
                   setReplyComposer(false);
                   setReplies(false);
                 } else {
@@ -782,7 +785,7 @@ export function FeedbackCard({
               }}
             >
               <MessageSquare size={12} />
-              <span className="rv-reply-label">Reply</span>
+              <span className="rv-reply-label">{canReply ? "Reply" : "Replies"}</span>
               {discussion.length > 0 && " (" + discussion.length + ")"}
             </button>
           )}
@@ -906,6 +909,7 @@ export function FeedbackCard({
             <button
               type="button"
               className={"rv-status is-" + item.status}
+              disabled={process.env.KHP_AUTH && !parent.qStudio.canComment}
               aria-label={stateName + ". Change feedback status"}
               title={stateName}
               aria-expanded={statusMenu}
@@ -1110,7 +1114,7 @@ export function FeedbackCard({
           {discussion.map((entry) => (
             <p key={entry.key}>
               <strong title={entry.author}>{initials(entry.author)}</strong> {entry.createdAt>0&&<time style={{fontSize:10,color:"#526776"}}>{new Date(entry.createdAt).toLocaleString()}</time>}
-              {entry.text}
+              {process.env.KHP_AUTH ? <span> {entry.text}</span> : entry.text}
               {remote.items
                 .find((r) => r.id === entry.key)
                 ?.attachments?.map((file) => (
@@ -1120,10 +1124,10 @@ export function FeedbackCard({
                 ))}
             </p>
           ))}
-          {replyComposer && !backendEnabled && !sectionId && (
+          {(replyComposer || !canReply) && !backendEnabled && !sectionId && (
             <small role="status">{(window.parent as any).qStudio?.feedbackAudience?.(item)}</small>
           )}
-          {replyComposer && (
+          {canReply && replyComposer && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();

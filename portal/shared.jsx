@@ -1,13 +1,14 @@
+import { Btn, Field, Select } from "./form-controls";
 import React, { useContext, createContext, useState } from "react";
-import { day } from "./seed.mjs";
+import { day } from "./business-date.mjs";
 import { can, current } from "./model.mjs";
 import { Box, Film, Music, File, FileImage } from "lucide-react";
 const ctx = createContext(),
   use = () => useContext(ctx);
-const serverAccount = /** @type {HTMLMetaElement|null} */ (
+const serverAccount = process.env.KHP_AUTH ? null : /** @type {HTMLMetaElement|null} */ (
   document.querySelector("meta[name='portal-user']")
 );
-const id = serverAccount
+let id = process.env.KHP_AUTH ? "" : serverAccount
   ? serverAccount.content
   : new URLSearchParams(location.search).get("as") ||
     localStorage.getItem("khp-last-account") ||
@@ -16,13 +17,21 @@ const id = serverAccount
 let people = {},
   me = {},
   manager = false;
+export function clearDirectory() {
+  if (!process.env.KHP_AUTH) return;
+  id = "";
+  people = {};
+  me = {};
+  manager = false;
+}
 export function installDirectory(d) {
+  if (process.env.KHP_AUTH) id = d.user;
   people = d.people;
   me = people[id];
   manager = d.rights.includes("manage");
 }
 export { people };
-const endpoint = "/api?as=" + encodeURIComponent(id);
+const endpoint = process.env.KHP_AUTH ? undefined : "/api?as=" + encodeURIComponent(id);
 
 /** @param {any} val @param {Intl.DateTimeFormatOptions} [opt] */
 const dates = (val, opt = { month: "short", day: "numeric" }) =>
@@ -57,7 +66,9 @@ const unique = (a) => [...new Set(a)];
 const pathOf = (d, k) => pick(d.projects, k)?.path || k;
 const matches = (s, q) => s.toLowerCase().includes(q.toLowerCase().trim());
 const fileUrl = (file, v = file.versions?.length || 1) =>
-  file.versions?.[v - 1]?.demoUrl || file.demoUrl ||
+  process.env.KHP_AUTH
+    ? file.versions?.[v - 1]?.url || (file.record?.kind === "file" ? file.url : "")
+    : file.versions?.[v - 1]?.demoUrl || file.demoUrl ||
   "/media?as=" + id + "&id=" + file.id + "&v=" + v;
 const imgFile = (f) => /\.(png|gif|webp|jpe?g)$/i.test(f?.name);
 const descendants = (d, k) =>
@@ -104,7 +115,7 @@ function Avatar({ u, s = 25, link = false, space = "" }) {
     </svg>
   );
   const n =
-      { aa: 0, nt: 1, si: 2, lk: 3, rm: 4, th: 5 }[u] ??
+      (process.env.KHP_AUTH ? undefined : { aa: 0, nt: 1, si: 2, lk: 3, rm: 4, th: 5 }[u]) ??
       (Number.parseInt(u, 16) || 0) % 6,
     skin = ["#c87d49", "#e9a775", "#e4a876", "#b76e4b", "#ac6850", "#e6ab7b"][
       n
@@ -191,68 +202,16 @@ function Faces({ ids, links = false }) {
     </div>
   );
 }
-function Btn({
-  icon: I = null,
-  children = null,
-  className = "",
-  label = undefined,
-  ...rest
-}) {
-  return (
-    <button
-      type="button"
-      className={"btn " + className + (children ? "" : " square")}
-      title={label}
-      aria-label={label}
-      {...rest}
-    >
-      {I && <I size={16} />} {children}
-    </button>
-  );
-}
 function Toggle({ on, toggle, label }) {
   return (
-    <button role="switch" aria-checked={on} className="toggle" onClick={toggle}>
+    <button type="button" role="switch" aria-checked={on} className="toggle" onClick={toggle}>
       <i />
       {label}
     </button>
   );
 }
-function Field({ label, children }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      {children}
-    </label>
-  );
-}
 function Empty({ children }) {
   return <div className="empty">{children}</div>;
-}
-function Select({
-  options,
-  value,
-  onChange,
-  label = undefined,
-  first = undefined,
-}) {
-  return (
-    <select
-      aria-label={label}
-      value={value || ""}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      {first && <option value="">{first}</option>}
-      {options.map((o) => {
-        let [v, n] = Array.isArray(o) ? o : [o, o];
-        return (
-          <option key={v} value={v}>
-            {n}
-          </option>
-        );
-      })}
-    </select>
-  );
 }
 function Tabs({ values, active, set }) {
   return (

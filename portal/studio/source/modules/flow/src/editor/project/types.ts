@@ -10,6 +10,7 @@ export type Version = {
   width?: number;
   height?: number;
   filename: string;
+  splitFrom?: string;
   duration: number;
   stage: Stage;
   thumbnail: string;
@@ -26,6 +27,7 @@ export type Version = {
   originalPlacement?: { start: number; length: number; offset: number };
 };
 export type Clip = {
+  soundId?:string;silent39?:boolean;gain39?:number;
   placeholder59?:boolean;title59?:Record<string,any>;
   baseShotId?:string;groupId?:string;anchorOffset?:number;
   id: string;

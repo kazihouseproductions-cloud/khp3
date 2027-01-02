@@ -11,6 +11,7 @@
     "start": "node portal/server.mjs",
     "portal": "node portal/server.mjs",
     "build": "node portal/build.mjs",
+    "preview:access": "node scripts/portal-access-preview.mjs",
     "preview": "node portal/preview.mjs",
     "build:preview": "node scripts/portal-prebuild.mjs",
     "test": "node --test portal/*.test.mjs",
@@ -19,7 +20,7 @@
     "test:collector": "python -B deploy/collector/test_collector.py",
     "test:http": "node scripts/portal-smoke.mjs",
     "test:preview": "node scripts/portal-smoke.mjs --preview",
-    "lint": "eslint \"portal/*.{mjs,jsx}\" \"portal/studio/*.{mjs,jsx}\" \"portal/prebuilt/studio.js\" \"portal/creative/*.{mjs,js,jsx}\" \"scripts/portal-*.mjs\"",
+    "lint": "eslint \"portal/*.{mjs,jsx}\" \"portal/connected/**/*.{mjs,jsx}\" \"portal/studio/*.{mjs,jsx}\" \"portal/prebuilt/studio.js\" \"portal/creative/*.{mjs,js,jsx}\" \"scripts/portal-*.mjs\"",
     "check": "npm run lint && npm test && npm run test:http && npm run test:preview && npm run test:service",
     "sample": "node scripts/portal-sample.mjs",
     "verify": "node scripts/verify-handoff.mjs"
@@ -28,7 +29,10 @@
     "esbuild": "0.28.2",
     "lucide-react": "1.31.0",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "yjs": "13.6.33",
+    "fflate": "0.8.4",
+    "mediabunny": "1.66.7"
   },
   "devDependencies": {
     "eslint": "10.17.0",

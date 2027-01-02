@@ -1,0 +1,11 @@
+FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 KHP_STORAGE=/storage HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+WORKDIR /srv
+COPY srv/requirements.txt ./
+RUN pip install --no-cache-dir --only-binary=:all: -r requirements.txt numpy==2.2.6 onnxruntime==1.22.1 tokenizers==0.21.4 && \
+    groupadd -g 12003 khp && useradd -M -u 12003 -g khp khp && \
+    install -d -m 0700 -o 12003 -g 12003 /storage/parts /storage/objects /run/khp-search /run/khp-dialog /run/khp-qwen /run/khp-embed
+RUN apt-get update && apt-get install -y --no-install-recommends clamav ffmpeg=7:5.1.9-0+deb12u1 && rm -rf /var/lib/apt/lists/*
+COPY srv/ ./
+USER 12003:12003
+CMD ["python","-m","khp.serve"]

@@ -1,6 +1,6 @@
 # KHP Portal local preview
 
-For protected sign-in, a new empty store, backups and the optional collector use the separate [pilot runbook](../docs/product-requirements/KHP-PORTAL-Deployment.md). The examples below are local demonstrations.
+The [KHP3 screen walkthrough](../docs/context/TESTING.md#khp3-frontend-checks) uses a synthetic session. Run `npm run preview:access` from the root and open the printed HTML file. Ordinary local launchers use the reference workspace. Its sample accounts and the [pilot invitation service](../docs/product-requirements/KHP-PORTAL-Deployment.md) are separate from [KHP3 authentication](../docs/backend/SECURITY.md).
 
 The developer ZIP includes a ready-to-run preview. From the extracted KHP-PORTAL folder, run `node portal/preview.mjs` with Node 24. To work from source, stop that process and install dependencies with `npm ci` in the workspace root and `npm ci --prefix portal` for the editors. Start the preview with `npm run portal`. The server bundles the client and listens only on [127.0.0.1:4317](http://127.0.0.1:4317/). Restart it after changing source files. Run `npm run test:portal` for isolated tests with fresh records.
 

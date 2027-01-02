@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+
+const button=(where,name)=>where.getByRole("button",{name,exact:true}).first();
+
+export async function checkDirectory(manager,member,project,password,record=async()=>{}) {
+  const root=new URL(manager.url()).origin;
+  const home=root+"/#/Projects/"+project+"/Directory";
+  const modal=manager.getByRole("dialog");
+  const dialog=member.getByRole("dialog");
+  const details=button(manager,"Details for Sequences");
+  await manager.goto(home);
+  await button(manager.locator(".spStack.panel").first(),"Add").click();
+  await modal.getByLabel("Name",{exact:true}).fill("Sequences");
+  await button(modal,"Add").click();
+  await modal.waitFor({state:"hidden"});
+  const update=async level=>{
+    await details.click();
+    await modal.getByText("Sharing & permissions",{exact:true}).click();
+    const person=modal.getByLabel("Member",{exact:true});
+    await person.selectOption({index:1});
+    assert.match(await person.locator("option:checked").innerText(),/Studio Member/);
+    await modal.getByLabel("Access level",{exact:true}).selectOption(level);
+    await record(level,manager);
+    const [response]=await Promise.all([
+      manager.waitForResponse(r=>r.url().endsWith("/access-reviews")&&r.request().method()==="POST"),
+      button(modal,"Update access").click(),
+    ]);
+    assert.equal(response.status(),200);
+    await button(modal,"Confirm changes").waitFor();
+    await record(level+"-review",manager);
+    await modal.locator("input[type=password]").fill(password);
+    await button(modal,"Confirm changes").click();
+    await modal.waitFor({state:"hidden"});
+    await manager.reload();
+    await details.waitFor();
+  };
+  await update("Editor");
+  await member.goto(home);
+  await button(member,"Sequences").click();
+  await button(member,"Folder settings").waitFor();
+  const folder=member.url();
+  await button(member.locator(".spStack.panel").first(),"Add").click();
+  await dialog.locator("select").first().selectOption("Note");
+  await dialog.getByLabel("Name",{exact:true}).fill("Review notes");
+  await dialog.getByLabel("Note",{exact:true}).fill("Hold on the final pose");
+  await button(dialog,"Add").click();
+  await dialog.waitFor({state:"hidden"});
+  await button(member,"Details for Review notes").click();
+  await dialog.getByPlaceholder("Add a comment").fill("Check the river reflections");
+  await button(dialog,"Post").click();
+  await dialog.waitFor({state:"hidden"});
+  await member.reload();
+  await button(member,"Details for Review notes").click();
+  await dialog.getByText("Check the river reflections",{exact:true}).waitFor();
+  await record("comment",member);
+  await button(dialog,"Close").click();
+  await button(member.locator(".spStack.panel").first(),"Upload").click();
+  await dialog.locator("input[type=file]").setInputFiles({name:"Reference.txt",mimeType:"text/plain",buffer:Buffer.from("Pencil reference")});
+  await button(dialog,"Upload").click();
+  await button(dialog,"Done").click({timeout:32000});
+  await member.reload();
+  await button(member,"Details for Reference.txt").waitFor();
+  await record("placed",member);
+  await update("Viewer");
+  await member.goto(folder);
+  await member.reload();
+  await button(member,"Folder details").waitFor();
+  await button(member,"Details for Review notes").click();
+  await dialog.getByText("Check the river reflections",{exact:true}).waitFor();
+  assert.equal(await dialog.getByPlaceholder("Add a comment").count(),0);
+  assert.equal(await button(dialog,"Remove").count(),0);
+  await record("restricted",member);
+  await button(dialog,"Close").click();
+}
+
+export async function checkChart(manager,member,project,record=async()=>{}) {
+  const root=new URL(manager.url()).origin;
+  const route=root+"/#/Projects/"+project+"/Production/Org%20chart";
+  const save=async()=>{
+    const [response]=await Promise.all([manager.waitForResponse(r=>r.url().endsWith("/org-chart")&&r.request().method()==="PUT"),
+      button(manager,"Save chart").click()]);
+    assert.equal(response.status(),200);
+    await manager.getByText("Chart saved",{exact:true}).first().waitFor();
+    await manager.reload();
+    await button(manager,"Position").waitFor();
+  };
+  await button(manager,"Position").click();
+  await manager.getByLabel("Position name").fill("Background artist");
+  await manager.getByLabel("Position role").fill("Open position");
+  await button(manager,"Connect").click();
+  await button(manager,"Select Studio Member").click();
+  await save();
+  await button(manager,"Select Background artist").click();
+  assert.equal(await manager.getByLabel("Assign member").inputValue(),"");
+  assert.equal(await manager.getByLabel("Position role").inputValue(),"Open position");
+  assert.equal(await manager.locator(".spCanvas > div > div > svg > path").count(),2);
+  await record("vacancy",manager);
+  await button(manager,"Select Studio Member").click();
+  await manager.getByLabel("Position name").fill("Animation lead");
+  await save();
+  await button(manager,"Select Animation lead").waitFor();
+  await member.goto(route);
+  await member.getByText("Animation lead",{exact:true}).first().waitFor();
+  await member.locator(".spNode").filter({hasText:"Background artist"}).getByText("Open position",{exact:true}).waitFor();
+  assert.equal(await button(member,"Save chart").count(),0);
+  await record("viewer",member);
+}
+
+export async function checkDirectoryMoves(manager,member,project,record=async()=>{}){
+  const root=new URL(manager.url()).origin;
+  const home=root+"/#/Projects/"+project+"/Directory";
+  const modal=manager.getByRole("dialog");
+  const pane=manager.locator(".spStack.panel").first();
+  const field=name=>modal.getByLabel(name,{exact:true});
+  const details=name=>button(manager,"Details for "+name);
+  const add=async(name,note)=>{
+    await button(pane,"Add").click();
+    if(note)await modal.locator("select").first().selectOption("Note");
+    await field("Name").fill(name);
+    if(note)await modal.getByRole("textbox",{name:"Note",exact:true}).fill(note);
+    await button(modal,"Add").click();
+    await modal.waitFor({state:"hidden"});
+    await details(name).waitFor();
+  };
+  await manager.goto(home);
+  await add("Light tests");
+  await add("Review picks");
+  await add("Lighting note","Grey bounce");
+  const row=name=>pane.locator(".spLine").filter({has:manager.getByRole("button",{name,exact:true})}).first();
+  await row("Lighting note").dragTo(row("Light tests"));
+  await details("Lighting note").waitFor({state:"hidden"});
+  await button(pane,"Light tests").click();
+  await details("Lighting note").click();
+  await field("Name").fill("Lighting changes");
+  await modal.getByRole("textbox",{name:"Note",exact:true}).fill("Warm bounce on the left");
+  await modal.getByRole("combobox",{name:"Folder",exact:true}).selectOption({label:"Review picks"});
+  await record("change",manager);
+  await button(modal,"Save changes").click();
+  await modal.waitFor({state:"hidden"});
+  await button(manager,"Up one folder").click();
+  await button(pane,"Review picks").click();
+  await details("Lighting changes").waitFor();
+  await manager.reload();
+  await details("Lighting changes").click();
+  assert.equal(await modal.getByRole("textbox",{name:"Note",exact:true}).inputValue(),"Warm bounce on the left");
+  await record("reopened",manager);
+  await button(modal,"Close").click();
+  await button(manager,"Up one folder").click();
+  await details("Review picks").click();
+  manager.once("dialog",d=>d.dismiss());
+  await button(modal,"Remove").click();
+  assert.ok(await button(modal,"Remove").isVisible());
+  manager.once("dialog",d=>d.accept());
+  await button(modal,"Remove").click();
+  await modal.waitFor({state:"hidden"});
+  await details("Lighting changes").waitFor();
+  assert.equal(await details("Review picks").count(),0);
+  await record("lift",manager);
+  await member.goto(home);
+  await member.reload();
+  const view=member.getByRole("dialog");
+  await button(member,"Details for Lighting changes").click();
+  assert.equal(await view.getByRole("textbox",{name:"Note",exact:true}).inputValue(),"Warm bounce on the left");
+  assert.equal(await button(view,"Remove").count(),0);
+  await record("viewer",member);
+  await button(view,"Close").click();
+  await details("Lighting changes").click();
+  manager.once("dialog",d=>d.accept());
+  await button(modal,"Remove").click();
+  await modal.waitFor({state:"hidden"});
+  await manager.reload();
+  await details("Light tests").waitFor();
+  assert.equal(await details("Lighting changes").count(),0);
+  const api=root+"/api/v1/";
+  const projectView=await manager.request.get(api+"projects/"+project);
+  const bin=api+"spaces/"+(await projectView.json()).data.space_id+"/recycle-bin";
+  const res=await manager.request.get(bin);
+  assert.equal(res.status(),200);
+  const removed=(await res.json()).data;
+  assert.ok(removed.some(r=>r.name==="Review picks"&&r.kind==="folder"));
+  assert.ok(removed.some(r=>r.name==="Lighting changes"&&r.kind==="note"));
+  assert.equal((await member.request.get(bin)).status(),403);
+}

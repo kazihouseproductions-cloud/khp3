@@ -1,7 +1,13 @@
 // @ts-check
-import { catalogItems, moduleQuery, localRole } from "./module-model.mjs";
+import {
+  catalogItems,
+  moduleQuery,
+  localRole,
+  scopes,
+} from "./module-model.mjs";
+import { canvasAccess } from "./canvas-model.mjs";
 import { studioFor } from "./workspace-navigation.mjs";
-import { studioRoute } from "./studio/routes.mjs";
+import { studioExtra, studioRoute } from "./studio/routes.mjs";
 
 // The same label can lead to different editors. Always resolve it against
 // the parent, never against the first project document of that type.
@@ -25,6 +31,32 @@ const tools = {
   },
 };
 export const groupKinds = Object.keys(tools);
+
+// The projection has no project owner. A specific membership is a share.
+// Global visibility alone is not one, so also check who owns the visible work.
+export function sharedProjects(d, family, db) {
+  const visible = new Set(scopes(d).map((s) => s.id));
+  const global = d.rights.includes("all") || d.rights.includes("admin");
+  const canvas = family === "Canvas";
+  const fromAnother = (item) => item.owner && item.owner !== d.user;
+  return d.projects.filter((p) => {
+    const scope = "p:" + p.id;
+    if (!visible.has(scope) || !p.participants.includes(d.user)) return false;
+    if (
+      canvas
+        ? canvasAccess(p) === "Off"
+        : !groupViews(family, p.moduleRights).length
+    )
+      return false;
+    if (!global || p.members.includes(d.user)) return true;
+    if (canvas)
+      return d.boards.some(
+        (b) => b.project === p.id && b.canvas && fromAnother(b),
+      );
+    const { groups, singles } = groupsFor(d, db, scope, "", "", family);
+    return groups.some(fromAnother) || singles.some(fromAnother);
+  });
+}
 export function groupViews(type, rights = null) {
   if (!groupKinds.includes(type)) return [];
   const module = type === "Cutroom" ? "writer" : "flow";
@@ -50,8 +82,10 @@ export function groupQuery(type, view) {
 }
 export function groupRoute(item, view) {
   const args = groupQuery(item.tool, view);
-  if (item.local) return ["Module", item.id, view];
-  const b = item.board;
+  if (item.local) return item.filesByView?.[view] ?
+    ["Module",item.filesByView[view].id,view,...studioExtra(args)] : ["Module",item.id,view];
+  const b = item.filesByView?.[view] || item.board;
+  if (b.type === "Moodboard") return ["Moodboard",b.project,b.id,...(view==="Storyboard"?studioExtra(args):[])];
   return studioRoute({
     ...args,
     project: b.project,
@@ -92,7 +126,7 @@ export function groupsFor(d, db, scope, filter = "", query = "", family = "") {
         ? { writer: "View", flow: "View", story: "View" }
         : null
       : project?.moduleRights;
-    const views = groupViews(row.tool, rights);
+    const views = row.filesByView ? Object.keys(row.filesByView) : groupViews(row.tool, rights);
     if (
       !views.length ||
       (filter && filter !== row.tool && !views.includes(filter))

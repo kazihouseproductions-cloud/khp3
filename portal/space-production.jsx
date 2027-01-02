@@ -165,7 +165,7 @@ export function ProgressPane({ ctx }) {
   );
 }
 export function EpisodePane({ ctx }) {
-  const { go, open, d, desk } = use();
+  const { go, open, d, desk, remote, refresh } = use();
   const [detail, set] = useState("Medium"),
     [by, group] = useState("Stage"),
     [fold, collapse] = useState({});
@@ -308,12 +308,17 @@ export function EpisodePane({ ctx }) {
           />
         </div>
       </div>
+      {process.env.KHP_AUTH && !ctx.division && ctx.target.record?.can_generate_series && (
+        <remote.GenerateSeries project={ctx.target.record} onCreated={refresh} />
+      )}
       <div>{roots.map((p) => row(p))}</div>
     </div>
   );
 }
 export function Planner() {
   const { modal, send, show, d, busy } = use();
+  const [review, confirmPlan] = useState(null);
+  const scheduled = process.env.KHP_AUTH ? d.viewer.manage : manager;
   const [work, set] = useState(() =>
     modal.items.map((x) => ({
       key: x.key,
@@ -332,8 +337,20 @@ export function Planner() {
     set(work.map((x, n) => (n === i ? { ...x, ...p } : x)));
   const submit = async (e) => {
     e.preventDefault();
-    if (await send({ op: "planWork", work }, "Tasks connected")) show(null);
+    if (process.env.KHP_AUTH) {
+      const draft=await send({op:"planWork",work});
+      if (draft) confirmPlan({...draft.productionReview,request:crypto.randomUUID()});
+    } else if (await send({ op: "planWork", work }, "Tasks connected")) show(null);
   };
+  if (process.env.KHP_AUTH && review) return <div className="stack spForm">
+    <ul>{review.effects.map((text,i)=><li key={i}>{text}</li>)}</ul>
+    <div className="row wrap">
+      <Btn disabled={busy} onClick={()=>confirmPlan(null)}>Back to plan</Btn>
+      <Btn className="primary" disabled={busy} onClick={async()=>{
+        if (await send({op:"planWork",review},"Tasks connected",null,review.request)) show(null);
+      }}>Confirm work links</Btn>
+    </div>
+  </div>;
   return (
     <form className="stack spForm" onSubmit={submit}>
       {work.length > 1 && (
@@ -356,7 +373,7 @@ export function Planner() {
               value={x.task}
               options={d.tasks
                 .filter(
-                  (t) => t.project === p.id && (manager || t.owner === id),
+                  (t) => t.project === p.id && (process.env.KHP_AUTH ? t.record.can_edit : manager || t.owner === id),
                 )
                 .map((t) => [t.id, t.title])}
               onChange={(task) => patch(i, { task })}
@@ -374,7 +391,7 @@ export function Planner() {
                   <Field label="Assigned to">
                     <Select
                       value={x.owner}
-                      options={(manager ? p.participants : [id]).map((k) => [
+                      options={(scheduled ? p.participants : [id]).map((k) => [
                         k,
                         name(k),
                       ])}
@@ -385,7 +402,7 @@ export function Planner() {
                     <Select
                       value={x.phase}
                       first={!p.phases.length ? "Set phases first" : undefined}
-                      options={p.phases}
+                      options={process.env.KHP_AUTH ? p.columns.filter(col=>!col.finish).map(col=>col.label).slice(0,scheduled?undefined:1) : p.phases}
                       onChange={(phase) => patch(i, { phase })}
                     />
                   </Field>
@@ -395,6 +412,7 @@ export function Planner() {
                     <Field key={k} label={k === "start" ? "Start" : "Due"}>
                       <input
                         type="date"
+                        disabled={process.env.KHP_AUTH && !scheduled}
                         value={x[k]}
                         onChange={(e) => patch(i, { [k]: e.target.value })}
                       />
@@ -510,9 +528,10 @@ export function SheetPane({ ctx, shots = false, compact = false }) {
         ),
     );
   const plan = (items) => open("Plan production tasks", { items });
-  const todo = rows.filter((x) => !x.jobs.length);
+  const todo = rows.filter((x) => !x.jobs.length && x.canPlan !== false);
   const chosen = todo.filter((x) => selected.includes(x.key));
   function visit(x) {
+    if (process.env.KHP_AUTH && x.route) return go(...x.route);
     if (x.file)
       return open("Picture breakdown", {
         file: x.file,
@@ -659,7 +678,7 @@ export function SheetPane({ ctx, shots = false, compact = false }) {
                   <td>
                     <input
                       type="checkbox"
-                      disabled={!!x.jobs.length}
+                      disabled={!!x.jobs.length || x.canPlan === false}
                       checked={chosen.includes(x)}
                       aria-label={"Select " + x.name}
                       onChange={() =>
@@ -710,7 +729,7 @@ export function SheetPane({ ctx, shots = false, compact = false }) {
                         <TaskSymbol task={t} small />{t.title}
                       </button>
                     ))}
-                    {!x.jobs.length && (
+                    {!x.jobs.length && x.canPlan !== false && (
                       <Btn icon={Plus} onClick={() => plan([x])}>
                         Plan
                       </Btn>
@@ -766,7 +785,7 @@ export function GalleryPane({ ctx, player = false }) {
     );
     if (result) {
       set("");
-      select(result.files[0].id);
+      select(process.env.KHP_AUTH ? result.transfer.file_id : result.files[0].id);
     }
   };
   return (

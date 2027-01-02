@@ -21,6 +21,18 @@ export function useModuleThreads(target, enabled) {
   const project = d.projects.some(p => p.id === target);
   useEffect(() => {
     if (!enabled || !project) return;
+    if (process.env.KHP_AUTH) {
+      const index=new Map();
+      for(const post of d.posts)if(post.project===target && !post.restricted) {
+        const topics=(post.links||[]).flatMap(link=>{
+          const board=pick(d.boards,link.id);
+          return board && board.project===target ? [board.name] : [];
+        });
+        if(topics.length)index.set(post.id,topics);
+      }
+      setIndex(index);
+      return;
+    } else {
     let active = true;
     const query = new URLSearchParams({ project: target, as: d.user });
     fetch("/studio-api/state?" + query, { cache: "no-store" })
@@ -32,7 +44,8 @@ export function useModuleThreads(target, enabled) {
       })
       .catch(() => { if (active) setIndex(new Map()); });
     return () => { active = false; };
-  }, [enabled, project, target, d.posts, d.user]);
+    }
+  }, [enabled, project, target, d.posts, d.user,d.boards]);
   const topics = [...new Set([...index.values()].flat())].sort();
   const selected = topics.includes(topic) ? topic : "";
   return {
@@ -44,11 +57,33 @@ export function useModuleThreads(target, enabled) {
   };
 }
 
+function ConversationFiles({channel,target}) {
+  const {remote,go}=use();
+  const [state,set]=useState(null),[expanded,expand]=useState(false);
+  useEffect(()=>{
+    if(!expanded) return;
+    const ctl=new AbortController();
+    remote.conversationFiles(channel,ctl.signal).then(files=>{
+      if(!ctl.signal.aborted)set({files});
+    }).catch(e=>{if(!ctl.signal.aborted)set({error:remote.problem(e)});});
+    return ()=>ctl.abort();
+  },[expanded,channel,remote]);
+  return <details onToggle={e=>{expand(e.currentTarget.open); if(!e.currentTarget.open)set(null);}}>
+    <summary>Shared files</summary>
+    {state?.error && <p role="alert">{state.error}</p>}
+    {!state && expanded && <small>Loading files…</small>}
+    {state?.files?.length===0 && <small>No shared files.</small>}
+    {state?.files?.map(f=><div key={f.id} className="deskLine">
+      <button onClick={()=>go("Messages",target,f.message_id)}>{f.name} · v{f.number}</button>
+    </div>)}
+  </details>;
+}
+
 export function ThreadOptions({ target, mode, setMode, query, find, modules }) {
   const {
       d,
       desk: { local, put },
-      open,
+      open, go, send, busy,
     } = use(),
     fav = !!local.favorites?.[target];
   const rules = Object.values(local.rules || {}).filter(
@@ -58,7 +93,7 @@ export function ThreadOptions({ target, mode, setMode, query, find, modules }) {
     [destination, route] = useState("");
   const destinations = [
     ...d.projects.map((p) => [p.id, p.path]),
-    ...d.teams.map((t) => ["team:" + t.id, "# " + t.name]),
+    ...(process.env.KHP_AUTH ? [] : d.teams.map((t) => ["team:" + t.id, "# " + t.name])),
   ].filter(([k]) => k !== target);
   const incoming = Object.values(local.rules || {}).filter(
     (r) =>
@@ -73,7 +108,9 @@ export function ThreadOptions({ target, mode, setMode, query, find, modules }) {
   );
   const channels = Object.values(local.routes || {});
   const shared = routeMatches(d, channels, target);
-  const routed = [...new Set([...privateMatches, ...shared])];
+  const routed = process.env.KHP_AUTH ? local.incoming || [] : [...new Set([...privateMatches, ...shared])];
+  const channel=d.conversations?.[target];
+  const setting=local.alertSetting;
   const lead =
     d.rights.includes("manage") ||
     pick(d.projects, target)?.managers?.includes(d.user);
@@ -115,8 +152,10 @@ export function ThreadOptions({ target, mode, setMode, query, find, modules }) {
           </p>
           {routed.map((m) => (
             <div key={m.id} className="deskLine">
-              <MemberLink u={m.author} />
-              <button onClick={() => open("Replies", { post: m.parent || m.id })}>{messageTitle(m)}</button>
+              {process.env.KHP_AUTH ? <button onClick={()=>go("Messages",m.project,m.id)}>
+                {d.conversations[m.project]?.name} · {m.text || "Shared a reference"}
+              </button> : <><MemberLink u={m.author} />
+              <button onClick={() => open("Replies", { post: m.parent || m.id })}>{messageTitle(m)}</button></>}
             </div>
           ))}
         </details>
@@ -124,6 +163,10 @@ export function ThreadOptions({ target, mode, setMode, query, find, modules }) {
       <details>
         <summary>Members and alerts · {members.length}</summary>
         <p><MemberNames ids={members} /></p>
+        {process.env.KHP_AUTH && setting && setting.conversation_id===channel?.id &&
+          <Select label="Message alerts" value={setting.mode}
+            options={[["all","All messages"],["mentions","Mentions only"],["watched","Watches and mentions"],["mute","Mute alerts"]]}
+            onChange={mode=>{if(!busy)send({op:"alertMode",target,mode},"Message alerts updated");}}/>}
         <p>
           Show matching unread messages in My week. Private messages stay in
           their original conversation.
@@ -236,6 +279,7 @@ export function ThreadOptions({ target, mode, setMode, query, find, modules }) {
           </div>
         ))}
       </details>
+      {process.env.KHP_AUTH && channel && <ConversationFiles key={channel.id} channel={channel.id} target={target}/>}
     </div>
   );
 }
@@ -384,6 +428,29 @@ export function MessageSource({ requestKey, project }) {
   );
 }
 
+function ReviseMessage({m}) {
+  const {send,busy}=use();
+  const [editing,edit]=useState(null);
+  if(!editing)return <>
+    <button onClick={()=>edit({version:m.record.version,withdraw:false})}>Edit message</button>
+    <button onClick={()=>edit({version:m.record.version,withdraw:true})}>Withdraw message</button>
+  </>;
+  return <form className="stack" onSubmit={async e=>{
+    e.preventDefault();
+    const text=String(new FormData(e.currentTarget).get("text") || "").trim();
+    if(text && await send({op:"messageRevision",id:m.id,text,...editing},
+      editing.withdraw ? "Message withdrawn" : "Message updated"))edit(null);
+  }}>
+    <textarea name="text" required maxLength={editing.withdraw?500:8000}
+      aria-label={editing.withdraw?"Reason for withdrawing":"Edit message"} rows={3}
+      placeholder={editing.withdraw?"Reason for withdrawing":"Message"} defaultValue={editing.withdraw?"":m.text}/>
+    <div className="row">
+      <button type="button" disabled={busy} onClick={()=>edit(null)}>Cancel</button>
+      <button type="submit" disabled={busy}>{editing.withdraw?"Confirm withdrawal":"Save message"}</button>
+    </div>
+  </form>;
+}
+
 export function MessageTools({ message: m }) {
   const {
     desk: { local, put, batch, pending, ready },
@@ -459,6 +526,7 @@ export function MessageTools({ message: m }) {
               <option key={k}>{k}</option>
             ))}
           </select>
+          {process.env.KHP_AUTH && m.author===d.user && m.record && !m.discussion && !m.record.retracted && <ReviseMessage m={m}/>}
           {pick(d.projects,m.project) && !m.restricted && !m.parent && m.author===d.user &&
             <ChannelCopies message={m} />}
           {!m.restricted && (fields || privateChannel) && (

@@ -37,7 +37,8 @@ import {compactGrid,type BoardArrangement} from './boardArrangement'
 import {snapBoardDelta,type BoardSnapLock} from './boardSnap'
 import {addDreamReference,dreamReferencesFor} from './dreamReferences'
 import {editorOrigin} from './model'
-import {referenceThumbnail} from './referenceImage'
+import {studioMedia} from './studioMedia'
+import {projectReference,storeRaster} from './referenceImage'
 import {imageAccept,useOpenAsset} from './VisualDetails'
 import {bindArtwork} from './artworkBindings'
 import {artworkById,assetCover,imageOrigin,imagesFor,storeImage,visualInventory,type ImageRef} from './visualAssets'
@@ -228,7 +229,7 @@ function FreeformBoard({doc,directory,inspectScene,sceneFace,overview,scopeDepar
   }
   useEffect(()=>{
     if(jumped.current||!canvas.current?.getClientRects().length)return
-    const params=new URLSearchParams(parent.location.search),id=params.get('card'),dest=params.get('folder')
+    const params=new URLSearchParams(process.env.KHP_AUTH?parent.qStudio.boardQuery:parent.location.search),id=params.get('card'),dest=params.get('folder')
     if(!id&&!dest)return
     const item=id&&all.find(c=>c.id===id)
     const target=item?item.folder:dest
@@ -450,7 +451,7 @@ function FreeformBoard({doc,directory,inspectScene,sceneFace,overview,scopeDepar
     const added:string[]=[],failed:string[]=[]
     for(const file of files){
       try{
-        const src=await referenceThumbnail(file)
+        const src=await projectReference(file)
         if(uploadTicket.current.doc!==doc||uploadTicket.current.readOnly||doc.isDestroyed)return
         doc.transact(()=>{
           const row=assetCard?projectPlacements(doc).get(assetCard):undefined
@@ -767,12 +768,12 @@ function FreeformBoard({doc,directory,inspectScene,sceneFace,overview,scopeDepar
             <div className="pm-card-actions">
               {parent.qStudio?.portalMood&&projectPlacements(doc).get(c.id)?.has('portalSource')&&
                 <button title="Open project source" onClick={()=>parent.qStudio.openProjectCard(c.id,null,'Open')}>Open source</button>}
-              {parent.qStudio?.portalMood&&image?.src?.startsWith('/media/')&&
-                <button title="Picture breakdown" onClick={()=>parent.qStudio.openProjectCard(null,c.id,'Breakdown')}>Breakdown</button>}
+              {parent.qStudio?.portalMood&&image?.src&&studioMedia(image.src)&&(!process.env.KHP_AUTH||parent.qStudio.openProjectCard)&&
+                <button title="Picture breakdown" onClick={()=>parent.qStudio.openProjectCard(null,c.id,'Breakdown',image.src)}>Breakdown</button>}
               <button type="button" title="Share" aria-label={'Share '+name} onClick={()=>shareCard(c.id,desk?.name||c.text||name)}><Share2 size={14}/></button>
               {source&&['list','folder','asset','reference'].includes(c.kind)&&<BoardShortcutControls released={doc.getMap('releasedBoardContents').has(placement.id)} release={!readOnly&&c.kind==='folder'&&(contents.length||doc.getMap('releasedBoardContents').has(placement.id))?()=>isolated(()=>selection.replace(toggleReleasedFolder(doc,placement))):undefined}
                 cutout={!readOnly&&image?async()=>{try{
-                  const src=await boardCutout(image.src)
+                  const src=await storeRaster(await boardCutout(image.src))
                   if(uploadTicket.current.doc!==doc||uploadTicket.current.readOnly||doc.isDestroyed||!projectPlacements(doc).has(c.id))return
                   isolated(()=>{const target=projectPlacements(doc).get(c.id)!,dest=String(target.get('folder')||''),ref=storeImage(doc,boardImageOwner,src,name+' cutout','Concept')
                     const id=placeCard(doc,{x:Number(target.get('x')||0)+c.width+12,y:Number(target.get('y')||0)},{key:boardImageOwner,imageId:ref},'',c.width,dest)
@@ -788,7 +789,7 @@ function FreeformBoard({doc,directory,inspectScene,sceneFace,overview,scopeDepar
               <ArtReaction doc={doc} imageId={c.presentation==='sticker'?(c.imageId||c.key||c.id):image?.id||c.id} name={name} readOnly={readOnly}/>
               <BoardCardFeedback doc={doc} title={c.kind==='note'?c.text||'Note':name} readOnly={readOnly}
                 sourceCard={{shared36:true,card:c.id,imageId:image?.id||'',board:baseFolder.startsWith('desk/')?baseFolder.slice(5):'main',folder,boardMode:overview||'Freeform',name:name||'Mood board'}}
-                scope={image&&c.kind==='reference'?{kind:'image',imageId:image.id,sceneId:c.scopeScene}:asset?{kind:'asset',assetKey:asset.key}:{kind:'project',boardCardId:c.id}}/>
+                scope={process.env.KHP_AUTH&&parent.qStudio.portalMood?{kind:'project',boardCardId:c.id}:image&&c.kind==='reference'?{kind:'image',imageId:image.id,sceneId:c.scopeScene}:asset?{kind:'asset',assetKey:asset.key}:{kind:'project',boardCardId:c.id}}/>
             </div>
             {c.kind==='reference'&&c.key===documentBoardKey?<ClipPreview doc={doc} id={c.imageId} readOnly={readOnly}/>:c.presentation==='sticker'?<BoardTextSticker doc={doc} asset={asset} image={c.kind==='reference'?image:undefined} name={name} scene={c.scopeScene} readOnly={readOnly}
               open={()=>{if(c.kind==='reference'&&image)inspectImage(image,c.scopeScene);else if(asset)open(asset.key,c.scopeScene)}}/>:

@@ -115,9 +115,9 @@ export function initialOrganization(teams = sampleTeams) {
     history: [],
   };
 }
-const baseline = initialOrganization();
+const baseline = process.env.KHP_AUTH ? undefined : initialOrganization();
 export const getOrg = (d) =>
-  d?.organization || (d?.teams ? initialOrganization(d.teams) : baseline);
+  d?.organization || (!process.env.KHP_AUTH && d?.teams ? initialOrganization(d.teams) : baseline);
 export const active = (org, key) =>
   Object.hasOwn(org.people, key) && !!org.people[key]?.active;
 export const roleOf = (org, key) =>

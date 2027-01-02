@@ -118,7 +118,7 @@ export function TreatmentDocuments({doc,readOnly,initialTreatmentId,initialScene
     choose(id);setFocusTitle(id)
   }
   useEffect(()=>{
-   const mode=new URLSearchParams(parent.location.search).get('mode')
+   const mode=process.env.KHP_AUTH ? parent.qStudio.mode : new URLSearchParams(parent.location.search).get('mode')
    if(!mode||!['word','sheets','slides'].includes(mode))return
    const key=doc.getMap<string>('starter42')
    const kind=mode==='sheets'?'sheet':mode==='slides'?'slides':'word'
@@ -272,7 +272,7 @@ export function TreatmentDocuments({doc,readOnly,initialTreatmentId,initialScene
           <Title row={current} label={isReference?'Reference title':'Treatment title'} readOnly={readOnly} placeholder={isReference?'Untitled document':'Untitled treatment'}/>
         </header>
         {!readOnly&&<div className="td-clip-tools"><ReferenceActions doc={doc} selection={selection} readOnly={readOnly}/>{referenceRange?.sourceId===currentId&&<button type="button" title="Use the whole document" aria-label="Clear reference selection" onClick={()=>selectRange(null)}><X size={13}/></button>}</div>}
-        {kind==='sheet'||kind==='slides'?<StructuredDocument key={currentId} row={current} readOnly={readOnly}/>:kind==='pdf'?<DocumentPDF doc={doc} row={current} title={fieldText(current,'title')} sourceId={currentId} onSelection={readOnly?undefined:selectRange}/>:kind==='google'||kind==='link'?<LinkedReference row={current}/>:isReference?<DocumentEditor initial row={current} name="body" label="Reference document body" placeholder="Start writing…" readOnly={readOnly} target={formatting}/>:
+        {kind==='sheet'||kind==='slides'?<StructuredDocument key={currentId} row={process.env.KHP_AUTH && currentId===parent.qStudio.referenceId ? parent.qStudio.grid : current} readOnly={process.env.KHP_AUTH && currentId===parent.qStudio.referenceId ? parent.qStudio.locked : readOnly}/>:kind==='pdf'?<DocumentPDF doc={doc} row={current} title={fieldText(current,'title')} sourceId={currentId} onSelection={readOnly?undefined:selectRange}/>:kind==='google'||kind==='link'?<LinkedReference row={current}/>:isReference?<DocumentEditor initial row={current} name="body" label="Reference document body" placeholder="Start writing…" readOnly={readOnly} target={formatting}/>:
         <><DocumentEditor initial row={current} name="overview" label="Treatment overview" placeholder="Treatment overview…" readOnly={readOnly} target={formatting}/>
           <div className="td-section-head"><h3>Scenes</h3>{!readOnly&&<button aria-label="Add scene" onClick={()=>setFocusScene(addTreatmentScene(doc,current))}><Plus size={14}/>Add scene</button>}</div>
           {scenes.map(([id,row],i)=><section className="td-scene" key={id} data-treatment-scene={id}>

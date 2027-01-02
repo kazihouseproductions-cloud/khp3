@@ -1,3 +1,5 @@
+import { syncCoverage } from "./coverage.mjs";
+import { transfer } from "../transfers.mjs";
 import { isCanvas } from "../canvas-model.mjs";
 import { groupViews, groupQuery } from "../module-groups.mjs";
 import { groupStory } from "./group-story.mjs";
@@ -308,7 +310,9 @@ async function portalRequest(path, init = {}) {
       init={...init,body:JSON.stringify(body)};
     }
   }
-  const r = await studioFetch(portalApi(url.pathname.slice(5), q), {
+  const transport = !local && !db?.portal?.browserDemo &&
+    url.pathname === "/api/media" && write && init.body?.size ? transfer : studioFetch;
+  const r = await transport(portalApi(url.pathname.slice(5), q), {
     ...init,
     headers: { ...init.headers, "x-portal-studio": "1" },
   });
@@ -711,10 +715,10 @@ function moodAssistant(q) {
     const grant = portalAssistant.image;
     if (!grant || grant.project !== portalProjectId || grant.board !== portalTarget())
       return null;
-    return portalMood || grant.demo ? grant : null;
+    return portalMood || grant.demo || grant.draftOnly ? grant : null;
   };
   async function save() {
-    if (!policy() || q.view) throw Error("Image creation is unavailable.");
+    if (!policy() || policy().draftOnly || q.view) throw Error("Image creation is unavailable.");
     await q.flush();
     await q.waitForDocument();
     if (!policy()) throw Error("Board access changed.");
@@ -737,7 +741,7 @@ function moodAssistant(q) {
       }
       const saved = savedInputs(doc, node);
       const grant = policy();
-      if (!grant || grant.board !== board) throw Error("Board access changed.");
+      if (!grant || grant.draftOnly || grant.board !== board) throw Error("Board access changed.");
       if (!saved || saved.error || saved.stamp !== preview || saved.requestId !== requestId)
         throw Object.assign(Error("Inputs changed. Review the saved notes."), { status: 409 });
       return aiRequest(grant.demo ? actorId : undefined, "image-jobs", {
@@ -746,7 +750,7 @@ function moodAssistant(q) {
       });
     },
     status(id) {
-      if (!policy()) throw Error("Board access changed.");
+      if (!policy() || policy().draftOnly) throw Error("Board access changed.");
       return aiRequest(policy().demo ? actorId : undefined, "image-jobs/" + encodeURIComponent(id));
     },
     async image(ref) {
@@ -984,7 +988,7 @@ function portalControls(q) {
       "portalInsert",
     );
     add("Links", "Project links", () => projectButton("Links"), "portalLinks");
-    add("Ask QBoard", "Ask QBoard", () => {
+    const chatbot = add("KHP Chatbot", "KHP Chatbot", () => {
       if (!portalAssistant.ask) return;
       const editor = document.querySelector("iframe")?.contentDocument;
       const card = editor?.querySelector("[data-board-entry][data-selected=true]")?.getAttribute("data-board-entry");
@@ -992,6 +996,8 @@ function portalControls(q) {
         card:card || qParams.get("card"),
         clip:qRoute==="flow" ? currentPortalOrigin()?.id || qParams.get("source") : null});
     }, "portalAsk");
+    chatbot.insertAdjacentHTML("afterbegin",
+      '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2m16 0h2M9 13v2m6-2v2"/></svg>');
     refreshAssistant();
   } else {
     const home = document.querySelector(".portalHome");

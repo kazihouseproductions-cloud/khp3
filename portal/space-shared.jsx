@@ -19,7 +19,7 @@ import {
   imgFile,
   useViewSetting,
 } from "./shared";
-import { day, offset, simple, full } from "./seed.mjs";
+import { day, offset } from "./business-date.mjs";
 import { templates, structures } from "./spaces.mjs";
 
 export function archived(d, p) {
@@ -214,41 +214,23 @@ export function TaskPane({ ctx, TaskList, compact = false }) {
   );
 }
 export function ProjectSetup() {
-  const { d, modal: m, go, send, show, busy } = use();
-  const edit = m.type === "Project settings" || m.type === "Division settings",
-    division = m.type === "Division settings";
+  const { d, modal: m, go, send, show, busy, remote, say } = use();
+  const division = m.type === "Division settings";
   const base = m.space || "p:" + m.project,
     ctx = scopeData(d, base);
   const source = ctx?.space.settings || {};
-  const [state, set] = useState(() =>
-    edit
-      ? {
-          ...source,
-          name: ctx.target.name,
-          type: source.type || "Custom",
-          structure: source.structure || "Project",
-        }
-      : {
-          name: "",
-          parent: m.project || "",
-          workflow: "simple",
-          type: source.type || "Custom",
-          departments: source.departments || [],
-          structure:
-            m.structure ||
-            (source.structure === "Series"
-              ? "Season"
-              : source.structure === "Season"
-                ? "Episode"
-                : "Project"),
-          season: source.season || "",
-          runtime: source.runtime || "",
-          seasons: 1,
-          episodes: 1,
-        },
-  );
+  const [state, set] = useState(() => ({
+    ...source,
+    name: ctx.target.name,
+    type: source.type || "Custom",
+    structure: source.structure || "Project",
+  }));
   const [dept, add] = useState("");
   const [pending, confirmName] = useState("");
+  const [proposal, review] = useState(null);
+  const prepare = (kind, fields = {}) => review({kind,project_id:ctx.target.id,
+    base_version:ctx.target.record.version,...fields});
+  if (process.env.KHP_AUTH && proposal) return <remote.ProjectReview proposal={proposal} back={() => review(null)} />;
   const patch = (x) => set({ ...state, ...x });
   const input = (key, title, type = "text", props = {}) => (
     <Field label={title}>
@@ -285,40 +267,39 @@ export function ProjectSetup() {
         [...(state.departments || []), dept.trim()].filter(Boolean),
       ),
     };
-    const data = await send(
-      edit
-        ? { op: "space", action: "settings", space: base, value }
-        : {
-            op: "project",
-            name: state.name,
-            project: state.parent,
-            phases:
-              state.workflow === "simple"
-                ? simple
-                : state.workflow === "full"
-                  ? full
-                  : [],
-            setup: value,
-          },
-      edit ? "Settings updated" : "Project created",
-    );
-    if (data) {
-      if (edit) show(null);
-      else
-        go("Projects", data.projects.find((p) => !pick(d.projects, p.id)).id);
+    if (process.env.KHP_AUTH && !division) {
+      const metadata = {description:value.description || "",production:value.type,
+        labels:value.departments,runtime:value.runtime === "" || value.runtime == null ? null : Number(value.runtime)};
+      const changed = metadata.description !== source.description || metadata.production !== source.type ||
+        metadata.runtime !== source.runtime || JSON.stringify(metadata.labels) !== JSON.stringify(source.departments);
+      const number = raw => raw == null || raw === "" ? null : Number(raw);
+      const details = v => ({
+        symbol:v.symbol || "",color:v.color || null,stage:v.stage || "",
+        start_date:v.start || null,due_date:v.due || null,
+        supervisor_id:v.supervisor || null,cover_id:v.cover || null,
+        season:number(v.season),episode:number(v.episode),
+      });
+      const revised = JSON.stringify(details(source)) !== JSON.stringify(details(value));
+      const rename = value.name.trim() !== ctx.target.name;
+      if (!value.name.trim()) return say("Enter a project name.");
+      if (value.start && value.due && value.due < value.start)
+        return say("Choose a due date on or after the start date.");
+      if (value.structure === source.structure && !changed && !revised) {
+        if (rename) return prepare("move",{parent_id:ctx.target.record.parent_id, name:value.name.trim()});
+        return say("No changes to save.");
+      }
+      if (value.structure !== source.structure && ["Season","Episode"].includes(value.structure))
+        return say("Generate seasons and episodes from a series.");
+      return prepare("edit",{structure:value.structure,...(changed ? {metadata} : {}),
+        ...(revised ? {details:details(value)} : {}),...(rename ? {name:value.name.trim()} : {})});
     }
+    if (await send({ op: "space", action: "settings", space: base, value }, "Settings updated"))
+      show(null);
   }
   const season = state.structure === "Season",
     episode = state.structure === "Episode";
   return (
     <form className="stack spForm" onSubmit={save}>
-      {!edit &&
-        select(
-          "parent",
-          "Inside",
-          d.projects.map((p) => [p.id, p.path]),
-          d.admin ? "Projects root" : undefined,
-        )}
       <div className="spFields symbol">
         {input("symbol", "Icon", "text", { maxLength: 8, placeholder: "◇" })}
         {input("name", "Name", "text", {
@@ -334,18 +315,6 @@ export function ProjectSetup() {
             {select("type", "Project type", Object.keys(templates))}
             {select("structure", "Structure", structures)}
           </div>
-          {state.structure === "Series" && !edit && (
-            <div className="spFields">
-              {input("seasons", "Generate seasons", "number", {
-                min: 0,
-                max: 50,
-              })}
-              {input("episodes", "Episodes per season", "number", {
-                min: 0,
-                max: 100,
-              })}
-            </div>
-          )}
           {(season || episode) && (
             <div className="spFields">
               {input("season", "Season number", "number", { min: 1 })}
@@ -353,12 +322,6 @@ export function ProjectSetup() {
                 input("episode", "Episode number", "number", { min: 1 })}
             </div>
           )}
-          {!edit &&
-            select("workflow", "Starting workflow", [
-              ["simple", "Simple · 3 phases"],
-              ["full", "Animation · 6 phases"],
-              ["empty", "Configure later"],
-            ])}
           <div>
             <h3>Departments</h3>
             <div className="spBar">
@@ -411,15 +374,13 @@ export function ProjectSetup() {
           </div>
         </>
       )}
-      {edit &&
-        select(
-          "supervisor",
-          division ? "Head" : "Supervisor",
-          ctx.members.map((k) => [k, name(k)]),
-          "Use workspace lead",
-        )}
-      {edit && (
-        <details className="spDetail">
+      {select(
+        "supervisor",
+        division ? "Head" : "Supervisor",
+        ctx.members.map((k) => [k, name(k)]),
+        "Use workspace lead",
+      )}
+      <details className="spDetail">
           <summary>Appearance {division ? "& delivery" : ""}</summary>
           <div className="spStack">
             <div className="spFields">
@@ -453,8 +414,7 @@ export function ProjectSetup() {
               />
             )}
           </div>
-        </details>
-      )}
+      </details>
       <Field label="Description">
         <textarea
           value={state.description || ""}
@@ -462,10 +422,11 @@ export function ProjectSetup() {
         />
       </Field>
       <div className="spBar">
-        {edit && !division && (
+        {!division && (
           <Btn
             icon={Archive}
             onClick={async () => {
+              if (process.env.KHP_AUTH) return prepare(source.archived ? "unarchive" : "archive");
               if (
                 await send(
                   {
@@ -489,10 +450,10 @@ export function ProjectSetup() {
           </Btn>
         )}
         <button className="btn primary" disabled={busy}>
-          {edit ? "Save settings" : "Create"}
+          Save settings
         </button>
       </div>
-      {edit && !division && d.admin && !ctx.target.parent && (
+      {!division && d.admin && !ctx.target.parent && (
         <details className="spDetail">
           <summary>Delete project</summary>
           <div className="spStack">
@@ -509,6 +470,7 @@ export function ProjectSetup() {
               icon={Trash2}
               disabled={pending !== ctx.target.name}
               onClick={async () => {
+                if (process.env.KHP_AUTH) return prepare("recycle", {confirm_name:pending});
                 if (
                   await send(
                     { op: "recycle", project: ctx.target.id, confirm: pending },

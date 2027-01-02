@@ -605,6 +605,8 @@ export function alertsFor(d, local, now = Date.now()) {
   for (const m of Object.values(local.markers || {})) {
     if (
       !m.remind ||
+      m.record?.dismissed ||
+      (m.record?.due_at && Date.parse(m.record.due_at) > now) ||
       m.date !== today ||
       (m.time && m.time > time) ||
       (m.project && !find(d.projects, m.project))
@@ -623,7 +625,7 @@ export function alertsFor(d, local, now = Date.now()) {
     if (plan.handoff === d.user && t)
       alerts.push({
         kind: "Handoff",
-        id: JSON.stringify(["handoff", key, plan.requestedAt]),
+        id: plan.handoffTicket ? "handoff/"+plan.handoffTicket : JSON.stringify(["handoff", key, plan.requestedAt]),
         title: t.title,
         task: key,
         project: t.project,

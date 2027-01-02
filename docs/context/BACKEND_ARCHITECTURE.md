@@ -1,6 +1,6 @@
 # Service boundaries observed by the frontend
 
-The Portal shell uses same-origin HTTP. This inventory describes the existing handoff. The last section lists proposals only. No service, API contract, database, collector, server configuration or deployment script changed.
+[KHP3](../backend/API-FRONTEND.md#khp3-screen-integration) uses the username and session state machine, server-owned reviews and [one reviewed project creation](../backend/API-ACCESS.md#initial-project-access). The new frontend entry accepts the backend-owned client. The following Node service observations cover the historical reference app only.
 
 ## Identity and visibility
 
@@ -71,6 +71,8 @@ Resources combines the signed-in projection of files, space entries and availabl
 
 Project options uses the same access rules as Admin. An administrator previews an organization action of kind projectAccess, reviews affected accounts and task handoffs, then confirms against the reviewed revision. A non-admin with share can update direct membership of a visible subproject through members. Admin-managed and inherited grants are locked there. Team membership and department visibility alone do not confer project access. The server remains authoritative. The dialog stages individual or team changes. Removing a direct rule recalculates underlying access. Excluding a member can override team access. A team grant applies to the team as a unit.
 
+Reference project creation saves one node before submitting initial access via existing controls. If the review is cancelled, the project exists with its previous access. Retry assignment on that project. [KHP3 creation](../backend/API-ACCESS.md#initial-project-access) instead validates and commits the node, defaults and initial access together.
+
 ## Canvas integration
 
 Canvas reuses the existing project board type `Moodboard`. The frontend sends the existing board action with the project directory destination, then a creative action that initializes the returned board at expected revision zero. These are separate writes. The setup form retains a created board ID and checks the saved document before retrying initialization. The service does not expose an editor discriminator in the list response. The frontend reads the authorized document via `/canvas` to distinguish Canvas from Writer. A future list projection of the editor kind would avoid those reads.
@@ -95,7 +97,9 @@ A future standalone service would need durable document IDs, ownership, scoped l
 
 ## Assistant service proposals
 
-The [QBoard AI plan](QBOARD-AI-PLAN.md#architecture-and-ownership) describes the proposed services. The browser demo can read a project Cutroom's saved Writer script as well as an individual Mood board. Protected Cutroom image generation stays disabled until the service can authorize the selected script, validate its saved revision and inputs, and check file permissions and cost.
+The [KHP AI plan](QBOARD-AI-PLAN.md#architecture-and-ownership) describes proposed services. The standard local app runs KHP Chatbot against the current Portal projection when no AI envelope is present. It resolves a project name or path in the prompt, uses the open context when available and otherwise searches permitted projects. Chat has no required project picker. Treat each inferred ID or workspace scope as untrusted input at the service boundary.
+
+The local frontend uses existing Portal writes only after explicit task review and confirmation. Its memory is private and temporary. Project Mood board cards accept prompt drafts with job submission disabled. Protected generation requires authorization for the selected document, saved revision, inputs, file permissions and cost.
 
 The following routes describe the frontend adapter only. No route has been added to Portal services. Only the static demo intercepts these calls in `demo-client.mjs`. Its synthetic identity header is confined to the demo. A future service must derive the actor from the authenticated session and recheck access at retrieval, review, confirmation, job creation and attachment. The protected UI remains disabled without an explicit capability envelope.
 

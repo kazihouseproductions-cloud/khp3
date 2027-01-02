@@ -75,7 +75,7 @@ function MessageBody({ message: m, task = undefined }) {
     (l) => !(task && l.kind === "Task" && l.id === task),
   );
   const quoted =
-    m.replyTo && m.replyTo !== m.parent && pick(d.posts, m.replyTo);
+    m.replyTo && m.replyTo !== m.parent && pick(m.discussion ? d.comments || [] : d.posts, m.replyTo);
   const work = messageWork(d, desk.local, m).filter(({ task: item }) =>
     !item || (item.id !== task && item.id !== m.taskId &&
       !links.some((link) => link.kind === "Task" && link.id === item.id)),
@@ -130,7 +130,7 @@ function MessageBody({ message: m, task = undefined }) {
             const Icon = linkIcons[ref.kind],
               item = linkRecord(d, ref),
               studio = m.studioSource?.board === ref.id ? m.studioSource : null;
-            if (!item) return null;
+            if (!item) return process.env.KHP_AUTH ? <small key={i}>Project attachment unavailable</small> : null;
             const sourceLabel = item.canvas ? "Canvas" : studio?.label || ref.kind;
             return (
               <button
@@ -168,6 +168,8 @@ function MessageBody({ message: m, task = undefined }) {
 }
 // Keep unsent file selections while switching threads in this tab. Never persist local bytes.
 const composeCache = new Map();
+const unsent = new Map();
+export function clearComposers() { composeCache.clear(); unsent.clear(); }
 function Composer({
   target,
   parent = undefined,
@@ -189,7 +191,7 @@ function Composer({
     "/" +
     (taskId ? "task/" + taskId + "/" : "") +
     (reply?.id || parent || (initialLink ? refKey(initialLink) : ""));
-  const [draft, text] = useState(() => localStorage.getItem(draftKey) || ""),
+  const [draft, text] = useState(() => (process.env.KHP_AUTH ? unsent.get(draftKey) : localStorage.getItem(draftKey)) || ""),
     [links, attach] = useState(
       () =>
         composeCache.get(draftKey)?.links || (initialLink ? [initialLink] : []),
@@ -219,7 +221,10 @@ function Composer({
   );
   function save(v) {
     text(v);
-    localStorage.setItem(draftKey, v);
+    if (process.env.KHP_AUTH) {
+      if (v) unsent.set(draftKey, v);
+      else unsent.delete(draftKey);
+    } else localStorage.setItem(draftKey, v);
   }
   function detect(el) {
     const end = el.selectionStart,
@@ -315,6 +320,7 @@ function Composer({
     start(true);
     const refs = [...links];
     let rev = d.contentRev;
+    let received;
     try {
       for (const item of files) {
         const data = await send(
@@ -325,14 +331,20 @@ function Composer({
         );
         if (!data) return;
         rev = data.contentRev;
+        if (process.env.KHP_AUTH) received = data.files;
         const saved = data.files.find(
-          (x) => x.project === folder && x.name === item.file.name,
+          (x) => process.env.KHP_AUTH ? x.id === data.transfer?.file_id : x.project === folder && x.name === item.file.name,
         );
         if (!saved) {
           say("Check the project folder before retrying.");
           return;
         }
-        refs.push({ kind: "File", id: saved.id, version: 1 });
+        const version = process.env.KHP_AUTH ? saved.versions.findIndex(v => v.id === data.transfer.version_id) + 1 : 1;
+        if (!version) {
+          say("Reopen the project to check the uploaded revision.");
+          return;
+        }
+        refs.push({ kind: "File", id: saved.id, version, ...(process.env.KHP_AUTH ? {versionId:data.transfer.version_id} : {}) });
         attach([...refs]);
         queue((prev) => prev.filter((x) => x.key !== item.key));
       }
@@ -345,6 +357,7 @@ function Composer({
           parent,
           folder,
           links: refs,
+          ...(process.env.KHP_AUTH && received ? { received } : {}),
           text: draft,
         },
         null,
@@ -360,7 +373,7 @@ function Composer({
         attach([]);
         panel("");
         suggest(null);
-        submitted(result.posts.at(-1)?.id);
+        submitted(result.commentId || result.posts.at(-1)?.id);
       }
     } finally {
       start(false);
@@ -496,7 +509,8 @@ function Composer({
                       onClick={() => {
                         attach([
                           ...links,
-                          { kind:kind==="Canvas"?"Moodboard":kind, id: x.id, version: x.versions?.length },
+                          { kind:kind==="Canvas"?"Moodboard":kind, id: x.id, version: x.versions?.length,
+                            ...(process.env.KHP_AUTH && x.versions ? {versionId:x.versions.at(-1)?.id} : {}) },
                         ]);
                         panel("");
                         input.current.focus();

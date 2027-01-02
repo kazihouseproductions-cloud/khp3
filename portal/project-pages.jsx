@@ -38,7 +38,7 @@ import {
   notificationHistory,
   filterNotifications,
 } from "./updates.mjs";
-import { day } from "./seed.mjs";
+import { day } from "./business-date.mjs";
 import "./project-pages.css";
 import { alertsFor } from "./qboard-model.mjs";
 import { WorkspaceAlerts } from "./qboard-flow";
@@ -206,7 +206,7 @@ export function Notices({ project: p, direct = false }) {
 }
 
 export function NotificationItem({ r, full = false }) {
-  const { d, go, open, send } = use();
+  const { d, go, open, send, busy } = use();
   const unread = !r.earlier && !d.read.includes(r.id);
   const who = r.by && name(r.by);
   const timeLabel = r.at ? since(r.at) : "";
@@ -217,7 +217,8 @@ export function NotificationItem({ r, full = false }) {
     (r.post ? MessageCircle : r.task ? CheckSquare : BadgeCheck);
   function visit() {
     if (unread) send({ op: "read", ids: [r.id] });
-    if (r.post) open("Replies", { post: r.post });
+    if (process.env.KHP_AUTH && r.post && r.project && !d.posts.some(p=>p.id===r.post)) go("Messages",r.project,r.post);
+    else if (r.post) open("Replies", { post: r.post });
     else if (r.file) open("File details", { file: r.file, v: r.version });
     else if (r.task)
       open("Task details", { task: r.task, anchor: r.comment || r.anchor });
@@ -276,6 +277,7 @@ export function NotificationItem({ r, full = false }) {
         </small>
       </span>
       {unread && <i aria-hidden="true" className="dot" />}
+      {process.env.KHP_AUTH && full && !r.earlier && <Btn disabled={busy} onClick={()=>send({op:"dismissNotification",id:r.id},"Notification dismissed")}>Dismiss</Btn>}
       {full && <ChevronRight className="inboxArrow" size={16} />}
     </div>
   );
@@ -313,12 +315,12 @@ export function Alerts() {
 }
 
 export function Notifications() {
-  const { d, send, busy, desk, now } = use();
+  const { d, send, busy, desk, now, feed } = use();
   const [tab, setTab] = useViewSetting("inboxTab", "All");
   const [source, setSource] = useViewSetting("inboxSource", "");
   const [q, setQuery] = useViewSetting("inboxSearch", "");
   const read = new Set(d.read);
-  const all = notificationHistory(d);
+  const all = process.env.KHP_AUTH ? feed : notificationHistory(d);
   const found = all.filter((r) =>
     matches(
       [r.text, r.kind, locationOf(d, r), r.by && name(r.by)]

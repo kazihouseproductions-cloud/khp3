@@ -18,7 +18,7 @@ import {canonicalElementText,parseSceneHeading} from './catalog'
 import {activeDepartments} from './departments'
 import {ItemJobs} from './ItemJobs'
 import {sceneKey,storeImage,imageOrigin} from './visualAssets'
-import {referenceThumbnail} from './referenceImage'
+import {projectReference} from './referenceImage'
 import {imageAccept} from './VisualDetails'
 import {frameChoices,sceneArt,sceneCover} from './sceneCover'
 import {ScopeMessages} from './ItemDiscussion'
@@ -59,7 +59,7 @@ export function SceneInspector({doc,scene,heading,number,author,readOnly,back,cl
     if(!file||readOnly)return
     setStatus('Adding cover…')
     try{
-      const src=await referenceThumbnail(file)
+      const src=await projectReference(file)
       doc.transact(()=>{const ref=storeImage(doc,sceneKey(scene),src,file.name.replace(/\.[^.]+$/,'')||'Scene cover','Concept');choices.set(scene,ref)},imageOrigin)
       setStatus('');finish()
     }catch{setStatus('Could not read this image. Choose a JPEG, PNG or WebP file.')}
@@ -100,7 +100,7 @@ export function SceneInspector({doc,scene,heading,number,author,readOnly,back,cl
     </section>}
     <SceneAssets key={scene} doc={doc} scene={scene} readOnly={readOnly} {...actions} extraLists={[
       {id:'concept',title:'Artwork',count:options.length,content:<ImageWindow key={scene} doc={doc} scene={scene} author={author} readOnly={readOnly} cover={cover} onCover={choose}/>},
-      ...[{id:'tasks',title:'Tasks',controls60:expand=>!readOnly&&<span className="jobs60">{['Make task','Connect','↗'].map((v,i)=><button key={v} title={i===2?'Open task planner':v} onClick={()=>{if(i===2)return parent.qStudio.addRelated('scene/'+scene,formatted);expand();setJob60({mode:i?'link':'make',scene})}}>{v}</button>)}</span>,count:taskCount||undefined,content:<><ItemJobs request={job60?.scene===scene?job60:null} department="Scenes" departments={activeDepartments(doc)} itemKey={'scene/'+scene} name={formatted} readOnly={readOnly}/>{taskCount>0&&<LinkedItemTasks doc={doc} itemKey={sceneKey(scene)} readOnly={readOnly}/>}</>}],
+      ...[{id:'tasks',title:'Tasks',controls60:expand=>!readOnly&&(!process.env.KHP_AUTH||parent.qStudio.sceneAccess)&&<span className="jobs60">{['Make task','Connect','↗'].map((v,i)=><button key={v} title={i===2?'Open task planner':v} onClick={()=>{if(i===2)return parent.qStudio.addRelated('scene/'+scene,formatted);expand();setJob60({mode:i?'link':'make',scene})}}>{v}</button>)}</span>,count:taskCount||undefined,content:<><ItemJobs request={job60?.scene===scene?job60:null} department="Scenes" departments={activeDepartments(doc)} itemKey={'scene/'+scene} name={formatted} readOnly={readOnly}/>{taskCount>0&&<LinkedItemTasks doc={doc} itemKey={sceneKey(scene)} readOnly={readOnly}/>}</>}],
       {id:'discussion',title:'Discussion',content:<ScopeMessages doc={doc} scope={{kind:'scene',sceneId:scene}} me={writer} readOnly={readOnly} label="Comment on this scene"/>},
 
     ]}/>

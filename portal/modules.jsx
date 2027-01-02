@@ -1,5 +1,5 @@
 // @ts-check
-import { Fragment, useState } from "react";
+import { Fragment, useState, useEffect } from "react";
 import {
   Layers,
   Plus,
@@ -55,6 +55,7 @@ import {
   groupRoute,
   groupViews,
   groupsFor,
+  sharedProjects,
 } from "./module-groups.mjs";
 import {
   collectionRoute,
@@ -175,7 +176,8 @@ function contextScope(page, pid) {
 export function StudioNav({ close }) {
   const { go, page, pid } = use();
   return (
-    <div className="group studioNav">
+    <div className="group studioNav" role="group" aria-label="Tools">
+      <small>Tools</small>
       {[...groupKinds, "Canvas"].map((family) => {
         const Icon =
           family === "Canvas"
@@ -211,19 +213,43 @@ export function StudioNav({ close }) {
 }
 
 function ModuleGroup({ type, item, views, create, details, compact }) {
-  const title = item?.name || "Start a new " + type;
-  const label = item ? title + " · " + type : "New " + type;
+  const groupClass =
+    "toolGroup " + (type === "Cutroom" ? "writerGroup" : "flowGroup");
+  if (!item) {
+    const split = Math.ceil(views.length / 2);
+    return (
+      <button
+        type="button"
+        className={groupClass + " emptyGroup moduleStart"}
+        onClick={create}
+      >
+        <span className="modulePreview" aria-hidden="true">
+          {[views.slice(0, split), views.slice(split)].map((row, i) => (
+            <span className="innerModules" key={i}>
+              {row.map((view) => (
+                <span key={view}>
+                  <Mark tool={view} size={21} />
+                  <span>{view}</span>
+                </span>
+              ))}
+            </span>
+          ))}
+        </span>
+        <span className="startLabel">
+          <Plus size={20} aria-hidden="true" />
+          Start a new {type}
+        </span>
+      </button>
+    );
+  }
+  const title = item.name;
+  const label = title + " · " + type;
   return (
     <article
-      className={
-        "toolGroup " +
-        (type === "Cutroom" ? "writerGroup" : "flowGroup") +
-        (compact ? " groupList" : "") +
-        (item ? "" : " emptyGroup")
-      }
+      className={groupClass + (compact ? " groupList" : "")}
       aria-label={label}
       onContextMenu={(e) => {
-        if (item && !e.target.closest("a")) {
+        if (!e.target.closest("a")) {
           e.preventDefault();
           details(item);
         }
@@ -234,46 +260,26 @@ function ModuleGroup({ type, item, views, create, details, compact }) {
         <div>
           <h3>{title}</h3>
         </div>
-        {item && (
-          <Btn
-            icon={MoreHorizontal}
-            className="ghost"
-            label={"Options for " + label}
-            onClick={() => details(item)}
-          />
-        )}
+        <Btn
+          icon={MoreHorizontal}
+          className="ghost"
+          label={"Options for " + label}
+          onClick={() => details(item)}
+        />
       </div>
       <div className="innerModules">
-        {views.map((view) => {
-          const content = (
-            <>
-              <Mark tool={view} size={19} />
-              <span>{view}</span>
-            </>
-          );
-          if (!item)
-            return (
-              <button
-                type="button"
-                key={view}
-                title={"Create " + type + " and open " + view}
-                onClick={() => create(view)}
-              >
-                {content}
-              </button>
-            );
-          return (
-            <a
-              key={view}
-              href={moduleHref(item, false, view)}
-              target="_blank"
-              rel="noopener"
-              title={title + " · Open " + view + " in a new tab"}
-            >
-              {content}
-            </a>
-          );
-        })}
+        {views.map((view) => (
+          <a
+            key={view}
+            href={moduleHref(item, false, view)}
+            target="_blank"
+            rel="noopener"
+            title={title + " · Open " + view + " in a new tab"}
+          >
+            <Mark tool={view} size={19} />
+            <span>{view}</span>
+          </a>
+        ))}
       </div>
     </article>
   );
@@ -284,7 +290,7 @@ function route(item) {
 }
 export function moduleHref(item, copy = false, view = "") {
   const url = new URL("/", location.origin);
-  if (!copy && new URLSearchParams(location.search).has("as"))
+  if (!process.env.KHP_AUTH && !copy && new URLSearchParams(location.search).has("as"))
     url.searchParams.set("as", id);
   url.hash =
     "/" +
@@ -294,6 +300,12 @@ export function moduleHref(item, copy = false, view = "") {
   return url.href;
 }
 export function LocationRail({ family, list, scope, selectScope }) {
+  const shared = {
+    id: "Shared",
+    label: "Shared with me",
+    name: "Shared with me",
+    group: "",
+  };
   const button = (s) => (
     <button
       key={s.id}
@@ -301,7 +313,9 @@ export function LocationRail({ family, list, scope, selectScope }) {
       aria-current={scope === s.id ? "location" : undefined}
       onClick={() => selectScope(s.id)}
     >
-      {s.group === "Projects" ? (
+      {s.id === "Shared" ? (
+        <Share2 size={15} />
+      ) : s.group === "Projects" ? (
         <Folder size={15} />
       ) : s.group === "Departments" ? (
         <Users size={15} />
@@ -315,6 +329,7 @@ export function LocationRail({ family, list, scope, selectScope }) {
     <section className="moduleScopes" aria-label={family + " locations"}>
       <div className="scopeList">
         {button(list[0])}
+        {button(shared)}
         {["Projects", "Departments"]
           .filter((group) => list.some((s) => s.group === group))
           .map((group) => (
@@ -327,12 +342,96 @@ export function LocationRail({ family, list, scope, selectScope }) {
       <Select
         label={family + " location"}
         value={scope}
-        options={list.map((s) => [
+        options={[list[0], shared, ...list.slice(1)].map((s) => [
           s.id,
           s.group ? s.group + " / " + s.label : s.name,
         ])}
         onChange={selectScope}
       />
+    </section>
+  );
+}
+
+export function SharedWithMe({ family, list }) {
+  const { go } = use();
+  const selectScope = (value) => go(family, value);
+  return (
+    <>
+      <Heading>{family}</Heading>
+      <div className="modulesPage">
+        <LocationRail scope="Shared" {...{ family, list, selectScope }} />
+        <SharedItems {...{ family, list, selectScope }} />
+      </div>
+    </>
+  );
+}
+
+function SharedItems({ family, list, selectScope }) {
+  const { d, modules, open } = use();
+  const projects = sharedProjects(d, family, modules.db);
+  const locations = new Set(list.map((s) => s.id));
+  const files =
+    family === "Canvas"
+      ? []
+      : Object.keys(modules.db?.files || {})
+          .map((key) => visibleLocal(modules.db, d, key))
+          .filter(
+            (file) =>
+              file &&
+              locations.has(file.scope) &&
+              file.owner !== d.user &&
+              studioFor(file.tool) === family,
+          );
+  const checking =
+    family === "Canvas" && d.boards.some((b) => b.checkingCanvas);
+  const failed = family === "Canvas" && d.boards.some((b) => b.canvasError);
+  return (
+    <section className="moduleContents">
+      <div className="modulePath">
+        <h2>Shared with me</h2>
+      </div>
+      {checking && <p role="status">Checking project boards…</p>}
+      {failed && (
+        <p role="alert">
+          Some boards could not be checked.{" "}
+          <Btn onClick={d.retryCanvases}>Retry</Btn>
+        </p>
+      )}
+      {projects.length > 0 && (
+        <div className="sharedLocations">
+          <h3>Projects</h3>
+          {projects.map((project) => (
+            <button
+              key={project.id}
+              onClick={() => selectScope("p:" + project.id)}
+            >
+              <Folder size={18} />
+              <span>{project.path || project.name}</span>
+              <ArrowUpRight size={16} />
+            </button>
+          ))}
+        </div>
+      )}
+      {files.length > 0 && (
+        <div className="sharedLocations">
+          <h3>Shared files</h3>
+          {files.map((file) => (
+            <button
+              key={file.id}
+              onClick={() =>
+                open("Module details", { scope: file.scope, moduleId: file.id })
+              }
+            >
+              <Mark tool={file.tool} />
+              <span>{file.name}</span>
+              <small>{file.tool}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      {!checking && !failed && !projects.length && !files.length && (
+        <Empty>Nothing has been shared with you in {family} yet.</Empty>
+      )}
     </section>
   );
 }
@@ -363,8 +462,13 @@ export function StudioCollection() {
   };
   const selectScope = (value) => {
     search("");
-    go(family, value, ...(files ? [tool || "Files"] : []));
+    go(
+      family,
+      value,
+      ...(files && value !== "Shared" ? [tool || "Files"] : []),
+    );
   };
+  if (pid === "Shared") return <SharedWithMe {...{ family, list }} />;
   const { groups, singles: results } = groupsFor(
     d,
     modules.db,
@@ -382,13 +486,12 @@ export function StudioCollection() {
     placements(d, kind).some((x) => x.scope === scope && !x.parent);
   const firstFile = tool || filters.find(canCreate) || filters[0];
   const canAdd = files ? filters.some(canCreate) : canCreate(family);
-  const newModule = (view = "") =>
+  const newModule = () =>
     open("New module", {
       scope,
       family,
       individual: files,
       tool: files ? firstFile : family,
-      view,
       clearSearch: () => search(""),
     });
   const details = (item) =>
@@ -408,7 +511,7 @@ export function StudioCollection() {
             icon={Plus}
             disabled={!canAdd}
             title={!canAdd ? "Edit access is required." : undefined}
-            onClick={() => newModule()}
+            onClick={newModule}
           >
             {files ? "New file" : "Add new " + family}
           </Btn>
@@ -647,8 +750,13 @@ export function NewModule() {
           scope: dest.scope,
           parent: dest.parent,
         };
-        await modules.save({ action: "new", file });
-        item = { ...file, local: true };
+        const saved = await modules.save({ action: "new", file });
+        if(process.env.KHP_AUTH && group){
+          const groupId=saved.catalog.files[saved.fileId]?.record.group_id;
+          item=catalogItems(saved,saved.catalog,dest.scope).find(r=>groupId && r.board?.record.group_id===groupId);
+          if(!item || (entryView&&!item.filesByView[entryView]))
+            throw Error("Group saved. Reopen the collection to choose a tool.");
+        }else item = { ...file, id: process.env.KHP_AUTH ? saved.fileId : file.id, local: true };
       } else {
         const kind = tool === "Mood board" ? "Moodboard" : tool;
         const type =
@@ -676,7 +784,7 @@ export function NewModule() {
             message ||
               "Could not create this module. Check your connection and try again.",
           );
-        const board = next.boards.find(
+        const board = process.env.KHP_AUTH ? next.boards.find(b=>b.id===next.fileId) : next.boards.find(
           (b) =>
             b.project === target.id &&
             b.type === type &&
@@ -687,7 +795,11 @@ export function NewModule() {
           throw Error(
             "Check the project directory for the saved module before retrying.",
           );
-        item = { board, tool };
+        item = process.env.KHP_AUTH && board.record?.group_id ?
+          catalogItems(next,next.catalog,dest.scope).find(r => r.board?.record?.group_id===board.record.group_id) :
+          { board, tool };
+        if (!item || (item.filesByView && entryView && !item.filesByView[entryView]))
+          throw Error("Group saved. Open an available tool from its collection.");
       }
       if (!openAfter) {
         finish();
@@ -790,7 +902,7 @@ export function NewModule() {
       ) : (
         !target && (
           <small>
-            This {group ? "group" : "file"} is saved in this browser.{" "}
+            {!process.env.KHP_AUTH && <>This {group ? "group" : "file"} is saved in this browser.{" "}</>}
             {dest.scope === "General"
               ? "Only you can open it until you share it."
               : "This department has no editable project for this tool."}
@@ -817,13 +929,15 @@ export function NewModule() {
   );
 }
 export function ModuleDetails() {
-  const { modal, d, modules, open, go, show } = use();
+  const { modal, d, modules, open, go, show, remote } = use();
   const { scope, moduleId } = modal;
   const [view, switchTo] = useState("details"),
     [copied, copy] = useState(false);
+  const [slot,chooseSlot]=useState(moduleId);
   const row = catalogItems(d, modules.db, scope).find((x) => x.id === moduleId);
   if (!row) return <Empty>This file is no longer available.</Empty>;
-  const item = visibleLocal(modules.db, d, moduleId);
+  const files=row.local && row.filesByView ? [...new Set(Object.values(row.filesByView))] : [];
+  const item = visibleLocal(modules.db, d, files.some(file=>file.id===slot)?slot:moduleId);
   const dest = scopes(d).find((s) => s.id === scope);
   const copyLink = async () => {
     const url = moduleHref(row, true);
@@ -851,6 +965,8 @@ export function ModuleDetails() {
           </small>
         </div>
       </div>
+      {process.env.KHP_AUTH && row.filesByView && row.board?.record?.group_id && (!row.local || row.owner===d.user) &&
+        <remote.GroupName key={row.board.record.group_id} id={row.board.record.group_id}/>}
       <div className="row wrap">
         <a
           className="btn primary"
@@ -899,7 +1015,13 @@ export function ModuleDetails() {
       </div>
       {view !== "details" &&
         (item ? (
-          <StandaloneActions file={item} view={view} />
+          <>
+            {files.length>1 && <Field label="File in group">
+              <Select label="File in group" value={item.id} onChange={chooseSlot}
+                options={files.map(file=>[file.id,file.tool])}/>
+            </Field>}
+            <StandaloneActions key={item.id+"/"+view} file={item} view={view} />
+          </>
         ) : (
           <div className="stack">
             <small>
@@ -919,7 +1041,7 @@ export function ModuleDetails() {
   );
 }
 function StandaloneActions({ file, view }) {
-  const { d, modules, show, go } = use();
+  const { d, modules, show, go, send, remote } = use();
   const [scope, choose] = useState(file.scope),
     [comment, write] = useState(""),
     [person, select] = useState(""),
@@ -928,13 +1050,29 @@ function StandaloneActions({ file, view }) {
     [busy, wait] = useState(false);
   const grant = localRole(file, id);
   const link = view === "link";
+  const [access, setAccess] = useState(null);
+  useEffect(() => {
+    if (!process.env.KHP_AUTH || grant !== "Owner") return;
+    const controller = new AbortController();
+    const {signal} = controller;
+    setAccess(null);
+    const load = link ? remote.documentLocations(file.id,signal).then(doc=>({doc})) : remote.sheetAudience(file.id,signal);
+    load.then(value => {
+      if (!signal.aborted) setAccess(value);
+    }).catch(err => { if (!signal.aborted) warn(remote.problem(err)); });
+    return () => controller.abort();
+  },[remote,file.id,link,grant]);
   async function submit(e) {
     e.preventDefault();
     wait(true);
     try {
+      if (process.env.KHP_AUTH && !link) {
+        await send({op:"sheetShare",doc:access.doc,person,role},null,null,undefined,warn);
+        return;
+      }
       await modules.save(
         link
-          ? { action: "link", id: file.id, scope }
+          ? { action: "link", id: file.id, scope, version:access?.doc.version }
           : { action: "share", id: file.id, person, role, comment },
       );
       if (link) {
@@ -958,7 +1096,12 @@ function StandaloneActions({ file, view }) {
           <Field label="Link project">
             <Select
               label="Link project"
-              options={placements(d, file.tool)
+              disabled={process.env.KHP_AUTH && !access?.doc}
+              options={process.env.KHP_AUTH ? [
+                ["General","Standalone"],
+                ...d.projects.filter(p=>access?.doc.placement_project_ids?.includes(p.id))
+                  .map(p=>["p:"+p.id,p.path || p.name]),
+              ] : placements(d, file.tool)
                 .filter((p) => !p.parent)
                 .map((p) => [
                   p.scope,
@@ -969,13 +1112,13 @@ function StandaloneActions({ file, view }) {
             />
           </Field>
           <small>
-            The file keeps its own access settings and stays in browser storage.
+            {process.env.KHP_AUTH ? "This personal file keeps its existing permissions." : "The file keeps its own access settings and stays in browser storage."}
           </small>
         </>
       ) : (
         <>
           <small>
-            {d.deployed
+            {process.env.KHP_AUTH ? grant === "Owner" ? "Review access changes before sharing this file." : "Only the owner can change access." : d.deployed
               ? "This personal file stays in your browser and account."
               : "Sharing works for preview profiles using this browser."}
           </small>
@@ -993,13 +1136,13 @@ function StandaloneActions({ file, view }) {
               <p>{r.text}</p>
             </div>
           ))}
-          {grant === "Owner" && !d.deployed && (
+          {grant === "Owner" && (process.env.KHP_AUTH ? access?.doc.id === file.id : !d.deployed) && (
             <>
               <Field label="Studio profile">
                 <Select
                   label="Studio profile"
                   first="Choose a profile"
-                  options={Object.keys(d.people)
+                  options={process.env.KHP_AUTH ? access.choices : Object.keys(d.people)
                     .filter((k) => k !== id && d.people[k].active !== false)
                     .map((k) => [k, name(k)])}
                   value={person}
@@ -1013,7 +1156,7 @@ function StandaloneActions({ file, view }) {
                 <Field label="Access">
                   <Select
                     label="Access"
-                    options={["Viewer", "Commenter", "Editor", "Remove"]}
+                    options={process.env.KHP_AUTH ? ["Viewer", "Editor", "Remove"] : ["Viewer", "Commenter", "Editor", "Remove"]}
                     value={role}
                     onChange={set}
                   />
@@ -1021,7 +1164,7 @@ function StandaloneActions({ file, view }) {
               )}
             </>
           )}
-          {grant !== "Viewer" && (
+          {!process.env.KHP_AUTH && grant !== "Viewer" && (
             <Field label="Comment">
               <input
                 value={comment}
@@ -1033,13 +1176,13 @@ function StandaloneActions({ file, view }) {
         </>
       )}
       {error && <p role="alert">{error}</p>}
-      {grant !== "Viewer" && (
+      {(process.env.KHP_AUTH ? grant === "Owner" : grant !== "Viewer") && (
         <Btn
           type="submit"
           className="primary"
-          disabled={busy || (!link && !person && !comment.trim())}
+          disabled={busy || (process.env.KHP_AUTH && (!access?.doc || (link && scope===file.scope))) || (!link && !person && !comment.trim())}
         >
-          {link ? "Save link" : "Save"}
+          {link ? "Save link" : process.env.KHP_AUTH ? "Review changes" : "Save"}
         </Btn>
       )}
     </form>

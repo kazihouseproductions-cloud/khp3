@@ -109,7 +109,7 @@ import {
   switchTimelineSequence,
   withFeedbackTimecodes,
 } from "../project/workflow";
-import { discardMediaBatch, saveMediaBatch } from "../project/storage";
+import { discardMediaBatch, saveMediaBatch, saveReviewMediaBatch } from "../project/storage";
 import { paintFrameTag } from "../review/paintFrameTag";
 import type { TaggedFrame } from "../review/frameAnnotations";
 import Inspector from "../review/Inspector";
@@ -233,8 +233,11 @@ export default function Workspace({
   const [link,setDeskLink]=useState<any>(null)
   const [linkText,setLinkText]=useState('')
   const [linkStatus,setLinkStatus]=useState('')
-  const allowEdit = canEditTimeline(session.actor);
-  useEffect(()=>{const mode=new URLSearchParams(parent.location.search).get('mode');if(permit62(mode)&&((allowEdit&&mode==='edit')||mode==='view'||mode==='review'))setPreferences(p=>({...p,mode}))},[allowEdit])
+  const allowEdit = canEditTimeline(session.actor) && !parent.qStudio.view;
+  useEffect(()=>{const mode=process.env.KHP_AUTH?parent.qStudio.requestedMode:new URLSearchParams(parent.location.search).get('mode');if(process.env.KHP_AUTH && mode==='upload' && permit62('upload') && parent.qStudio.canUpload){
+    setUploadView(true);setPreferences(p=>({...p,mode:'review',leftCollapsed:false,leftTab:'shots',reviewTimelineVisible:true,rightCollapsed:false}));return
+  }
+  if(permit62(mode)&&((allowEdit&&mode==='edit')||mode==='view'||mode==='review'))setPreferences(p=>({...p,mode}))},[allowEdit])
   const allowApprove = canApproveReview(session.actor);
   const [cinema, setCinema] = useState(false);
   const [boardMode,setBoardMode]=useState(()=>parent.qStudio.storyMode?'story':'')
@@ -247,12 +250,16 @@ export default function Workspace({
     return ()=>parent.removeEventListener('storychange',update)
   },[])
   const [transfer,report]=useState(''),linking=useRef(false)
-  async function switchBoard(mode:string){
+  async function switchBoard(mode:string,request='edit'){
     if(mode&&!permit62('story')||!mode&&!['view','edit','review','upload'].some(permit62))return false
     if(linking.current||voiceBusy||annotations.hasPending()||jobRef.current){notify('Finish the current operation first.');return false}
     linking.current=true
     try{
       if(await parent.qStudio.flushStory?.()===false)return false
+      if(process.env.KHP_AUTH){
+        if(!!mode!==!!boardMode)parent.qStudio.switchFlow(mode?'story':'cut',request)
+        return false
+      }
       pause()
       if(allowEdit&&!parent.qStudio.storyReadOnly){
        if(mode==='story'&&!boardMode)await fromEdit(ws.latest.current.project,report)
@@ -265,7 +272,7 @@ export default function Workspace({
     finally{linking.current=false;report('')}
   }
   useEffect(()=>{
-    if(!ws.ready||!allowEdit||parent.qStudio.storyReadOnly)return
+    if(process.env.KHP_AUTH||!ws.ready||!allowEdit||parent.qStudio.storyReadOnly)return
     const sync=async()=>{
      if(linking.current||boardMode)return
      linking.current=true
@@ -285,7 +292,7 @@ export default function Workspace({
     )?.[session.actor.id] ?? "member";
   const limited = !allowEdit && access !== "member";
   const commenting =
-    canReview(session.actor) && (!limited || access === "comment");
+    (!process.env.KHP_AUTH || parent.qStudio.canComment) && canReview(session.actor) && (!limited || access === "comment");
   const cleanViewer = preferences.mode === "view" || limited;
   const hidePanels = cinema || cleanViewer;
   const markers = cleanViewer
@@ -649,7 +656,7 @@ export default function Workspace({
     if (selection && !(selection.start >= 0 && selection.end > selection.start && selection.end <= duration))
       return notify("Choose a range within the current timeline.");
     try {
-      await parent.qStudio.flush?.();
+      if(await parent.qStudio.flush?.()===false)throw Error();
     } catch {
       return notify("Save the timeline before sharing this moment.");
     }
@@ -1007,8 +1014,24 @@ export default function Workspace({
           : comparisonInPoint(activeClip, version),
       };
   }
+  const activeMedia = activeClip && currentVersion(activeClip)?.mediaId;
+  const boundary = activeClip ? activeClip.start + activeClip.length : undefined;
+  const upcomingMedia = useMemo(() => {
+    if (boundary === undefined || review || comparison) return;
+    const next = visibleClipsAt(playbackProject, boundary).at(-1);
+    return next && currentVersion(next)?.mediaId;
+  }, [playbackProject, boundary, review, comparison]);
+  useEffect(() => {
+    if (!playing || buffering || !activeMedia || !upcomingMedia || !videoRef.current) return;
+    return preload.watch(videoRef.current, activeMedia, upcomingMedia);
+  }, [playing, buffering, activeMedia, upcomingMedia, preload]);
   parent.qStudio.time=time
   parent.qStudio.clip=activeClip?.id
+  if(process.env.KHP_AUTH)parent.qStudio.moment=(at:number)=>{
+    if(!Number.isFinite(at))return
+    const clip=visibleClipsAt(playbackProject,at).filter(c=>!c.spacer).at(-1)
+    return clip?{name:clip.name,id:clip.id,at}:undefined
+  }
   const seekFeedback = useCallback(
     (id: string, panel?: "editor" | "inspector") => {
       const p = ws.latest.current.project,
@@ -1285,7 +1308,7 @@ export default function Workspace({
       };
       paintFrameTag(canvas.getContext("2d")!, tag);
       const painted = await png(canvas);
-      ids = await saveMediaBatch([painted, base]);
+      ids = await saveReviewMediaBatch([painted, base]);
       const saved = ws.edit(
         "Feedback placed",
         `Placed feedback on ${shotCode(clip.name).label}`,
@@ -2159,6 +2182,11 @@ export default function Workspace({
     setExportWaiting(serverExport);
     setJob(kind === "feedback" ? "Preparing feedback…" : "Preparing videos…");
     try {
+      let prepared;
+      if(process.env.KHP_AUTH && kind!=="preload"){
+        await ws.flush();
+        prepared=await parent.qStudio.prepareExport(kind,selected,ctrl.signal);
+      }
       if (kind === "preload") {
         const layer = project.layers.some((layer) => layer.id === activeLayerId)
           ? activeLayerId
@@ -2177,7 +2205,9 @@ export default function Workspace({
       } else if (kind === "feedback") {
         await ws.flush();
         ctrl.signal.throwIfAborted();
-        const snapshot = backendEnabled
+        const snapshot = prepared
+          ? {revision:prepared.sequence,project:{...ws.latest.current.project,feedback:prepared.feedback}}
+          : backendEnabled
           ? await serverApi.request<{ revision: number; project: Project }>(
               `${projectsUrl}/${encodeURIComponent(projectId)}/timeline`,
               { signal: ctrl.signal },
@@ -2194,11 +2224,12 @@ export default function Workspace({
           {
             projectId,
             revision: snapshot.revision,
-            storage: backendEnabled ? "server" : "browser",
+            storage: prepared || backendEnabled ? "server" : "browser",
             exporterId: session.actor.id,
           },
           setJob,
           ctrl.signal,
+          prepared?.check,
         );
         notify(`Exported ${count} feedback ${count === 1 ? "pin" : "pins"}.`);
       } else {
@@ -2224,6 +2255,7 @@ export default function Workspace({
             ctrl.signal,
             preferences.burnOverlay ? preferences.informationFields : [],
             kind==="range" ? range??undefined : undefined,
+            prepared?.check,
           );
         notify("Export finished.");
       }
@@ -2677,9 +2709,9 @@ export default function Workspace({
           setMode={async m=>{
 
 
-            if(await switchBoard(''))applyWorkspaceMode(m)
+            if(await switchBoard('',m))applyWorkspaceMode(m)
           }}
-          upload={commenting?async()=>{if(await switchBoard('')){applyWorkspaceMode('review');setUploadView(true);setPreferences(p=>({...p,leftCollapsed:false,leftTab:'shots',reviewTimelineVisible:true,rightCollapsed:false}))}}:undefined}/>
+          upload={(process.env.KHP_AUTH?parent.qStudio.canUpload:commenting)?async()=>{if(await switchBoard('',process.env.KHP_AUTH?'upload':'review')){applyWorkspaceMode('review');setUploadView(true);setPreferences(p=>({...p,leftCollapsed:false,leftTab:'shots',reviewTimelineVisible:true,rightCollapsed:false}))}}:undefined}/>
       </header>
       <div style={{position:'relative',flex:1,minHeight:0}}><Story/>{syncNotice}</div>
     </div>
@@ -4965,7 +4997,8 @@ function defaultPrevented(e: KeyboardEvent) {
           "textarea,select,[role=textbox],dialog[open],[popover]:popover-open",
         ))) ||
     (el instanceof HTMLInputElement &&
-      !["range", "checkbox", "radio", "button"].includes(el.type)) ||
+      ((!["range", "checkbox", "radio", "button"].includes(el.type)) ||
+       (process.env.KHP_AUTH && el.type==="range" && e.key.startsWith("Arrow")))) ||
     (e.code === "Space" && el instanceof HTMLElement && !!el.closest("button"))
   );
 }

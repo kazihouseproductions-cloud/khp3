@@ -5,8 +5,8 @@ import { canUploadToShot } from "./shotWorkflow.ts";
 type Actor = { id?: string; role: string };
 
 export const canEditTimeline = (actor: Actor) => actor.role === "Admin" || actor.role === "Executive";
-export const canApproveReview = (actor: Actor) => canEditTimeline(actor);
-export const canCompleteReview = (actor: Actor) => actor.role === "Admin";
+export const canApproveReview = (actor: Actor) => process.env.KHP_AUTH ? parent.qStudio.canApprove : canEditTimeline(actor);
+export const canCompleteReview = (actor: Actor) => process.env.KHP_AUTH ? parent.qStudio.canComplete : actor.role === "Admin";
 
 const DEFAULT_STAGES: StageDefinition[] = [
   { id: "Not Set", label: "Storyboard", color: "#8492a6" },

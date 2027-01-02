@@ -1,10 +1,23 @@
 // @ts-check
 export const sortOptions = ["Group by type", "Newer messages"];
 
+export function savedMessageSort(user) {
+  try {
+    const value = localStorage.getItem("khp/messages/sort/v1/" + user);
+    if (sortOptions.includes(value)) return value;
+  } catch {
+    // Storage may be unavailable in private browsing.
+  }
+  return "Newer messages";
+}
+
 export function conversationList(d, user, name, sort, favorites = {}) {
   // Replies and edits can arrive out of order. Use the most recent post
   // timestamp in each visible conversation, independent of transport order.
   const latest = new Map();
+  for (const [key, channel] of Object.entries(d.conversations || {})) {
+    if (channel.last_at) latest.set(key, Date.parse(channel.last_at));
+  }
   for (const { project, at } of d.posts) {
     if (at > (latest.get(project) || 0)) latest.set(project, at);
   }

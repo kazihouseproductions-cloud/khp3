@@ -17,7 +17,7 @@ import {
   plural,
   matches,
 } from "./shared";
-import { day } from "./seed.mjs";
+import { day } from "./business-date.mjs";
 import "./staff.css";
 
 const hm = (m) => Math.floor(m / 60) + "h " + (m % 60) + "m";
@@ -72,7 +72,7 @@ export function EditProfile() {
         </b>
         <small>
           {me.accessRole} access
-          {d.personal.email ? " · " + d.personal.email : ""}
+          {d.personal?.email ? " · " + d.personal.email : ""}
         </small>
         <small>Admins manage job titles, departments and permissions.</small>
       </div>
@@ -108,13 +108,14 @@ export function StaffMetrics({ person }) {
           <strong>{shift?.state || "Exempt"}</strong>
           {shift ? (
             <small>
-              {shift.last
+              {shift.lastDay ? [shift.mode,dates(shift.lastDay)].filter(Boolean).join(" · ") : shift.last
                 ? [shift.mode, dates(shift.last), time(shift.last)].join(" · ")
                 : "No punches yet"}
             </small>
           ) : (
             <small>Attendance isn’t required</small>
           )}
+          {process.env.KHP_AUTH && shift?.finished!=null && <small>{plural(shift.finished,"completed shift")} · Last 30 days</small>}
           {shift && (
             <small>
               {shift.days
@@ -280,7 +281,8 @@ function exportRows(rows) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function Accounts() {
-  const { d, open } = use();
+  const { d, open, remote } = use();
+  const [exporting, confirmExport] = useState(false);
   const [month, select] = useState(day().slice(0, 7)),
     [query, filter] = useState("");
   if (!d.finance) return <Empty>Page unavailable.</Empty>;
@@ -303,8 +305,9 @@ export function Accounts() {
           <>
             <Btn
               icon={Download}
-              disabled={!rows.length}
-              onClick={() => exportRows(rows)}
+              disabled={!rows.length || (process.env.KHP_AUTH && !!query)}
+              title={process.env.KHP_AUTH && query ? "Clear the search to export the selected month" : undefined}
+              onClick={() => process.env.KHP_AUTH ? confirmExport(true) : exportRows(rows)}
             >
               Export CSV
             </Btn>
@@ -320,6 +323,8 @@ export function Accounts() {
       >
         Accounts
       </Heading>
+      {process.env.KHP_AUTH && exporting && <CashExport month={month} close={() => confirmExport(false)} />}
+      {process.env.KHP_AUTH && d.cashExport && <remote.Export key={d.cashExport.id} initial={d.cashExport} />}
       <div className="panel box stack">
         <div className="between wrap">
           <div className="spBar">
@@ -403,6 +408,33 @@ export function Accounts() {
   );
 }
 
+function CashExport({ month, close }) {
+  const { send, busy } = use();
+  const [error, warn] = useState("");
+  return <form className="panel box stack" onSubmit={async e => {
+    e.preventDefault();
+    const password = e.currentTarget.elements.password.value;
+    e.currentTarget.reset();
+    const range = {};
+    if (month) {
+      range.start = month + "-01";
+      const [year, m] = month.split("-").map(Number);
+      range.end = new Date(Date.UTC(year, m, 0)).toISOString().slice(0,10);
+    }
+    if (await send({ op: "journal", export: range, password }, null, null, undefined, warn)) close();
+  }}>
+    <h3>Export {month || "all entries"} · CSV</h3>
+    <Field label="Current password">
+      <input required type="password" autoComplete="current-password" name="password" />
+    </Field>
+    {error && <p role="alert">{error}</p>}
+    <div className="row">
+      <Btn onClick={close}>Cancel</Btn>
+      <Btn disabled={busy} type="submit" className="primary">Prepare export</Btn>
+    </div>
+  </form>;
+}
+
 export function JournalForm() {
   const { modal, d, send, show, busy } = use();
   const [kind, choose] = useState("Expense"),
@@ -417,8 +449,9 @@ export function JournalForm() {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.currentTarget));
         const payload = entry
-          ? { void: entry.id, reason: f.reason }
+          ? { void: entry.id, reason: f.reason, ...(process.env.KHP_AUTH ? { password: f.password } : {}) }
           : { ...f, kind, cents: Math.round(Number(f.amount) * 100) };
+        if (process.env.KHP_AUTH && entry) e.currentTarget.elements.password.value = "";
         if (
           await send(
             { op: "journal", ...payload },
@@ -440,6 +473,9 @@ export function JournalForm() {
           <Field label="Reason for voiding">
             <input required name="reason" maxLength={160} />
           </Field>
+          {process.env.KHP_AUTH && <Field label="Current password">
+            <input required type="password" autoComplete="current-password" name="password" />
+          </Field>}
         </>
       ) : (
         <>

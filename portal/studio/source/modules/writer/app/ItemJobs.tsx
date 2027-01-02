@@ -29,12 +29,14 @@ export function ItemJobs({request,department,departments=[],itemKey,name,readOnl
  const f=e.currentTarget,x=f.elements
  const rows=x.names.value.split('\n').map(v=>v.trim()).filter(Boolean).map(name=>({key:itemKey,name,dept:x.dept.value}))
  setSaving(true)
- try{if(await q.make59(rows,x.who.value,x.group.checked?name:'',x.due.value,+x.hours.value)){toggle('');report('');set(q.related(itemKey))}else report('Could not save. Try again.')}catch(e){report(e.message)}finally{setSaving(false)}
+ try{const saved=await q.make59(rows,x.who.value,x.group.checked?name:'',x.due.value,process.env.KHP_AUTH?x.hours.value:+x.hours.value)
+ if(process.env.KHP_AUTH&&saved===null)return
+ if(saved){toggle('');report('');set(q.related(itemKey))}else report('Could not save. Try again.')}catch(e){report(e.message)}finally{setSaving(false)}
  }}>
  <small>{primary?'New tasks will be related.':'The first task will be primary. Additional tasks will be related.'}</small>
  <div style={{display:'flex',justifyContent:'space-between'}}><strong>New tasks</strong><button type="button" onClick={()=>toggle('')}>×</button></div><textarea required placeholder="One task per line" name="names" aria-label="Tasks, one per line" defaultValue={name} rows={3}/><label><input type="checkbox" name="group"/> Group under {name}</label>
  <label>Department <select name="dept" defaultValue={department||''}><option value="">Project default</option>{[...new Set([department,...departments].filter(Boolean))].map(d=><option key={d}>{d}</option>)}</select></label>
- <label>Assign to <select name="who"><option value="">Unassigned</option>{q.people.map(n=><option key={n}>{n}</option>)}</select></label><label>Due <input type="date" name="due"/></label><label>Hours per task <input type="number" min="0" step=".25" name="hours"/></label>
+ <label>Assign to <select name="who" disabled={process.env.KHP_AUTH&&!q.sceneSchedule}>{(!process.env.KHP_AUTH||q.sceneSchedule)&&<option value="">Unassigned</option>}{process.env.KHP_AUTH?(q.sceneOwners||[]).map(p=><option key={p.id} value={p.id}>{p.name}</option>):q.people.map(n=><option key={n}>{n}</option>)}</select></label><label>Due <input type="date" name="due" disabled={process.env.KHP_AUTH&&!q.sceneSchedule}/></label><label>Hours per task <input type="number" min="0" step=".25" name="hours"/></label>
  <button type="submit" disabled={saving}>Create tasks</button></form>}
  {!readOnly&&mode==='link'&&<form onSubmit={async e=>{
    e.preventDefault();e.stopPropagation()
@@ -42,11 +44,13 @@ export function ItemJobs({request,department,departments=[],itemKey,name,readOnl
    const fields=new FormData(e.currentTarget)
    setSaving(true)
    try{
-     if(await q.linkTask([itemKey],fields.get('task'),fields.has('primary'))){toggle('');report('');set(q.related(itemKey))}
+     const saved=await q.linkTask([itemKey],fields.get('task'),fields.has('primary'))
+     if(process.env.KHP_AUTH&&saved===null)return
+     if(saved){toggle('');report('');set(q.related(itemKey))}
      else report('Check task access and primary links.')
    }catch(e){report(e.message)}finally{setSaving(false)}
  }}>
-   <select style={{width:'100%'}} name="task" aria-label="Connect to an existing task" required defaultValue=""><option value="">Connect to an existing task</option>{q.available59().map(t=><option key={t.id} value={t.id} disabled={primary?.id===t.id}>{t.title}{t.bound?' · Related only':''}</option>)}</select>
+   <select style={{width:'100%'}} name="task" aria-label="Connect to an existing task" required defaultValue=""><option value="">Connect to an existing task</option>{q.available59(itemKey).map(t=><option key={t.id} value={t.id} disabled={primary?.id===t.id}>{t.title}{t.bound?' · Related only':''}</option>)}</select>
    {!primary&&<label><input type="checkbox" name="primary"/> Make primary and sync item fields</label>}
    <button type="submit" disabled={saving}>Link task</button>
  </form>}

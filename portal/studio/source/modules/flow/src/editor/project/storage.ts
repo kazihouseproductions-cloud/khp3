@@ -382,10 +382,31 @@ export async function deleteProjectFile(id: string, mayDelete: () => boolean) {
   }
 }
 
+export async function saveReviewMediaBatch(blobs: Blob[],signal?:AbortSignal):Promise<string[]> {
+  if (!process.env.KHP_AUTH) return saveMediaBatch(blobs,signal);
+  const ids:string[]=[];
+  for(const blob of blobs) {
+    signal?.throwIfAborted();
+    ids.push(await (parent as any).qStudio.uploadFeedback(blob,signal));
+  }
+  return ids;
+}
+export async function saveReviewMedia(blob:Blob) {
+  return (await saveReviewMediaBatch([blob]))[0];
+}
+
 export async function saveMediaBatch(
   blobs: Blob[],
   signal?: AbortSignal,
-): Promise<string[]> {return Promise.all(blobs.map(b=>parent.qStudio.upload(b)));
+): Promise<string[]> {
+  if (parent.qStudio?.upload) {
+    const ids: string[] = [];
+    for (const blob of blobs) {
+      signal?.throwIfAborted();
+      ids.push(await parent.qStudio.upload(blob, signal));
+    }
+    return ids;
+  }
   if (backendEnabled) {
     const { uploadSceneFile } = await import("../media/serverMedia");
     const scope = mediaScope();
@@ -427,7 +448,7 @@ export async function saveMedia(blob: Blob) {
   return (await saveMediaBatch([blob]))[0];
 }
 export async function discardMediaBatch(ids: string[]): Promise<void> {
-  if (backendEnabled) return; // Verified server uploads remain available after a placement conflict.
+  if (process.env.KHP_AUTH || backendEnabled) return; // Verified server uploads remain available after a placement conflict.
   if (!ids.length) return;
   const db = await database();
   await new Promise<void>((resolve, reject) => {
@@ -443,7 +464,12 @@ export async function discardMediaBatch(ids: string[]): Promise<void> {
     if (url) URL.revokeObjectURL(await url);
   }
 }
-export async function mediaUrl(id: string): Promise<string> {if(id.startsWith("/media/"))return id;
+export async function mediaUrl(id: string): Promise<string> {
+  if (process.env.KHP_AUTH) {
+    if (/^\/api\/v1\/files\/[a-f0-9-]{36}\/versions\/[a-f0-9-]{36}\/content$/.test(id)) return id;
+    throw Error("Choose a verified Portal version.");
+  }
+  if(id.startsWith("/media/"))return id;
   if (backendEnabled) return "/media/" + encodeURIComponent(id) + "/playback";
   const cached = urls.get(id);
   if (cached) return cached;

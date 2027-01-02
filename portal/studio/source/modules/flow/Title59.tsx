@@ -17,9 +17,23 @@ export function Title59({target,close,apply}){
  async function submit(){
  wait(true)
  try{
- const png=await new Promise(r=>canvas.current.toBlob(r))
+ let surface=canvas.current
+ if(process.env.KHP_AUTH){
+   const q=parent.qStudio
+   if(!q.canUpload)throw Error("Creating a title requires Edit and Upload access.")
+   // Keep the same design canvas and encode against the cut's inspected
+   // geometry. A title belongs to the current shot, including after reload.
+   const clips=q.read().clips,track=clips.find(c=>c.id===target?.id)??clips.find(c=>c.active)
+   const movie=track?.takes.find(t=>t.id===track.active)?.movie
+   if(movie && (movie.width!==surface.width || movie.height!==surface.height)){
+     surface=document.createElement("canvas")
+     surface.width=movie.width;surface.height=movie.height
+     surface.getContext("2d").drawImage(canvas.current,0,0,movie.width,movie.height)
+   }
+ }
+ const png=await new Promise(r=>surface.toBlob(r))
  const movie=await prepareSourceFile(new File([png],'Title.png',{type:'image/png'}),new AbortController().signal)
- const url=await parent.qStudio.upload(movie)
+ const url=process.env.KHP_AUTH?await parent.qStudio.uploadTitle(movie,target?.id):await parent.qStudio.upload(movie)
  apply(style,url,canvas.current.toDataURL());close()
  }catch(e){warn(e.message);wait(false)}
  }

@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import type * as Y from 'yjs'
+import {projectThumbnail} from './ProjectPDF'
 import {pdfChunksOf} from './projectData'
 import type {TreatmentRow} from './treatments'
 import type {PDFRegion} from './documentReferenceClips'
@@ -23,6 +24,10 @@ export function DocumentClipThumbnail({doc,row,page,region,title}:{doc:Y.Doc;row
     setSrc('')
     if(!shown||!hash||!Number.isSafeInteger(size)||size<1||size>32*1024*1024||!Number.isInteger(count)||count<1||count>171)return
     let live=true,busy=false
+    if(process.env.KHP_AUTH){
+      void projectThumbnail(row,page,region).then(next=>{if(live)setSrc(next)}).catch(()=>{})
+      return ()=>{live=false}
+    }
     const chunks=pdfChunksOf(doc)
     const read=()=>{
       const data=new Uint8Array(size);let offset=0

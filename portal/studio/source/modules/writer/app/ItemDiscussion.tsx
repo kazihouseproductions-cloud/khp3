@@ -57,7 +57,7 @@ function suggestedItemQuery(doc:Y.Doc,filename:string){
   const match=referenceOptions(doc,'asset').map(row=>row.label).filter(name=>stem.includes(' '+name.toLowerCase()+' ')).sort((a,b)=>b.length-a.length)[0]
   return match||''
 }
-type ComposerProps={draftId?:string;label:string;submit:(text:string,refs:MessageRef[],images:DraftImage[],onStored?:(messageId:string)=>void)=>boolean|string|null;reply?:boolean;doc?:Y.Doc;me?:Writer;threadId?:string;assetKey?:string}
+type ComposerProps={draftId?:string;label:string;submit:(text:string,refs:MessageRef[],images:DraftImage[],onStored?:(messageId:string)=>void)=>boolean|string|null|Promise<boolean>;reply?:boolean;doc?:Y.Doc;me?:Writer;threadId?:string;assetKey?:string}
 export function Composer(props:ComposerProps){
   const me=props.me||(props.doc&&contentWriter(props.doc))
   const key=JSON.stringify([props.doc?.guid,me?.id,props.draftId||props.label])
@@ -84,13 +84,16 @@ function ComposerFields({label,submit,reply=false,doc,me,threadId,assetKey,draft
   const image=doc&&preview?discussionImage(doc,preview):undefined
   const assignee=people.find(p=>p.id===draft.task?.assignee.id)
   const text=value.trim()||draft.task?.title.trim()||''
-  const ready=!upload.pending&&(!!text||refs.length>0||files.length>0)&&(!draft.task||!!assignee&&!!text&&!loading)
-  function post(){
+  const [sending,setSending]=useState(false)
+  const ready=!sending&&!upload.pending&&(!!text||refs.length>0||files.length>0)&&(!draft.task||!!assignee&&!!text&&!loading)
+  async function post(){
     if(!ready)return
     let stored=''
     const tagged=doc?addItemTagRefs(doc,text,refs,draft.itemTags):{refs,tags:[]}
     const linked=tagged.refs
-    const result=submit(text,linked,files,messageId=>{stored=messageId})
+    const pending=submit(text,linked,files,messageId=>{stored=messageId})
+    if(typeof pending==='object'&&pending!==null)setSending(true)
+    const result=typeof pending==='object'&&pending!==null?await pending.catch(()=>false).finally(()=>setSending(false)):pending
     if(!result){setFailed(true);return}
     const source=typeof result==='string'?result:threadId
     const messageId=stored||(typeof result==='string'?result.slice(result.indexOf(':')+1):'')
@@ -258,8 +261,8 @@ export function ScopeMessages({doc,scope,me,readOnly,sourceCard,label='Add a com
        if(share==='Project Messages')q.boardSharing.add(key);else q.boardSharing.delete(key)
        setShareCard(share)
        setExtraTopics([])
-     }}><option value="board">Board only</option><option value="Project Messages">Project Messages</option>
-       {q.discussionChannels().filter(q.teamRoute).map(name=><option key={name} value={name}>{name}</option>)}
+     }}><option value="board">Board only</option><option disabled={process.env.KHP_AUTH&&!q.projectMessages} value="Project Messages">Project Messages</option>
+       {(!process.env.KHP_AUTH||q.projectMessages)&&q.discussionChannels().filter(q.teamRoute).map(name=><option key={name} value={name}>{name}</option>)}
      </select></label>:
      <RouteRow label="Post to" values={post} readOnly={readOnly} change={next=>routes.set('out/'+key,next)} manage={useItemRoutes?()=>q.editThreads(key):undefined}/>}
      {projectCard&&shareCard==="Project Messages"&&<RouteRow label="More topics" values={extraTopics} readOnly={readOnly} change={setExtraTopics}/>}
@@ -282,6 +285,7 @@ export function ScopeMessages({doc,scope,me,readOnly,sourceCard,label='Add a com
     })}</RecentMessages>
     {!readOnly&&teamOnly&&<Composer key={JSON.stringify(post)} label="Team message" submit={(body,refs,images)=>{
       // No document, task, mentions or local thread for a team-only message.
+      if(process.env.KHP_AUTH)return q.discuss(key,body,'team:'+crypto.randomUUID(),images,post,sourceCard)
       void q.discuss(key,body,'team:'+crypto.randomUUID(),images,post,sourceCard)
       return true
     }}/>}

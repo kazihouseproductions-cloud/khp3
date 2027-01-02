@@ -7,7 +7,7 @@ import React, {
 } from "react";
 import {
   ArrowUpRight,
-  MessageCircleQuestion,
+  Bot,
   Send,
   X,
   Ellipsis,
@@ -22,12 +22,21 @@ import { boardRoute } from "./space-directory";
 import { savedTool } from "./module-model.mjs";
 import {
   capabilities,
+  promptProjects,
   canLead,
   source,
   eligible,
   reference,
 } from "./ai-model.mjs";
-import { aiRequest, requestKey } from "./ai-client.mjs";
+import { aiRequest } from "./ai-client.mjs";
+const requestKey=()=>crypto.randomUUID();
+import {
+  workspaceAnswer,
+  withoutProject,
+  reviewChange,
+  taskChange,
+  changeMemory,
+} from "./ai-workspace.mjs";
 
 const checkedAt = (t) => dates(t) + " · " + time(t);
 const name = (d, k) => d.people[k]?.name || "Owner unavailable";
@@ -35,11 +44,14 @@ const name = (d, k) => d.people[k]?.name || "Owner unavailable";
 export function AskButton({ task = undefined, mobile = false }) {
   const { assistant, d } = use();
   const c = capabilities(d);
-  if (!c.ask || (task && !c.projects.some((p) => p.id === task.project)))
+  if (
+    (!process.env.KHP_AUTH && !c.ask && !c.local) ||
+    (!process.env.KHP_AUTH && task && !c.projects.some((p) => p.id === task.project))
+  )
     return null;
   return (
     <Btn
-      icon={MessageCircleQuestion}
+      icon={Bot}
       className={mobile ? "askMore ghost" : task ? "" : "askTop ghost"}
       onClick={() =>
         assistant.current?.show(
@@ -47,13 +59,16 @@ export function AskButton({ task = undefined, mobile = false }) {
         )
       }
     >
-      {task ? "Ask about this task" : "Ask QBoard"}
+      {task ? "Ask about this task" : "KHP Chatbot"}
     </Btn>
   );
 }
 export function MemorySettings() {
+  const { remote } = use();
+  if (process.env.KHP_AUTH) return <remote.MemorySettings />;
   const { d, assistant } = use();
-  if (!capabilities(d).memory) return null;
+  const c = capabilities(d);
+  if (!c.memory && !c.local) return null;
   return (
     <section className="panel box">
       <div className="between">
@@ -63,29 +78,54 @@ export function MemorySettings() {
         </Btn>
       </div>
       <p className="aiHint">
-        Review, edit or forget personal preferences. Open project decisions from
-        Ask QBoard.
+        Review, edit or forget personal preferences in KHP Chatbot.
+        {c.local && " Preferences last until you reload this page."}
       </p>
     </section>
   );
 }
+export function AssistantHeading({ close }) {
+  return (
+        <div className="aiHead">
+          <Bot size={21} aria-hidden="true" />
+          <h2 id="ai-heading">KHP Chatbot</h2>
+          <Btn
+            className="ghost"
+            icon={X}
+            label="Close assistant"
+            onClick={close}
+          />
+        </div>
+  );
+}
+
 export function Assistant({ control }) {
-  const { d, p, tab, sub, page, modal } = use();
-  const c = capabilities(d);
+  const { d, p, pid, tab, sub, page, modal, remote } = use();
+  const c = process.env.KHP_AUTH ? {ask:true,projects:d.projects} : capabilities(d);
+  const Content=process.env.KHP_AUTH?remote.WorkspaceChat:Conversation;
   const box = useRef(null),
     opener = useRef(null),
     back = useRef(null),
     record = useRef(null);
   const [active, setActive] = useState(false);
-  const [scope, choose] = useState(""),
+  const [scope, choose] = useState("*"),
     [selection, select] = useState(null),
     [memory, setMemory] = useState("");
   const [serial, restart] = useState(0);
   const origin = useRef(null),
-    awaiting = useRef(false);
-  const current = source(d, scope, selection);
+    awaiting = useRef(false),
+    nextQuestion = useRef(""),
+    // This component remounts on account or access changes. No local
+    // preferences or project notes are stored in the shared workspace.
+    sessionMemory = useRef(new Map());
+  const current = process.env.KHP_AUTH ? selection : source(d, scope, selection);
   function close() {
     box.current?.close();
+    if(process.env.KHP_AUTH){
+      awaiting.current=false;
+      nextQuestion.current="";
+      origin.current=null;
+    }
     setActive(false);
     const el = opener.current;
     if (el?.isConnected) el.focus({ preventScroll: true });
@@ -96,21 +136,27 @@ export function Assistant({ control }) {
         .item(4)
         ?.focus({ preventScroll: true });
   }
-  function change(project, r = null) {
-    if (scope !== project) restart((n) => n + 1);
+  function change(project, r = null, question = "") {
+    nextQuestion.current = question;
+    if (scope !== project || question) restart((n) => n + 1);
     choose(project);
     select(r);
     setMemory("");
   }
   function show(options = {}) {
-    const project = options.selection?.project || options.project || p?.id;
-    const target = c.projects.some((x) => x.id === project) ? project : "";
+    const project =
+      options.selection?.project ||
+      options.project ||
+      p?.id ||
+      (pid.startsWith("p:") ? pid.slice(2) : undefined);
+    const target = c.projects.some((x) => x.id === project) ? project : "*";
     const r =
       options.selection ||
       (page === "Projects" && tab === "Task"
         ? { kind: "task", id: sub, project }
         : null);
-    if (!c.ask || (options.selection && !source(d, target, r))) return;
+    if (!process.env.KHP_AUTH && ((!c.ask && !c.local) || (options.selection && !source(d, target, r))))
+      return;
     opener.current = document.activeElement;
     back.current = null;
     if (!awaiting.current) {
@@ -119,7 +165,7 @@ export function Assistant({ control }) {
         options.selection ||
         options.memory
       )
-        change(target, source(d, target, r) ? r : null);
+        change(target, process.env.KHP_AUTH || source(d, target, r) ? r : null);
       origin.current = location.hash;
       setMemory(options.memory || "");
     }
@@ -144,13 +190,23 @@ export function Assistant({ control }) {
     if (!active || !box.current) return;
     box.current.showModal();
     box.current
-      .querySelector(scope ? "textarea, .aiMemory button" : "select")
+      .querySelector("textarea, .aiMemory button")
       ?.focus({ preventScroll: true });
   }, [active, scope, memory]);
   useEffect(() => {
     if (selection && !current) change(scope);
   }, [selection, current]);
-  if (!c.ask) return null;
+  useEffect(()=>{
+    if(!process.env.KHP_AUTH || !active)return;
+    const hidden=()=>{if(document.hidden)close();};
+    document.addEventListener("visibilitychange",hidden);
+    window.addEventListener("pagehide",close);
+    return ()=>{
+      document.removeEventListener("visibilitychange",hidden);
+      window.removeEventListener("pagehide",close);
+    };
+  },[active]);
+  if (!c.ask && !c.local) return null;
   return (
     <dialog
       className="aiPanel"
@@ -165,18 +221,9 @@ export function Assistant({ control }) {
       }}
     >
       <div className="aiLayout">
-        <div className="aiHead">
-          <MessageCircleQuestion size={19} />
-          <h2 id="ai-heading">Ask QBoard</h2>
-          <Btn
-            className="ghost"
-            icon={X}
-            label="Close assistant"
-            onClick={close}
-          />
-        </div>
+        <AssistantHeading close={close} />
         <React.Fragment key={serial}>
-          <Conversation
+          {(!process.env.KHP_AUTH || active) && <Content View={Conversation}
             {...{
               scope,
               selection: current ? selection : null,
@@ -187,6 +234,8 @@ export function Assistant({ control }) {
               active,
               close,
               awaiting,
+              nextQuestion,
+              sessionMemory,
             }}
             reset={() => restart((n) => n + 1)}
             follow={(dest, open) => {
@@ -195,7 +244,7 @@ export function Assistant({ control }) {
               close();
               open();
             }}
-          />
+          />}
         </React.Fragment>
       </div>
     </dialog>
@@ -250,8 +299,10 @@ function Conversation({
   follow,
   close,
   awaiting,
+  nextQuestion,
+  sessionMemory,
 }) {
-  const { d, open, update, desk, offline } = use();
+  const { d, open, update, desk, offline, send, chat } = use();
   const c = capabilities(d),
     actor = c.demo ? d.user : undefined;
   const p = c.projects.find((x) => x.id === scope),
@@ -272,8 +323,22 @@ function Conversation({
     alive = useRef(true),
     scroll = useRef(null),
     composer = useRef(null);
-  const request = (path, body = undefined, signal = undefined) =>
-    aiRequest(actor, path, body, signal);
+  const request = (path, body = undefined, signal = undefined) => {
+    if (!c.ask) throw Error("AI service unavailable.");
+    return process.env.KHP_AUTH ? chat.request(path,body,signal) : aiRequest(actor, path, body, signal);
+  };
+  const readMemory = (project) => {
+    const data = sessionMemory.current.get(project) || {
+      enabled: true,
+      entries: [],
+    };
+    return {
+      ...data,
+      entries: data.entries.filter(
+        (e) => !e.source || source(d, project, e.source),
+      ),
+    };
+  };
   const locked = !!busy || !!uncertain;
   useLayoutEffect(() => {
     awaiting.current = !!uncertain || !!proposal;
@@ -291,13 +356,26 @@ function Conversation({
     };
   }, []);
   useEffect(() => {
-    if (!active || !memory) {
+    // Start a separate conversation on a project switch. Never reuse the
+    // previous selection, log or outstanding response in the new context.
+    if (nextQuestion.current) {
+      const prompt = nextQuestion.current;
+      nextQuestion.current = "";
+      ask(prompt, {}, true);
+    }
+  }, []);
+  useEffect(() => {
+    if (process.env.KHP_AUTH || !active || !memory) {
       list(null);
       return;
     }
     const controller = new AbortController();
     list(null);
     fail("");
+    if (c.local) {
+      list(readMemory(personal ? "" : scope));
+      return;
+    }
     request(
       "memories" + (personal ? "" : "?project=" + encodeURIComponent(scope)),
       undefined,
@@ -352,6 +430,8 @@ function Conversation({
     }
   }
   async function reload() {
+    if(process.env.KHP_AUTH)return chat.refresh();
+    if(!process.env.KHP_AUTH){
     const r = await fetch(endpoint, { cache: "no-store" });
     if (!r.ok) throw Error();
     const data = await r.json();
@@ -359,6 +439,7 @@ function Conversation({
     if (alive.current) {
       update(data);
       desk.acceptProjection(data);
+    }
     }
   }
   function form(intent, extra = {}) {
@@ -379,23 +460,40 @@ function Conversation({
       ...extra,
     });
   }
-  function ask(text, choice = {}) {
+  function ask(text, choice = {}, resolved = false) {
     const q = text.trim();
-    if (!q || !scope || locked) return;
-    if (offline && !c.demo) return fail("Assistant unavailable");
+    if (!q || locked || draft) return;
+    if (offline && !c.demo && !c.local) return fail("Assistant unavailable");
     write("");
+    fail("");
     toggle(false);
+    if (!resolved && !choice.person && !choice.selection) {
+      const matches = promptProjects(c.projects, q);
+      if (matches.length > 1)
+        return append({ question: q, projects: matches.map((x) => x.id) });
+      const target = matches[0]?.id;
+      if (target && target !== scope) return change(target, null, q);
+    }
     const remember = q.match(/^remember(?: that)?\s+(.+)/i);
-    if (remember && c.memory) return form("memory", { text: remember[1] });
-    const create = q.match(
+    if(process.env.KHP_AUTH && remember)return switchView("personal");
+    if (remember && (c.memory || c.local))
+      return form("memory", { text: remember[1] });
+    const command = /^(create|add|new|assign|reassign)\b/i.test(q)
+      ? withoutProject(q, p)
+      : q;
+    const create = command.match(
       /^(?:create|add|new)(?: a)? task(?: called| named|:)?\s*(.*)/i,
     );
-    const assign = q.match(/^(?:re)?assign\s+(.+?)\s+to\s+(.+)/i);
-    if ((create || assign) && c.actions) {
+    const assign = command.match(/^(?:re)?assign\s+(.+?)\s+to\s+(.+)/i);
+    if ((create || assign) && (c.actions || c.local)) {
       if (!p) {
         write(q);
-        return fail("Choose one project for task changes.");
+        return fail(
+          "Include the project name in your request for this task change.",
+        );
       }
+      if (assign && !d.rights.includes("manage"))
+        return fail("Only managers can reassign tasks.");
       const who = assign?.[2] || create[1].match(/\s+to\s+(.+)$/i)?.[1];
       const matches = who
         ? eligible(d, p).filter((k) =>
@@ -424,14 +522,17 @@ function Conversation({
     if (choice.selection && source(d, scope, choice.selection))
       select(choice.selection);
     run("Searching tasks and project briefs", async () => {
-      const r = await request("turns", {
+      const turn = {
         conversation,
         project: scope,
         question: q,
         selection,
         ...choice,
         requestId: requestKey(),
-      });
+      };
+      const r = !process.env.KHP_AUTH && c.local
+        ? workspaceAnswer(d, turn, readMemory)
+        : await request("turns", turn);
       if (!alive.current) return;
       const valid = r.sources?.every((item) => source(d, scope, item));
       if (r.answer && !valid) return fail("No supporting source found");
@@ -464,6 +565,12 @@ function Conversation({
         requestId: requestKey(),
         conversation,
       };
+      if (c.local || process.env.KHP_AUTH) {
+        const v = reviewChange(d, payload, readMemory);
+        review({ ...v, requestId: payload.requestId, revision: d.contentRev });
+        edit(value);
+        return;
+      }
       const { proposal: v } = await request("turns", payload);
       if (
         !v ||
@@ -479,7 +586,7 @@ function Conversation({
     });
   }
   function cancel(keep = false) {
-    if (proposal)
+    if (!process.env.KHP_AUTH && proposal && !c.local)
       void request(
         "proposals/" + encodeURIComponent(proposal.id) + "/decision",
         { decision: "cancel", requestId: proposal.requestId },
@@ -535,6 +642,58 @@ function Conversation({
   function confirm() {
     const v = proposal;
     run("Saving reviewed change", async () => {
+      if (c.local || process.env.KHP_AUTH) {
+        if (
+          v.revision !== d.contentRev ||
+          (v.source && !source(d, scope, v.source))
+        ) {
+          review(null);
+          return fail(
+            "The workspace changed. Check the latest details and review again.",
+          );
+        }
+        if (v.intent === "create" || v.intent === "assign") {
+          let rejected;
+          const result = process.env.KHP_AUTH?await chat.confirm(v):await send(
+            taskChange(d, v, v.requestId),
+            null,
+            null,
+            v.requestId,
+            (message) => {
+              rejected = message;
+            },
+            v.revision,
+          );
+          if (!alive.current) return;
+          const saved =
+            result &&
+            result.tasks.find(
+              (t) =>
+                t.project === v.project &&
+                (v.task ? t.id === v.task : t.requestKey === v.requestId),
+            );
+          if (!saved || saved.owner !== v.owner) {
+            if (rejected) review(null);
+            return fail(
+              rejected || "Save not confirmed. Check the task before retrying.",
+            );
+          }
+          append({
+            answer: v.task ? "Assignment updated" : "Task created",
+            sources: [reference("task", saved)],
+          });
+        } else {
+          sessionMemory.current.set(
+            v.project,
+            changeMemory(readMemory(v.project), v),
+          );
+          if (!memory) setMemory(v.project ? "project" : "personal");
+          refresh((n) => n + 1);
+        }
+        edit(null);
+        review(null);
+        return;
+      }
       try {
         const result = await request(
           "proposals/" + encodeURIComponent(v.id) + "/decision",
@@ -579,24 +738,20 @@ function Conversation({
               >
                 Back to chat
               </Btn>
-              <strong>{personal ? "AI memory" : "Project memory"}</strong>
+              <strong>{personal ? "AI memory" : memory==="draft" ? "Draft an idea" : "Project memory"}</strong>
             </>
           ) : (
             <>
-              <select
-                aria-label="Assistant project"
-                disabled={!!proposal || !!draft || !!uncertain}
-                value={scope}
-                onChange={(e) => change(e.target.value)}
-              >
-                <option value="">Choose project</option>
-                <option value="*">All accessible projects</option>
-                {c.projects.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.path}
-                  </option>
-                ))}
-              </select>
+              <span className="aiScope">{p?.path || "Your workspace"}</span>
+              {p && (
+                <Btn
+                  icon={X}
+                  className="ghost"
+                  label="Clear project context"
+                  disabled={!!draft || !!uncertain}
+                  onClick={() => change("*")}
+                />
+              )}
               <Btn
                 icon={Ellipsis}
                 className="ghost"
@@ -610,7 +765,7 @@ function Conversation({
         </div>
         {menu && (
           <div className="aiActions">
-            {c.memory && (
+            {(process.env.KHP_AUTH || c.memory || c.local) && (
               <>
                 <Btn
                   icon={BookOpen}
@@ -619,13 +774,14 @@ function Conversation({
                 >
                   AI memory
                 </Btn>
-                {p && (
+                {!process.env.KHP_AUTH && p && (
                   <Btn className="ghost" onClick={() => switchView("project")}>
                     Project memory
                   </Btn>
                 )}
               </>
             )}
+            {process.env.KHP_AUTH && <chat.Options change={change} openDraft={()=>switchView("draft")} />}
             <Btn
               icon={Trash2}
               className="ghost"
@@ -651,10 +807,12 @@ function Conversation({
                 disabled={locked}
                 onClick={() =>
                   run("Deleting chat", async () => {
-                    await request(
-                      "conversations/" + conversation + "/delete",
-                      {},
-                    );
+                    if (!c.local)
+                      await request(
+                        "conversations/" + conversation + "/delete",
+                        {},
+                      );
+                    if (process.env.KHP_AUTH) select(null);
                     reset();
                   })
                 }
@@ -680,21 +838,21 @@ function Conversation({
         )}
         {!memory && (
           <p className="aiHint">
-            Searching tasks and project briefs · {c.projects.length} enabled
-            projects
-            <br />
-            {c.demo
-              ? "Demo answers use sample records. Nothing is sent to OpenAI."
-              : "Selected project content and your question may be sent to OpenAI."}{" "}
-            Browser-only work and private messages are excluded.
+            {process.env.KHP_AUTH ? "Search tasks and briefs by project name. Project questions stay local." : c.local
+              ? "Search tasks and briefs by project name. AI replies aren’t connected yet."
+              : c.demo
+                ? "Demo answers use sample records. Nothing is sent to OpenAI."
+                : "Your question and relevant project content may be sent to OpenAI. Private messages are excluded."}
           </p>
         )}
       </div>
       <div ref={scroll} className="aiScroll">
-        {memory && !draft ? (
+        {process.env.KHP_AUTH && memory ? <chat.Settings mode={memory} /> : memory && !draft ? (
           <div className="aiMemory">
             <p>{personal ? "Only you can use these preferences." : p?.path}</p>
             <p className="aiHint">
+              {c.local &&
+                "Only you can see these notes. They clear on reload. "}
               Deleting chat clears history. Forget removes a saved entry.
               Current task details take precedence.
               {personal && c.demo
@@ -778,32 +936,27 @@ function Conversation({
         ) : (
           !memory && (
             <>
-              {!scope ? (
-                <p>Choose a project to start a private conversation.</p>
-              ) : (
-                !log.length &&
-                !draft && (
-                  <div className="aiSuggestions">
-                    <h3>
-                      {selected?.task
-                        ? "Ask about this task"
-                        : "What would you like to check?"}
-                    </h3>
-                    {(selected?.task
-                      ? ["Who owns this task?", "When is it due?"]
-                      : [
-                          "Show my active tasks",
-                          "What is overdue?",
-                          "Show the project brief",
-                        ]
-                    ).map((q) => (
-                      <button key={q} disabled={locked} onClick={() => ask(q)}>
-                        {q}
-                        <ArrowUpRight size={15} />
-                      </button>
-                    ))}
-                  </div>
-                )
+              {!log.length && !draft && (
+                <div className="aiSuggestions">
+                  <h3>
+                    {selected?.task
+                      ? "Ask about this task"
+                      : "What would you like to check?"}
+                  </h3>
+                  {(selected?.task
+                    ? ["Who owns this task?", "When is it due?"]
+                    : [
+                        "Show my active tasks",
+                        "What is overdue?",
+                        ...(p ? ["Show the project brief"] : []),
+                      ]
+                  ).map((q) => (
+                    <button key={q} disabled={locked} onClick={() => ask(q)}>
+                      {q}
+                      <ArrowUpRight size={15} />
+                    </button>
+                  ))}
+                </div>
               )}
               {log.map((row, i) => (
                 <div className="aiEntry" key={i}>
@@ -818,7 +971,22 @@ function Conversation({
                       projects are counted.
                     </p>
                   )}
-                  {row.choices ? (
+                  {row.projects ? (
+                    <div className="aiSuggestions">
+                      <strong>Which project did you mean?</strong>
+                      {c.projects
+                        .filter((x) => row.projects.includes(x.id))
+                        .map((x) => (
+                          <button
+                            key={x.id}
+                            disabled={locked || row !== tail || !!draft}
+                            onClick={() => change(x.id, null, row.question)}
+                          >
+                            {x.path} <ArrowUpRight size={15} />
+                          </button>
+                        ))}
+                    </div>
+                  ) : row.choices ? (
                     <>
                       <strong>Which one did you mean?</strong>
                       {row.choices.map((x, k) => {
@@ -857,7 +1025,7 @@ function Conversation({
                       </p>
                     )
                   )}
-                  {!row.answer && !row.choices && (
+                  {!row.answer && !row.choices && !row.projects && (
                     <div className="aiActions">
                       <Btn onClick={ordinary}>Search Portal</Btn>
                       {p && (
@@ -948,7 +1116,7 @@ function Conversation({
             ask(question);
           }}
         >
-          {p && c.actions && (
+          {p && (c.actions || c.local) && (
             <div className="aiActions">
               <Btn disabled={locked} onClick={() => form("create")}>
                 Create task
@@ -967,9 +1135,11 @@ function Conversation({
             <textarea
               rows={2}
               ref={composer}
-              disabled={!scope}
-              maxLength={2000}
-              placeholder={scope ? "Ask a question…" : "Choose project first"}
+              maxLength={process.env.KHP_AUTH?1200:2000}
+              disabled={process.env.KHP_AUTH && !c.ask}
+              placeholder={
+                p ? "Ask a question…" : "Ask a question or mention a project…"
+              }
               aria-label="Ask a question"
               value={question}
               onChange={(e) => write(e.target.value)}
@@ -989,7 +1159,7 @@ function Conversation({
               icon={Send}
               type="submit"
               label="Send question"
-              disabled={!scope || locked || !question.trim()}
+              disabled={locked || !question.trim()}
             />
           </div>
         </form>
@@ -1173,7 +1343,13 @@ function TaskReview({
         </p>
       ) : proposal ? (
         <>
-          <p>{v.project ? "Shared project decision" : "Only me"}</p>
+          <p>
+            {capabilities(d).local
+              ? "Only me · Until this page reloads"
+              : v.project
+                ? "Shared project decision"
+                : "Only me"}
+          </p>
           <div className="aiPair">
             {v.old && intent !== "forget" && (
               <div>
@@ -1206,7 +1382,12 @@ function TaskReview({
               onChange={(e) => patch("audience", e.target.value)}
             >
               <option value="personal">Only me</option>
-              {canLead(d, p) && <option value="project">{p.path}</option>}
+              {canLead(d, p) && (
+                <option value="project">
+                  {p.path}
+                  {capabilities(d).local ? " · Only me" : ""}
+                </option>
+              )}
             </select>
           </Field>
         </>

@@ -1,5 +1,11 @@
 # KHP PORTAL · How to verify this handoff
 
+For the connected FastAPI client use the [backend verification commands](backend/README.md#local-verification) and [Docker rehearsal](deploy/khp3/README.md#rehearse-locally). The tests use synthetic identities, an isolated PostgreSQL cluster and a separate opt-in HTTPS browser check. See the [evidence and remaining checks](docs/backend/IMPLEMENTATION-STATUS.md) before assessing readiness. The historical checksum check already reported a changed `.gitignore` before backend implementation. Do not regenerate the reference manifest to make a modified checkout pass.
+
+Run the separate [search and journal rehearsal](deploy/khp3/README.md#integrated-search-and-key-recovery) and [physical database recovery check](deploy/khp3/README.md#physical-database-recovery) with disposable Linux containers. These checks have no NAS mounts or real model dependencies.
+
+For current work, see [KHP3 frontend checks](docs/context/TESTING.md#khp3-frontend-checks) and [screen coverage](docs/qa/frontend-readiness.md). Run `npm run preview:access` and `node portal/frontend-tests/access.e2e.mjs` for the isolated KHP3 screens. The original package manifest and protected Node invitation tests below describe the reference handoff.
+
 Run from the extracted folder beside the root package.json. The verification command compares packaged files to SHA256SUMS.txt. Run it before making changes. It ignores additional files such as a newly created store.
 
 | Command | Expected behavior |
@@ -44,4 +50,4 @@ On Windows with Node 24.7, the original 4.1 manifest matched 822 files. Its 93 t
 
 The hardware, Docker daemon, Synology reverse proxy, DNS, TLS, enrollment of real staff, Mac launcher and production load remain for site acceptance. The runtime check exercises the copied application files. It does not build or start containers.
 
-Use the [PRD pilot gates](docs/product-requirements/KHP-PORTAL-PRD.md#9-pilot-acceptance-and-decisions) for production acceptance.
+Use the [PRD release gates](docs/product-requirements/KHP-PORTAL-PRD.md#9-release-acceptance-and-decisions) and [API checks](docs/backend/API-FRONTEND.md#acceptance-checks) for production acceptance.

@@ -148,12 +148,19 @@ export function SceneCardDepartments({doc,card,linked,departments,readOnly,inspe
 type FaceProps=DetailProps&{mode:Mode;view:Settings;revision?:Revision;openCard:(card:Card,event:React.MouseEvent<HTMLButtonElement>)=>void;departmentsBelow?:boolean}
 export function SceneCardFace({doc,card,linked,departments,mode,view,readOnly,revision,openCard,inspectAsset,departmentsBelow=false}:FaceProps){
   const reel=useRef(null)
-  useEffect(()=>{if(mode==='SceneFlow'&&reel.current)parent.qStudio.scene38(reel.current,card.id,card.number)},[mode,card.id,card.number])
+  const [sourceVersion,refreshSources]=useState(0)
+  useEffect(()=>{
+    if(!process.env.KHP_AUTH||!['SceneFlow','Storyboard'].includes(mode))return
+    const refresh=()=>refreshSources(v=>v+1)
+    parent.addEventListener('storychange',refresh)
+    return ()=>parent.removeEventListener('storychange',refresh)
+  },[mode])
+  useEffect(()=>{if(mode==='SceneFlow'&&reel.current)parent.qStudio.scene38(reel.current,card.id,card.number)},[mode,card.id,card.number,sourceVersion])
   const info=mode==='Info'
   const heading=card.heading||'Untitled scene',parts=sceneCardHeading(card.heading),sceneTitle=sceneDisplayName(doc,card.id)
   const color=card.planned?fieldText(card.planned,'color'):sceneColor(doc,card.id)
   const characters=departmentRemoved(doc,'Cast')?[]:linked.filter(a=>a.category==='Cast')
-  const master=parent.qStudio.storyMaster(card.id)
+  const master=mode==='Storyboard'&&parent.qStudio.storyMaster(card.id)
   const art=card.scene&&(view.artwork||mode==='Image')?sceneArt(doc,card.id):[],cover=mode==='Image'&&card.scene?(sceneCover(doc,card.id)||((frameChoices(doc).get(card.id)||'auto')==='auto'?art[0]:undefined)):undefined
   const summary=card.summaryText!==undefined?<div className="sc-source-description">{card.summaryText}</div>:card.planned?<textarea className="sc-inline-prose sc-treatment-prose" readOnly={readOnly} aria-label={'Text for treatment scene '+card.number}
     placeholder={readOnly?'':'Write this scene…'} value={fieldText(card.planned,'synopsis')} onChange={e=>{if(!readOnly)writeField(card.planned!,'synopsis',e.target.value)}}/>:
@@ -173,7 +180,7 @@ export function SceneCardFace({doc,card,linked,departments,mode,view,readOnly,re
         <span className="sc-color" aria-label={'Card color '+(color||'unassigned')}/>}
     </div>}
     {mode==='Beat'&&card.scene&&<p>{sourceSummary(doc,card.scene,{kind:'beat-sheet'}).text}</p>}
-    {mode==='SceneFlow'&&<div ref={reel} onClick={e=>e.stopPropagation()}/>}
+    {mode==='SceneFlow'&&<div className={process.env.KHP_AUTH?'sc-linked-cut':undefined} ref={reel} onClick={e=>e.stopPropagation()}/>}
     {mode==='Storyboard'&&<div className="sc-cover">{master?<img src={master} alt="Storyboard" style={{width:'100%',objectFit:'contain'}}/>:'No panel art'}</div>}
     {mode==='Image'&&<div className="sc-cover">
       {/* eslint-disable-next-line @next/next/no-img-element -- The screenplay contains the cover artwork. */}

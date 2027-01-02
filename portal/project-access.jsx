@@ -153,13 +153,13 @@ function accessDescription({ team, detail, effective }) {
   return why;
 }
 export function ProjectAccess() {
-  const { d, modal, send, show, open, busy } = use();
+  const { d, modal, send, show, open, go, busy } = use();
   const p = pick(d.projects, modal.project);
   const editable = canEditProjectAccess(d, p);
   const [group, filter] = useState(modal.group || "All"),
     [query, find] = useState(modal.query || "");
   const [rules, setRules] = useState(modal.rules || {}),
-    [members, setMembers] = useState(p.members);
+    [members, setMembers] = useState(modal.members || p.members);
   const [error, warn] = useState("");
   const { review, warning } = useChanges();
   const rows = useMemo(
@@ -219,12 +219,15 @@ export function ProjectAccess() {
         warn,
       )
     )
-      show(null);
+      modal.created ? goToProject() : show(null);
   }
+  const goToProject = () => go("Projects", p.id);
   const cancel = () =>
+    modal.created ? goToProject() :
     modal.fromOptions ? open("Project options", { project: p.id }) : show(null);
   return (
     <div className="projectAccess">
+      {modal.created && <p role="status">Project created. Access changes still need to be saved.</p>}
       <div className="accessProject">
         <ProjectLocation project={p.id} />
         <small>

@@ -1,5 +1,7 @@
 # KHP PORTAL · 4.2 pilot deployment and recovery
 
+> **Historical Node service only.** The invitation flow, credentials, public setup, defaults, deployment commands and recovery procedures in this document describe 4.2. KHP3 follows the [security decisions](../backend/SECURITY.md), [frontend contract](../backend/API-FRONTEND.md) and [prelaunch checklist](../backend/PRELAUNCH.md). No NAS deployment is authorized by this guide.
+
 **Intended address**  `https://portal.synology.me/`  
 **Application path**  `/` · **Default view**  `/#/Projects` · **Business time zone**  `Asia/Dhaka`
 
@@ -65,7 +67,7 @@ curl --fail -H 'Host: portal.synology.me' http://127.0.0.1:4318/health
 "${base[@]}" up -d portal
 ```
 
-6. Create one pilot project, set its workflow, invite a contributor and restricted freelancer, then test revocation on both documents and attachments. Complete the [PRD pilot checks](KHP-PORTAL-PRD.md#9-pilot-acceptance-and-decisions) before general release. Monitor response latency, memory, free space, backup age and both reader timestamps. Decide quota, retention and recovery objectives with the studio.
+6. Create one pilot project, set its workflow, invite a contributor and restricted freelancer, then test revocation on both documents and attachments. Complete the [PRD release checks](KHP-PORTAL-PRD.md#9-release-acceptance-and-decisions) before general release. Monitor response latency, memory, free space, backup age and both reader timestamps. Decide quota, retention and recovery objectives with the studio.
 
 ## Optional attendance service
 

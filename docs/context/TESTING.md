@@ -1,5 +1,29 @@
 # Frontend verification
 
+## KHP3 frontend checks
+
+31 December 2026 · [Coverage and open release work](../qa/frontend-readiness.md) · [Frontend handoffs](../COORDINATION.md#frontend-handoffs)
+
+Run from the repository root with Node 24 and the two installed dependency trees. Chrome and Playwright must be available to the test environment. The original HTTP preview and service checks use the reference artifacts described below. The KHP3 UI bundle and browser fixtures need no real accounts or NAS connection.
+
+```powershell
+npm run build
+npm run check
+npm run preview:access
+node portal/frontend-tests/access.e2e.mjs
+node portal/frontend-tests/desk.e2e.mjs
+$env:PORTAL_BUILD = Join-Path $PWD "portal/dist-qa-khp3/demo"
+node portal/build.mjs --web-demo
+node portal/frontend-tests/members.e2e.mjs
+node portal/frontend-tests/screens.e2e.mjs
+node portal/frontend-tests/ai.e2e.mjs
+Remove-Item Env:PORTAL_BUILD
+```
+
+Open the HTML printed by `preview:access` to try the new session, security, Admin and project controls. It runs offline with synthetic responses. The fixture has no real identity, password, persistent access or project. The default output is `portal/dist-qa-access`. Set `PORTAL_ACCESS_PREVIEW` to change the output for both build and test.
+
+Local verification passed the standard and web-demo builds, lint, 281 Node tests, all three reference HTTP suites and the five Chrome suites above. The screen sweep checks 53 paths at each of two widths. Run [API01–API14](../backend/API-FRONTEND.md#acceptance-checks) with real server enforcement before release.
+
 > **30 December 2026** · Run the [QBoard PRD acceptance checks](QBOARD-PRD-PARITY.md) alongside the existing suite. They include a controlled clock, repeated reads, item-only visibility, child completion and permission changes.
 
 ## Canvas verification
@@ -8,7 +32,7 @@ The local Canvas run passed 273 Node tests, lint, three HTTP smoke suites, targe
 
 Run `node --test portal/canvas-model.test.mjs` for document identity, empty initialization, image version retention, role and tab checks, task visibility and linked project replies. Run `node portal/frontend-tests/desk.e2e.mjs` with Playwright and Chrome for the original KHP editor in a temporary Portal workspace. The browser suite covers the following flows.
 
-- Verify dotted Cutroom and SceneFlow starter borders and the separate Canvas sidebar link. Switch from a project to Canvas. Create a blank canvas, save a board-only note and explicitly share another comment to Project Messages.
+- Verify **Tools** contains Cutroom, SceneFlow and Canvas. Each location selector starts with **General** then **Shared with me**. Open a shared project and switch tools. Check that each empty group starter is one keyboard-accessible button with readable muted previews. In Canvas, create a blank canvas, save a board-only note and explicitly share another comment to Project Messages.
 - Reply as a second project member. Follow Open comment to the selected card. Verify that project replies stay out of the document and the board-only text stays out of the message feed.
 - Make a task, use its reference to return, place the task and change its phase in another tab. The live pin must update to In review, including the same status symbol as Portal. Reload to verify the pin. Check the canvas stays out of Cutroom’s individual file list.
 - Manually verify the board name, save indicator, project picker and toolbar at 375 pixels. Use the desktop tools to create a sticky note, open a project task, and check the current project inbox. Verify an existing Writer Mood board still opens in Writer.
@@ -23,20 +47,30 @@ The split-page run passed 269 Node tests, lint, all three smoke suites, the prod
 
 ## Assistant and Moodboard verification
 
-### Open the AI demo from a Git checkout
+### Check KHP Chatbot in the standard application
 
-Use Node 24 in a fresh checkout with `PORTAL_BUILD` unset. Run these commands from the repository root. The first installs dependencies from both lockfiles. The static build packages synthetic records and sample media. The last command serves only the generated frontend and resolves the editor paths `/studio` and `/writer` to their HTML files.
+The 31 December local run passed the standard build, source lint, 278 Node tests, HTTP smoke tests and the desk and AI browser suites. The desk suite used a temporary Portal store. The AI suite used isolated synthetic responses. No live provider was exercised.
 
-```sh
-npm run setup
+Use Node 24. After `npm run setup`, start with `npm start` and open [My tasks](http://127.0.0.1:4317/#/My%20tasks). Use an isolated workspace for tests that save changes.
+
+1. Open the robot button labeled **KHP Chatbot**. On a phone open **More**. Ask “Show active tasks in Head” immediately. Check the source paths, then ask “Show the Dream Stage project brief” and verify that the project changes. Clear the project to return to workspace search.
+2. In a project context, review a task and cancel. Verify no write. Confirm a separate change only in a test workspace. Check that a personal preference clears after reload.
+3. In a project Cutroom, open Mood board → Freeform → Generate image. Choose a note and check the prompt. **Generate** must stay disabled. Confirm there are no requests to `/ai/` from standard local chat or image cards.
+4. Run `node --test portal/standard-tools.test.mjs` and `node portal/frontend-tests/desk.e2e.mjs`. The browser suite uses a temporary store and checks the starter previews at 375, 1320 and 1800 pixels.
+
+### Optional synthetic adapter checks
+
+Use the automated suite below for isolated regression tests. To check sample image generation manually, use a separate checkout after setup with `PORTAL_BUILD` unset. The static packaging script always writes to `portal/dist`, which is also the output directory of the standard local app.
+
+```powershell
 npm run build -- --web-demo
 node scripts/portal-vercel.mjs
 npm exec --yes --package=serve@14.2.8 -- serve -n -l tcp://127.0.0.1:4322 portal/dist
 ```
 
-Open [Head in Cutroom](http://127.0.0.1:4322/?as=th#/Cutroom/p:head). Choose **The first blink → Mood board** and stay in Freeform. Add a note, then choose **Generate image** beside **Image**. Use **Choose notes** to select the note, review the prompt and click **Generate**. Reload and check that the sample image stays on this board. **Ask QBoard** in the editor should show the same Cutroom title. Stop the preview with Ctrl+C.
+Open [Head in Cutroom](http://127.0.0.1:4322/?as=th#/Cutroom/p:head). Choose **The first blink → Mood board** and stay in Freeform. Add a note, then choose **Generate image** beside **Image**. Use **Choose notes** to select the note, review the prompt and click **Generate**. Reload and check that the sample image stays on this board. **KHP Chatbot** in the editor should show the same Cutroom title. Stop the preview with Ctrl+C.
 
-The [AI plan](QBOARD-AI-PLAN.md#what-you-can-try-today) lists the other workflows. The regular Node preview hides these controls without service grants. General files, Canvas, read-only boards and projects without the Mood board tab do not offer **Generate image**.
+The [AI plan](QBOARD-AI-PLAN.md#what-you-can-try-today) lists the other workflows. General files, Canvas, read-only boards and projects without the Mood board tab do not offer **Generate image**.
 
 ### Automated checks
 

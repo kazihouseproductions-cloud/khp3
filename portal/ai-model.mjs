@@ -4,16 +4,25 @@ import { cueTime, sourceRoute } from "./creative-links.mjs";
 // Absent, old or incomplete capability envelopes fail closed. The independent
 // static demo adapter has no provider, token, billing account or network fallback.
 export function capabilities(d) {
+  if (process.env.KHP_AUTH && d.assistantAccess) {
+    const {projects,exact,project_id}=d.assistantAccess;
+    const ids=new Set(projects.map(p=>p.id));
+    return {projects:d.projects.filter(p=>ids.has(p.id)),ask:exact,actions:!!project_id,memory:false,local:false,demo:false};
+  }
   const demo = d.browserDemo === true && !d.deployed;
+  // Standard Portal can search the signed-in view and open task reviews.
+  // Never treat local controls as a grant to send content to an AI service.
+  const local = d.deployed === false && !demo && d.ai === undefined;
   const flags = d.ai?.version === 1 ? d.ai : null;
   const projects = d.projects.filter(
-    (p) => demo || flags?.projects?.[p.id]?.ask === true,
+    (p) => local || demo || flags?.projects?.[p.id]?.ask === true,
   );
   const ask =
     projects.length > 0 &&
     (demo || (flags?.ask === true && flags?.history === true));
   return {
     demo,
+    local,
     projects,
     ask,
     actions:
@@ -21,6 +30,47 @@ export function capabilities(d) {
     memory:
       ask && (demo || (flags?.memory === true && flags?.receipts === true)),
   };
+}
+
+// Match whole project names or full paths only within the authorized list.
+// A longer match contains its parent names, e.g. "Alif / Prop / Head".
+export function promptProjects(projects, text) {
+  const normalize = (s) =>
+    s
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/\s*\/\s*/g, "/")
+      .replace(/\s+/g, " ")
+      .trim();
+  const input = normalize(text);
+  const hits = [];
+  for (const project of projects) {
+    for (const label of new Set([project.name, project.path])) {
+      if (!label) continue;
+      const term = normalize(label);
+      if (!term) continue;
+      let start = input.indexOf(term);
+      while (start >= 0) {
+        const end = start + term.length;
+        if (
+          !/[\p{L}\p{M}\p{N}_]$/u.test(input.slice(0, start)) &&
+          !/^[\p{L}\p{M}\p{N}_]/u.test(input.slice(end))
+        )
+          hits.push({ start, end, project });
+        start = input.indexOf(term, end);
+      }
+    }
+  }
+  const direct = hits.filter(
+    ({ start, end }) =>
+      !hits.some(
+        (other) =>
+          other.start <= start &&
+          other.end >= end &&
+          (other.start < start || other.end > end),
+      ),
+  );
+  return [...new Set(direct.map((match) => match.project))];
 }
 export function canLead(d, p) {
   return !!p && p.managers.includes(d.user) && d.rights.includes("manage");
@@ -34,21 +84,21 @@ export function eligible(d, p) {
   );
 }
 export function imagePolicy(d, project, id) {
-  const { demo } = capabilities(d);
+  const { demo, local } = capabilities(d);
   const p = d.projects.find((x) => x.id === project);
   const b = d.boards.find((x) => x.id === id && x.project === project);
-  // Only the browser adapter can verify a Cutroom's embedded Writer document.
   const rights = p?.moduleRights;
   if (
     !b ||
     b.canvas ||
-    (b.type !== "Moodboard" && !(demo && b.type === "Cutroom")) ||
+    (b.type !== "Moodboard" && !(b.type === "Cutroom" && (demo || local))) ||
     !p?.moduleFlags?.writer ||
     rights?.writer !== "Edit" ||
     (rights.tabs && !rights.tabs.includes("writer/mood")) ||
     !p.participants.includes(d.user)
   )
     return null;
+  if (local) return { demo: false, draftOnly: true, project, board: id };
   if (demo)
     return {
       demo: true,
@@ -97,7 +147,7 @@ export function accessKey(d) {
 export function source(d, scope, r) {
   if (!r || (scope !== "*" && r.project !== scope)) return;
   const caps = capabilities(d);
-  if (!caps.ask) return;
+  if (!caps.ask && !caps.local) return;
   const p = caps.projects.find((p) => p.id === r.project);
   if (!p) return;
   const find = (rows) => rows.find((x) => x.project === p.id && x.id === r.id);
@@ -105,7 +155,8 @@ export function source(d, scope, r) {
   if (r.kind === "brief" && r.id === p.id)
     return { ...common, title: "Project brief", route: ["Projects", p.id] };
   if (r.kind === "task") {
-    const t = find(d.tasks);
+    const cited = process.env.KHP_AUTH && d.assistantAccess?.cited.get(r.id);
+    const t = cited && cited.project === p.id ? cited : find(d.tasks);
     if (t) return { ...common, title: t.title, task: t, route: taskRoute(t) };
   }
   if (r.kind === "file") {

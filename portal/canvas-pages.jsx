@@ -9,7 +9,7 @@ import {
   PencilRuler,
 } from "lucide-react";
 import { use, Btn, Empty, Field, Heading, id, endpoint } from "./shared";
-import { LocationRail } from "./modules";
+import { LocationRail, SharedWithMe } from "./modules";
 import { ProjectLocation } from "./project-navigation";
 import {
   canvasAccess,
@@ -118,7 +118,7 @@ export function CanvasList() {
   const selected = projects.find((p) => "p:" + p.id === pid);
   const scope = selected ? pid : "General";
   const list = [
-    { id: "General", name: "All projects", label: "All projects", group: "" },
+    { id: "General", name: "General", label: "General", group: "" },
     ...projects.map((p) => ({
       id: "p:" + p.id,
       name: p.name,
@@ -126,6 +126,7 @@ export function CanvasList() {
       group: "Projects",
     })),
   ];
+  if (pid === "Shared") return <SharedWithMe family="Canvas" list={list} />;
   const available = selected ? [selected] : projects;
   const ids = new Set(available.map((p) => p.id));
   const records = d.boards.filter(
@@ -172,7 +173,7 @@ export function CanvasList() {
                 {selected ? (
                   <ProjectLocation project={selected.id} />
                 ) : (
-                  "All projects"
+                  "General"
                 )}
               </h2>
               {selected && (

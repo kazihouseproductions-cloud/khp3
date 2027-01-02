@@ -18,6 +18,11 @@ export function studioRoute(query) {
     writer ? "script" : "flow",
   ])
     params.delete(key);
+  return [page, project, id, ...studioExtra(params)];
+}
+
+export function studioExtra(values) {
+  const params=new URLSearchParams(values);
   const extra = new URLSearchParams();
   for (const key of [
     "flow",
@@ -41,11 +46,7 @@ export function studioRoute(query) {
     "shared36",
   ])
     if (params.has(key)) extra.set(key, params.get(key));
-  return [
-    page,
-    project,
-    id,
-    ...(extra.size
+  return extra.size
       ? [
           "~" +
             btoa(extra.toString())
@@ -53,11 +54,9 @@ export function studioRoute(query) {
               .replaceAll("/", "_")
               .replace(/=+$/, ""),
         ]
-      : []),
-  ];
+      : [];
 }
-export function studioParams({ page, board, sub, anchor, as, clip, at }) {
-  const writer = page === "Cutroom";
+export function studioSelection(sub) {
   let extra = "";
   if (sub?.startsWith("~"))
     try {
@@ -68,7 +67,12 @@ export function studioParams({ page, board, sub, anchor, as, clip, at }) {
     } catch {
       /* Ignore a truncated shared selection and open the whole board. */
     }
-  const q = new URLSearchParams(extra);
+  return new URLSearchParams(extra);
+}
+
+export function studioParams({ page, board, sub, anchor, as, clip, at }) {
+  const writer = page === "Cutroom";
+  const q = studioSelection(sub);
   q.set("as", as);
   q.set("project", board.project);
   q.set("scope", "p/" + board.project);

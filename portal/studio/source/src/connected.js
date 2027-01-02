@@ -268,7 +268,7 @@ function deskBridge(q){
  job:id=>tget(id)&&jobInfo(tget(id)),
  code45:n=>db.people.includes(n)?initials(n):'',
  org45:(raw=false)=>chart45(qScope,raw),shareOrg45:()=>copy43('/?org45=1&space43='+encodeURIComponent(qScope)),
- assign45:async(id,n)=>{const t=tget(id);if(!t||!canPlan(t)||!db.people.includes(n))return note('Choose a linked Qboard member and a task you can assign')
+ assign45:async(id,n)=>{const t=tget(id);if(!t||!canPlan(t)||!db.people.includes(n))return note('Choose a linked Portal member and a task you can assign')
  const previous=assigned(t);if(previous.includes(n))return note('Already assigned')
  if(await save(()=>{t.assignees=[...previous,n];t.owner=t.assignees[0];t.subteamId='';t.assignedDept='';assignmentAlerts(t,previous);db.messages.push(msg(t.id,'Assigned '+n,'Planning'))})) {window.dispatchEvent(new Event('assign46'));note('Assigned '+n)}},
  members:()=>db.people.flatMap(name=>{const info=employeeData(name),depts=departments().filter(d=>teamMembers(d).includes(name));return (depts.length?depts:['']).map(department=>({name,department,project:scopePeople(qScope).includes(name)||deskProject()?.projectMembers?.includes(name)||deskProject()?.projectTeams?.some(t=>t.members.includes(name)),position:info.position||'',picture:info.photo?.url||''}))}),
@@ -644,7 +644,7 @@ function deskAction(a,v){
  case 'qsAssociate':{
  const source=tget(v)
  if(!source?.standalone||source.owner!==actor)break
- officeForm('Link '+source.title,'<label>Qboard project<select name="target">'+option('','Standalone',source.moduleParent)+visibleProjects().filter(canPlan).map(p=>option(p.id,p.title,source.moduleParent)).join('')+'</select></label><small>The module keeps its own access settings. Linked tasks follow this project.</small>',async x=>{
+ officeForm('Link '+source.title,'<label>Portal project<select name="target">'+option('','Standalone',source.moduleParent)+visibleProjects().filter(canPlan).map(p=>option(p.id,p.title,source.moduleParent)).join('')+'</select></label><small>The module keeps its own access settings. Linked tasks follow this project.</small>',async x=>{
  if(await save(()=>{source.moduleParent=x.target;source.dir42=''
  const jobs=db.tasks.filter(t=>t.origin?.scope==='p/'+source.id)
  for(const t of jobs)if(!jobs.some(p=>p.id===t.parent))t.parent=x.target||source.id

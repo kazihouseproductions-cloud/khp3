@@ -14,7 +14,7 @@ import {
   Empty,
   useViewSetting,
 } from "./shared";
-import { day } from "./seed.mjs";
+import { day } from "./business-date.mjs";
 import { addDays, begins } from "./calendar.mjs";
 import { pendingExtension } from "./task-work.mjs";
 import { responsible } from "./qboard-model.mjs";
@@ -30,7 +30,7 @@ export function useCalendarTools(
   const {
     d,
     desk: { local },
-    open,
+    open, remote, refresh,
   } = use();
   const [options, set] = useViewSetting("calendarOptions" + (context || ""), {
     person: "",
@@ -42,6 +42,7 @@ export function useCalendarTools(
   const { person, phase, department, color, calendar } = options;
   const patch = (x) => set({ ...options, ...x });
   const matches = (t) =>
+    (!calendar || !t.calendar || calendar === t.calendar) &&
     (!person || responsible(t, local.plans?.[t.id], person)) &&
     (!phase || t.phase === phase) &&
     (!department || department === t.department);
@@ -166,7 +167,7 @@ export function useCalendarTools(
           label="Marker calendar"
           first="All marker calendars"
           value={calendar}
-          options={unique(all.map((m) => m.calendar))}
+          options={unique([...all, ...tasks.filter(t=>t.calendar)].map((m) => m.calendar))}
           onChange={(calendar) => patch({ calendar })}
         />
         <Btn
@@ -193,6 +194,7 @@ export function useCalendarTools(
           ))}
         <small>Drag to a date or press R on a task to reschedule</small>
       </div>
+      {process.env.KHP_AUTH && local.calendars && <remote.CalendarManager calendars={local.calendars} general={d.general} refresh={refresh}/>}
     </details>
   );
   return {
@@ -224,20 +226,31 @@ export function Marker() {
       remind: false,
     },
   );
+  const locked = process.env.KHP_AUTH && marker?.record?.can_edit === false;
+  const destinations=process.env.KHP_AUTH && !marker ? (local.calendars || []).filter(c=>c.can_edit && !c.archived && c.space_id!==d.general) : [];
+  const shared = process.env.KHP_AUTH && (marker?.shared || !!item.sharedId);
+  function destination(key){
+    const cal=destinations.find(c=>c.id===key);
+    set({...item,sharedId:key,calendar:cal?.label || "Personal",
+      project:cal ? d.projects.find(p=>p.space===cal.space_id)?.id || "" : modal.project || ""});
+  }
   if (item.project && !pick(d.projects, item.project))
     return <Empty>Project unavailable</Empty>;
   return (
     <form
       className="stack"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        put("markers", item.id, item, "calendar marker");
+        if (locked) return;
+        const saved = await put("markers", item.id, item, "calendar marker");
+        if (process.env.KHP_AUTH && !saved) return;
         show(null);
       }}
     >
       <Field label="Marker">
         <input
           maxLength={100}
+          disabled={locked}
           required
           value={item.title}
           onChange={(e) => set({ ...item, title: e.target.value })}
@@ -247,13 +260,20 @@ export function Marker() {
         <input
           type="date"
           required
+          disabled={locked}
           value={item.date}
           onChange={(e) => set({ ...item, date: e.target.value })}
         />
       </Field>
-      <Field label="Personal calendar">
+      {!!destinations.length && <Field label="Calendar visibility">
+        <Select first="Private" value={item.sharedId||""} onChange={destination}
+          options={destinations.map(c=>[c.id,c.label+" · "+(d.projects.find(p=>p.space===c.space_id)?.path ||
+            d.teams.find(t=>t.space===c.space_id)?.name || c.scope)])}/>
+      </Field>}
+      <Field label={shared ? "Shared calendar" : "Personal calendar"}>
         <input
           list="calendarNames"
+          disabled={shared || locked}
           maxLength={60}
           required
           value={item.calendar}
@@ -270,6 +290,7 @@ export function Marker() {
       <Field label="Project">
         <Select
           first="Personal"
+          disabled={shared || locked}
           value={item.project}
           options={d.projects.map((p) => [p.id, p.path])}
           onChange={(project) => set({ ...item, project })}
@@ -278,6 +299,7 @@ export function Marker() {
       <label className="deskCheck">
         <input
           type="checkbox"
+          disabled={locked}
           checked={item.remind}
           onChange={(e) => set({ ...item, remind: e.target.checked })}
         />
@@ -287,6 +309,7 @@ export function Marker() {
         <Field label="Notify at (Dhaka)">
           <input
             type="time"
+            disabled={locked}
             value={item.time || ""}
             onChange={(e) => set({ ...item, time: e.target.value })}
           />
@@ -295,14 +318,15 @@ export function Marker() {
       <div className="row">
         <button
           className="btn primary"
-          disabled={!item.title.trim() || !item.calendar.trim()}
+          disabled={locked || !item.title.trim() || !item.calendar.trim()}
         >
           Save marker
         </button>
-        {marker && (
+        {marker && !locked && (
           <Btn
-            onClick={() => {
-              put("markers", item.id, null);
+            onClick={async () => {
+              const saved = await put("markers", item.id, null);
+              if (process.env.KHP_AUTH && !saved) return;
               show(null);
             }}
           >
@@ -346,14 +370,15 @@ export function Reschedule() {
             task: t.id,
             status: manager ? "Extended" : "Requested",
             to: range.due,
+            ...(process.env.KHP_AUTH ? {proposedStart:range.start || null} : {}),
             reason,
           }
-        : taskAction(t, range),
+        : process.env.KHP_AUTH ? {op:"reschedule",task:t.id,...range} : taskAction(t, range),
       action === "request" ? "Extension requested" : "Schedule updated",
     );
     if (!data) return;
     let changed = pick(data.tasks, t.id);
-    if (extension && changed && range.start !== (t.start || "")) {
+    if (!process.env.KHP_AUTH && extension && changed && range.start !== (t.start || "")) {
       if (action === "request") {
         const request = pendingExtension(changed);
         if (request)
@@ -393,7 +418,12 @@ export function Reschedule() {
       datePlan(changed, t, manager, day()) === "save" &&
       (!changed.due || t.due)
     ) {
-      desk.remember({
+      if (process.env.KHP_AUTH) desk.remember({
+        label:"date change", version:changed.record.version,
+        before:{op:"reschedule",task:t.id,start:t.start,due:t.due},
+        after:action==="save" ? {op:"reschedule",task:t.id,start:changed.start,due:changed.due} : null,
+      });
+      else desk.remember({
         label: "date change",
         revert: async () => {
           const result = await send(
@@ -455,7 +485,9 @@ export function Reschedule() {
       {extension && (
         <>
           <p>
-            {action === "request"
+            {process.env.KHP_AUTH
+              ? action==="request" ? "Both dates stay in place until the request is approved." : "The start and deadline will be saved together."
+              : action === "request"
               ? "The current dates stay in place until approval. A proposed start is visible in this browser workspace."
               : "The deadline is recorded first. Any new start date is saved next."}
           </p>

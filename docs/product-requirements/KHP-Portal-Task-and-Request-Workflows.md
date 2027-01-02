@@ -2,6 +2,8 @@
 
 Portal 4.2 · 28 December 2026
 
+For KHP3 use [username sign-in and account recovery](KHP-Portal-Administration.md#account-controls-and-recovery). After any required password change, open the authorized saved link or My tasks. The sample users below illustrate the reference application.
+
 For a correction, file a private request with the date and evidence. A reviewer records the decision. A reader admin then verifies the corresponding punch in Attendance → Sync status, records a reason and checks History. A request by itself never inserts a punch. An exempt remote account has no check-in requirement. Every app check-in is WFH. Schedules and device activity remain separate.
 
 In the protected service, All notifications includes earlier updates without repeating completed actions. A file update opens the original revision. Filters and Show more work across the authorized history.
@@ -9,6 +11,8 @@ In the protected service, All notifications includes earlier updates without rep
 ## Find the right work
 
 Projects opens with the accessible directory expanded. Each row opens the folder or goes straight to Files, Tasks or Thread. Use the arrow beside a parent to fold a branch or the arrow beside Project name to fold all branches. Progress includes all accessible descendants. The page counters on an expanded row refer to that project alone.
+
+For [New project or New subproject](KHP-PORTAL-PRD.md), enter a name and choose Inside. Description and eligible people or departments are optional. Assignment gives project access. Create tasks and assign their owners separately.
 
 A folded parent shows activity below it. Choose the update label to see the path, page and item. Choose a notification to open the comment, file, task or request. Reading a notification clears the unread state. A decision stays visible until somebody acts. Needs attention lists projects with their own updates. A private request stays in Reports and the recipient’s notifications.
 
